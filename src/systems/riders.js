@@ -1,0 +1,88 @@
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+/**
+ * Seated drivers and riders for vehicles. Each figure is ONE merged mesh with vertex colours (one draw call), authored directly in the
+ * vehicle's local frame (front is -Z, the driver sits on the RIGHT = +X as in Indian right-hand-drive vehicles), so it simply becomes a child
+ * of the vehicle's `visual` group. Motorcycles and scooters get helmeted riders (some with a pillion passenger), autos a khaki-shirted driver,
+ * cars/vans/buses/lorries/tractors a seated driver at the wheel.
+ */
+const SKIN = ['#c68a5e', '#a86b44', '#d9a37a', '#8a5636', '#b87a50'];
+const SHIRT = ['#2f5fa8', '#c0392b', '#e8b23a', '#f4f1ea', '#2e8b57', '#6a3d9a', '#2a2a2e', '#e07a2a', '#4aa3b0'];
+const PANTS = ['#25282e', '#3b4252', '#5a4a3a', '#1f3f6a', '#6b6b60'];
+const HELMET = ['#1c1c1e', '#d8d8d4', '#b3282a', '#2a5aa8', '#e8b23a'];
+const SARI = ['#d8334a', '#2e6fd0', '#f0b72a', '#3aa36a', '#8a3cc2', '#e07a2a'];
+export const TWO_WHEELERS = ['bike', 'sport', 'scooter', 'moped', 'bicycle'];
+
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1), UNIT_BALL = new THREE.SphereGeometry(1, 8, 6);
+const UP = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3();
+let MATERIAL = null;
+
+class Builder {
+  constructor() { this.parts = []; }
+  add(geo, matrix, color) {
+    const g = geo.clone(); g.applyMatrix4(matrix); const c = new THREE.Color(color), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); this.parts.push(g);
+  }
+  box(cx, cy, cz, sx, sy, sz, color) { _m.compose(_p.set(cx, cy, cz), _q.identity(), _s.set(sx, sy, sz)); this.add(UNIT_BOX, _m, color); }
+  ball(cx, cy, cz, rx, ry, rz, color) { _m.compose(_p.set(cx, cy, cz), _q.identity(), _s.set(rx, ry, rz)); this.add(UNIT_BALL, _m, color); }
+  /** a box limb between two points; tx/tz = thickness across the limb */
+  limb(a, b, tx, tz, color) {
+    _d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = _d.length() || .01; _q.setFromUnitVectors(UP, _d.normalize());
+    _m.compose(_p.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), _q, _s.set(tx, len, tz)); this.add(UNIT_BOX, _m, color);
+  }
+  mesh() {
+    const g = mergeGeometries(this.parts, false); this.parts.forEach(p => p.dispose());
+    MATERIAL = MATERIAL || new THREE.MeshStandardMaterial({vertexColors: true, roughness: .88, metalness: 0});
+    const m = new THREE.Mesh(g, MATERIAL); m.castShadow = false; m.userData.rider = true; return m;
+  }
+}
+
+/** seat geometry per vehicle family: x (+ = right), hip height/z, torso length, steering wheel position, whether the cab is open */
+function seat(kind, spec) {
+  const L = spec.length, W = spec.width;
+  if (['bus', 'swift', 'private'].includes(kind)) return {x: W * .3, hipY: 1.25, hipZ: -L / 2 + 1.9, torso: .5, wheelY: 1.5, wheelZ: -L / 2 + 1.15, shirt: '#c9c4a8'};
+  if (kind === 'van') return {x: W * .26, hipY: .95, hipZ: -L * .3, torso: .5, wheelY: 1.2, wheelZ: -L * .38};
+  if (['truck', 'mini', 'load', 'tanker', 'garbage'].includes(kind)) { const small = L < 5, hipY = small ? 1.05 : 1.3; return {x: W * .24, hipY, hipZ: -L * .31 + .1, torso: .5, wheelY: hipY + .28, wheelZ: -L * .31 - .35}; }
+  if (kind === 'auto' || kind === 'goodsauto') return {x: 0, hipY: .86, hipZ: -L * .08, torso: .52, wheelY: 1.15, wheelZ: -L * .3, open: true, shirt: '#9a9a62'};
+  if (kind === 'tractor') return {x: 0, hipY: 1.42, hipZ: .65, torso: .55, wheelY: 1.72, wheelZ: .12, open: true};
+  return {x: W * .22, hipY: .76, hipZ: .1, torso: .46, wheelY: 1.02, wheelZ: -L * .13, shirt: kind === 'taxi' ? '#f0eee6' : null, tall: ['suv', 'jeep'].includes(kind)};
+}
+
+function seatedFigure(b, c, skin, shirt, pants, hair) {
+  const hip = [c.x, c.hipY, c.hipZ], sh = [c.x, c.hipY + c.torso, c.hipZ - .06];
+  b.limb(hip, sh, .38, .22, shirt);                                       // torso
+  b.ball(sh[0], sh[1] + .17 + (c.tall ? .1 : 0), sh[2] - .02, .1, .12, .1, skin); b.ball(sh[0], sh[1] + .23 + (c.tall ? .1 : 0), sh[2] + .005, .105, .07, .105, hair);   // head + hair
+  for (const s of [-1, 1]) {
+    b.limb([sh[0] + s * .2, sh[1] - .04, sh[2]], [c.x + s * .12, c.wheelY, c.wheelZ], .09, .09, shirt);                                                                      // arms to the wheel
+    b.limb([c.x + s * .11, c.hipY, c.hipZ], [c.x + s * .12, c.hipY + (c.open ? -.1 : -.02), c.hipZ - .42], .16, .16, pants);                                                 // thighs
+    if (c.open) b.limb([c.x + s * .12, c.hipY - .1, c.hipZ - .42], [c.x + s * .13, c.hipY - .55, c.hipZ - .38], .13, .13, pants);                                          // shins (open cabs only)
+  }
+}
+
+function motorRider(b, kind, spec, r, pick, skin, shirt, pants, helmet) {
+  const L = spec.length, sport = kind === 'sport', scooter = kind === 'scooter' || kind === 'moped', seatZ = L * (scooter ? .14 : .12), hipY = scooter ? .92 : .98, lean = sport ? .38 : scooter ? .1 : .22;
+  const hip = [0, hipY, seatZ], sh = [0, hipY + .5 * Math.cos(lean), seatZ - .5 * Math.sin(lean) - .02];
+  b.limb(hip, sh, .36, .22, shirt);                                                                   // torso
+  b.ball(sh[0], sh[1] + .2, sh[2] - .05, .1, .115, .105, skin);                                       // head
+  b.ball(sh[0], sh[1] + .225, sh[2] - .045, .15, .14, .165, helmet); b.box(sh[0], sh[1] + .19, sh[2] - .175, .21, .06, .05, '#14181a');   // helmet + visor
+  for (const s of [-1, 1]) {
+    b.limb([s * .18, sh[1] - .04, sh[2] + .02], [s * .3, 1.08, -L * .24], .09, .09, shirt);          // arms to the handlebar
+    const knee = [s * (scooter ? .17 : .2), hipY - .14, seatZ - (scooter ? .34 : .4)], foot = [s * .19, scooter ? .3 : .36, seatZ - (scooter ? .4 : .2)];
+    b.limb([s * .12, hipY, seatZ], knee, .16, .16, pants); b.limb(knee, foot, .13, .13, pants); b.box(foot[0], foot[1] - .04, foot[2] - .05, .12, .07, .24, '#1b1b1d');
+  }
+  if (!sport && r() < .3) {                                                                             // pillion passenger, often in a sari
+    const z2 = seatZ + .5, hip2 = [0, hipY + .02, z2], sh2 = [0, hipY + .52, z2 + .03], cloth = pick(SARI), skin2 = pick(SKIN);
+    b.limb(hip2, sh2, .34, .2, cloth); b.ball(sh2[0], sh2[1] + .17, sh2[2], .095, .115, .1, skin2); b.ball(sh2[0], sh2[1] + .22, sh2[2] + .02, .1, .08, .105, '#15110e');
+    for (const s of [-1, 1]) { b.limb([s * .17, sh2[1] - .05, sh2[2]], [s * .2, hipY + .38, seatZ + .08], .08, .08, cloth); b.limb([s * .2, hipY, z2], [s * .24, hipY - .2, z2 - .14], .15, .15, cloth); b.limb([s * .24, hipY - .2, z2 - .14], [s * .24, .4, z2 - .1], .12, .12, skin2); }
+  }
+}
+
+/** A seated driver/rider for a vehicle, as one mesh in the vehicle's local frame. `rnd` = a seeded random function (optional). */
+export function createRider(kind, spec, rnd = Math.random) {
+  const pick = a => a[Math.floor(rnd() * a.length) % a.length], skin = pick(SKIN), pants = pick(PANTS), b = new Builder();
+  if (TWO_WHEELERS.includes(kind)) motorRider(b, kind, spec, rnd, pick, skin, pick(SHIRT), pants, pick(HELMET));
+  else { const c = seat(kind, spec); seatedFigure(b, c, skin, c.shirt || pick(SHIRT), pants, rnd() < .15 ? '#8a8a86' : '#15110e'); }
+  return b.mesh();
+}

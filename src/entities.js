@@ -119,6 +119,19 @@ export function createPerson(role='traveller',female=false){
  if(role==='priest'){const dhoti=cylinder(body,.2,.29,.75,0,.56,0,M.white,18);}
  if(role==='fisherman'){cylinder(body,.21,.24,.47,0,.71,0,mat('#557c8b'),16);}
  batchRigid(body,[...arms,...legs]);arms.forEach(a=>batchRigid(a));legs.forEach(l=>batchRigid(l));
+ // Legs bend at the knees when using a transit bench.
+ const lap=new THREE.Group();lap.name='metro-lap';lap.visible=false;body.add(lap);
+ for(const side of [-1,1]){
+  const x=side*.105;
+  beam(lap,[x,.93,0],[x,.89,-.39],.08,pants);
+  sphere(lap,x,.89,-.39,.075,.075,.075,pants);
+  beam(lap,[x,.89,-.39],[x,.55,-.42],.062,pants);
+  rounded(lap,.15,.105,.28,x,.515,-.47,M.white,.04);
+  box(lap,.154,.03,.28,x,.46,-.47,M.black);
+ }
+ batchRigid(lap);
+ arms.forEach((a,i)=>a.name='metro-arm'+i);
+ legs.forEach((l,i)=>l.name='metro-leg'+i);
  const animate=(speed,time)=>{const amplitude=Math.min(speed/4,1)*.6;legs[0].rotation.x=Math.sin(time*8)*amplitude;legs[1].rotation.x=-legs[0].rotation.x;arms[0].rotation.x=-legs[0].rotation.x*.75;arms[1].rotation.x=-legs[1].rotation.x*.75;body.position.y=Math.abs(Math.sin(time*8))*amplitude*.035;};
  return {mesh:root,visual:body,arms,legs,animate,role};
 }

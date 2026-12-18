@@ -46,3 +46,26 @@ test('traffic: the roundabout is one-way with the island on the vehicle\'s right
   const r = simulate(world, {seconds: 420, player: {x: 30, z: 20}});
   if (r.samples.ringN > 30) assert.ok(r.samples.ringOk / r.samples.ringN > .9, `ring ${r.samples.ringOk}/${r.samples.ringN}`);
 });
+
+import {createRider} from '../src/systems/riders.js';
+import {readFileSync} from 'node:fs';
+// entities.js needs a canvas (materials), so read the vehicle spec table from its source text instead of importing it
+const vehicleTypes = [...readFileSync(new URL('../src/entities.js', import.meta.url), 'utf8').matchAll(/\{id:'(\w+)',name:'[^']*',color:'#\w+',length:([\d.]+),width:([\d.]+)/g)].map(m => ({id: m[1], length: +m[2], width: +m[3]}));
+test('riders: every vehicle type gets a seated driver mesh inside its own footprint', () => {
+  for (const spec of vehicleTypes) {
+    assert.ok(vehicleTypes.length >= 20, 'parsed vehicle specs: ' + vehicleTypes.length); const rider = createRider(spec.id, {length: spec.length, width: spec.width}, () => .4); assert.ok(rider.geometry.attributes.position.count > 40, spec.id);
+    rider.geometry.computeBoundingBox(); const bb = rider.geometry.boundingBox;
+    assert.ok(bb.max.x - bb.min.x < spec.width + .6 && bb.max.z - bb.min.z < spec.length, `${spec.id} rider fits (${(bb.max.x - bb.min.x).toFixed(2)} x ${(bb.max.z - bb.min.z).toFixed(2)})`);
+    assert.ok(bb.min.y > -.1 && bb.max.y < 3.6, `${spec.id} rider height ${bb.min.y.toFixed(2)}..${bb.max.y.toFixed(2)}`);
+  }
+});
+test('hijack: the vehicle leaves the pool, loses its driver and a replacement joins', () => {
+  const {L, graph, collision} = world, hub = graph.nodes.find(n => Math.hypot(n.x, n.z) < 2);
+  const traffic = createTraffic({scene: {add() {}}, graph, hub, createVehicle: k => { const v = fakeVehicle(k); v.visual = {add() {}}; return v; }, surfaceHeight: L.surfaceHeight, size: 30, collision, createRider: () => ({removeFromParent() { this.gone = true; }})});
+  for (let i = 0, t = 0; i < 400; i++) traffic.update(.05, {x: 120, z: 40}, [], {time: t += .05});
+  const v = traffic.vehicles.find(x => x.ai.active); assert.ok(v, 'an active vehicle exists'); const driver = v.driver, n = traffic.vehicles.length;
+  const info = traffic.hijack(v);
+  assert.ok(info && Number.isFinite(info.doorX) && info.replacement, 'hijack info'); assert.equal(traffic.vehicles.length, n, 'pool size is kept');
+  assert.ok(!traffic.vehicles.includes(v) && traffic.vehicles.includes(info.replacement)); assert.ok(driver.gone && !v.driver, 'driver removed'); assert.equal(v.ai.active, false);
+  assert.equal(traffic.hijack(v), null, 'cannot hijack twice');
+});

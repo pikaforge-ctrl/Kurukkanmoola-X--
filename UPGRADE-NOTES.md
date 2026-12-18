@@ -1,14 +1,28 @@
+# V25 - night lighting (read NIGHT-LIGHTING.md)
+Kerala electric posts with yellow street lights that switch on by themselves at dusk, real lamp light on roads and walls, porch / gate / shop-front / canopy lights, glowing windows.
+Details, code map and tuning table: `NIGHT-LIGHTING.md`.
+
 # V24 — Kerala environment upgrade: notes
 
 The game was **not rebuilt**. Player, camera, terrain, map, mission/job system, economy, vehicles, UI and multiplayer are the V23 code. What changed is what the
 world is *made of*: placeholder cubes became a procedural, stylized Kerala environment, plus new systems for traffic, people, wildlife, atmosphere and tea shops.
 Everything is generated at load time (no new art files except the bundled Malayalam sign font), seeded and deterministic, so every client builds the same world.
 
+## V24.1 changes (feedback round)
+- **Hollow buildings / invisible walls fixed:** 70% of core shop houses had no right-hand wall (so from the side you saw a bare facade slab); every shop house now has both side walls unless a touching neighbour covers it. Compound walls and gates are drawn from both sides.
+- **Road bugs fixed:** pavements, kerbs and drains used to continue straight across the carriageway at junctions and over the roundabout. They now stop exactly where another road (or the roundabout) begins (2 m sampling near junctions).
+- **Nothing parked on the road:** the starter bicycle, the plane and the player's start point were on the carriageway. The **plane was removed**, you start on the verge, the starter bicycle and starter car sit on the verge, and every parked vehicle is checked against the road field (tested: none on a carriageway).
+- **People in vehicles:** every motorcycle and scooter has a helmeted rider (some with a pillion passenger), autos have khaki-shirted drivers, and cars, vans, buses, lorries and tractors have a driver at the wheel (vehicle glass is now see-through). When you drive a car you now sit at the wheel too.
+- **Vehicle stealing** (see above), implemented in `systems/traffic.js` (`hijack`) and `systems/npc-life.js` (`spawnEjected`).
+- **Bare lawns:** terrain colour now varies in dry/lush patches and ~60k grass, fern and bush tufts are scattered over open ground.
+- **Performance (your FPS counter showed 16–45):** vehicles are ~34 meshes each, so a street of traffic cost 1000+ draw calls. Vehicles beyond 80 m now swap to one merged box model (`systems/vehicle-lod.js`), people are drawn only within 160 m on Medium, lamp point lights went from 8 to 4, and shadow-casting distance on Medium is 95 m. In the software-renderer harness a populated town scene dropped from roughly 1.7k to 0.9k draw calls.
+
 ## Try it
 `npm start` (or the launchers), then:
 - **E** next to a tea-shop door → *Press E to Enter*. Inside: walk to the counter → **E** opens the menu (click, or keys **1–6**): milk tea ₹10, black tea ₹8,
   coffee ₹12, parippu vada ₹8, pazham pori ₹10, uzhunnu vada ₹8. Money is deducted through the existing economy; with too little money the purchase is refused.
   Walk to the door and press **E** to leave. **F** talks to the shopkeeper and customers as with any NPC.
+- **Steal vehicles:** walk up to a moving NPC-driven vehicle (it must be below ~25 km/h; NPC traffic stops for you if you stand in its path) and press **E**: the driver is thrown out, runs away and a new vehicle joins traffic. Press E again (stopped) to get out.
 - Tea shops: next to bus stops and on busy streets (12 on the map) plus the existing hill-view chaya on the mountain viewpoints.
 - `?debug` exposes `window.__PERUNNA__` (world, interiors, helpers) for testing.
 
@@ -34,20 +48,20 @@ now uses a 20-triangle bush instead of 80 (it was the single biggest triangle co
 
 Measured in headless Chromium with a **software** WebGL renderer (one frame, medium quality, includes everything three.js submits):
 
-| View | Draw calls | Triangles |
+| View (medium, software renderer) | Draw calls | Triangles |
 |---|---|---|
-| Spawn, looking over the town | 1.34k | 1.60M |
-| Town street (East Highway) | 0.64k | 0.83M |
-| Densest core view (bazaar) | 1.65k | 1.92M |
-| Canal / river | 0.46k / 0.23k | 0.63M / 0.37M |
-| Mountain forest | 0.29k | 0.88M |
-| Kurinji Falls | 0.66k | 1.25M |
+| Spawn, looking over the town | 0.57k | 1.35M |
+| Town street (East Highway) | 0.66k | 0.85M |
+| Densest core view (bazaar) | 0.65k | 1.77M |
+| Populated town (28 vehicles with riders, 16 walkers, 4 zebra crossers) | 0.92k | 0.94M |
+| Junction with traffic | 0.73k | 0.89M |
+| Mountain forest | 0.28k | 0.89M |
 
-V23 measured 2.45k calls / 1.58M triangles at its spawn view in the same harness. **No real-GPU frame-time measurements were possible**, so treat FPS as unverified;
+V23 measured 2.45k calls / 1.58M triangles at its spawn view in the same harness. **I cannot measure real-GPU frame time here** (your on-screen FPS counter is the real measurement; please tell me the numbers after this update), so treat FPS as unverified;
 the quality setting scales culling, vegetation LOD and traffic counts, and the in-game quality menu is the first thing to turn down on weak hardware.
 
 ## Tests (`npm test`)
-Collision (oriented boxes, rays, road-clearance field), road graph, **traffic simulation** (heading matches motion, 100% of samples in the left lane, never inside solids, never stuck,
+Collision (oriented boxes, rays, road-clearance field), road graph, **riders and hijacking**, **traffic simulation** (heading matches motion, 100% of samples in the left lane, never inside solids, never stuck,
 roundabout direction), and **world integrity** (no footprint on a carriageway, no overlapping buildings, required landmarks, tea-shop exits free, poles off the road).
 Tests run the real town builder headlessly (`tests/support`); browser checks were done in headless Chromium with software WebGL (no console errors on load; tea-shop
 enter/buy/refuse/exit verified).
@@ -60,7 +74,7 @@ enter/buy/refuse/exit verified).
 
 ## Known limits (honest list)
 - No real-GPU benchmarking; load time in software rendering is ~20 s (world build ≈13 s), expect noticeably less on real hardware.
-- The game has **no stamina/energy system**, so tea and snacks give a message and animation but no stat bonus.
+- Stolen vehicles are not wanted by anyone: there is no police or wanted system (the driver just runs away). The game has **no stamina/energy system**, so tea and snacks give a message and animation but no stat bonus.
 - KTX2/Basis texture compression was not authored; textures are generated canvases. Reflections rely on the environment map (no planar reflections).
 - Traffic LOD is by pooling/despawn; there are no distant proxy vehicles. Vehicles do not tilt on slopes.
 - The falls are a draped whitewater cascade over the cliff, not a vertical curtain, and its outline shows the 10 m water raster; pedestrians do not use bus doors; interiors are one shared room design.

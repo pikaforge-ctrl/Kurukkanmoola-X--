@@ -71,7 +71,7 @@ export class Batcher {
 export class Writer {
   constructor(batcher, mat, x, y, z, rot) {
     this.B = batcher; this.x = x; this.y = y; this.z = z; this.rot = rot; this.c = Math.cos(rot); this.s = Math.sin(rot);
-    this.matKey = mat; this.b = batcher.bucket(mat, x, z); this.col = [1, 1, 1]; this._ox = x; this._oz = z;
+    this.matKey = mat; this.b = batcher.bucket(mat, x, z); this.col = [1, 1, 1]; this._ox = x; this._oz = z; this.a = 255;
   }
   /** Switch the destination material bucket (same placement). */
   use(mat) { this.matKey = mat; this.b = this.B.bucket(mat, this._ox, this._oz); return this; }
@@ -79,7 +79,7 @@ export class Writer {
   /** A writer for a sub-assembly positioned/rotated relative to this one. */
   child(dx = 0, dy = 0, dz = 0, drot = 0) {
     const w = new Writer(this.B, this.matKey, this.x + dx * this.c + dz * this.s, this.y + dy, this.z - dx * this.s + dz * this.c, this.rot + drot);
-    w._ox = this._ox; w._oz = this._oz; w.b = this.B.bucket(this.matKey, this._ox, this._oz); w.col = this.col;
+    w._ox = this._ox; w._oz = this._oz; w.b = this.B.bucket(this.matKey, this._ox, this._oz); w.col = this.col; w.a = this.a;
     return w;
   }
   wx(lx, lz) { return this.x + lx * this.c + lz * this.s; }
@@ -90,7 +90,7 @@ export class Writer {
     b.pos[i * 3] = this.x + lx * this.c + lz * this.s; b.pos[i * 3 + 1] = this.y + ly; b.pos[i * 3 + 2] = this.z - lx * this.s + lz * this.c;
     b.nor[i * 3] = nx * this.c + nz * this.s; b.nor[i * 3 + 1] = ny; b.nor[i * 3 + 2] = -nx * this.s + nz * this.c;
     b.uv[i * 2] = u; b.uv[i * 2 + 1] = v;
-    b.col[i * 4] = col[0] * 255; b.col[i * 4 + 1] = col[1] * 255; b.col[i * 4 + 2] = col[2] * 255; b.col[i * 4 + 3] = 255;
+    b.col[i * 4] = col[0] * 255; b.col[i * 4 + 1] = col[1] * 255; b.col[i * 4 + 2] = col[2] * 255; b.col[i * 4 + 3] = this.a;
     return i;
   }
 

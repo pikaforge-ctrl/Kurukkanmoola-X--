@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import {terrainHeight, isWater} from '../world-layout.js';
 import {mulberry32} from '../kit/util.js';
 import {sampleEdge, pointAt, urbanAt, coreAt} from './roads-core.js';
+import {LightRegistry} from './night-lights.js';
+import {cobraHead} from './lamp-fixtures.js';
 
 const metalDark = [.28, .3, .3];
 
 /** Street lamps, poles, wires, signs, bus shelters, medians. Small details go in the 'atlasS' bucket (culled at ~500 m). */
-export function buildRoadside({B, K, graph, roads, buildings, collision, M, field}) {
+export function buildRoadside({B, K, graph, roads, buildings, collision, M, field, lights}) {
+  const L = lights || new LightRegistry(), steelGrid = new Map();   // steelGrid: where steel lamp posts stand, so electric poles do not double up
+  const nearSteel = (x, z, r) => { const cx = Math.floor(x / 16), cz = Math.floor(z / 16); for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const q of steelGrid.get((cx + dx) + ':' + (cz + dz)) || []) if (Math.hypot(q[0] - x, q[1] - z) < r) return true; return false; };
   const rnd = mulberry32(2211), A = B.world('atlasS'), conc = K.r('concrete'), metal = K.r('metal');
   const lamps = [], poles = [], busStops = [], signsPlaced = [], medians = [];
   const jx = new Map();
@@ -24,8 +28,10 @@ export function buildRoadside({B, K, graph, roads, buildings, collision, M, fiel
       const y = Math.max(p.y, terrainHeight(x, z)) + .38, w = A.at(x, y, z, 0), ax = -p.nx * side, az = -p.nz * side;
       w.cyl(0, 0, 0, .1, .06, 8, 5, metal, [.35, .36, .36], {cap: false});
       w.beam([0, 7.9, 0], [ax * 1.9, 8.25, az * 1.9], .09, metal, metalDark);
-      w.use('sign').box(ax * 2.0, 8.2, az * 2.0, .6, .12, .3, K.S.glow, [.95, .95, .9], 'px nx pz nz ny'); w.use('atlasS');
-      lamps.push({x: x + ax * 2.0, y: y + 8.1, z: z + az * 2.0});
+      const thr = L.threshold(), al = Math.hypot(ax, az) || 1;
+      cobraHead(A, K, x + ax * 2.3, y + 8.3, z + az * 2.3, ax / al, az / al, thr); L.street(x + ax * 2.3, y + 8.15, z + az * 2.3, {thr});
+      lamps.push({x: x + ax * 2.3, y: y + 8.1, z: z + az * 2.3});
+      { const k = Math.floor(x / 16) + ':' + Math.floor(z / 16); (steelGrid.get(k) || steelGrid.set(k, []).get(k)).push([x, z]); }
       collision.add({x, z, w: .3, d: .3, baseY: y, height: 8, kind: 'pole'});
     }
   }
@@ -47,13 +53,20 @@ export function buildRoadside({B, K, graph, roads, buildings, collision, M, fiel
       const p = pointAt(S, s), off = side * (c.width / 2 + (urbanAt(p.x, p.z) ? 2.9 : 2.0)), x = p.x + p.nx * off, z = p.z + p.nz * off;
       if (!clearToPlace(x, z, .3) || (!urbanAt(x, z) && !['highway', 'primary'].includes(c.type))) { prevTop = null; continue; }
       const y = Math.max(p.y, terrainHeight(x, z)) + .1, rot = Math.atan2(-p.nz, p.nx), w = A.at(x, y, z, rot);
-      w.box(0, 3.7, 0, .22, 7.4, .22, conc, [.74, .74, .7], 'px nx pz nz');
+      w.box(0, 2.7, 0, .27, 5.4, .27, conc, [.72, .72, .68], 'px nx pz nz'); w.box(0, 6.4, 0, .2, 2.0, .2, conc, [.77, .77, .73], 'px nx pz nz');   // tapered concrete pole
       w.beam([-.95, 6.95, 0], [.95, 6.95, 0], .1, metal, metalDark);
       for (const dx of [-.85, 0, .85]) w.box(dx, 7.06, 0, .09, .2, .09, metal, [.32, .5, .42], 'px pz');
       if (k % 9 === 4) { w.box(.5, 5.2, 0, .7, .95, .55, metal, [.4, .46, .42], 'px nx pz nz py'); w.box(-.5, 5.2, 0, .7, .95, .55, metal, [.4, .46, .42], 'px nx pz nz py'); }
       collision.add({x, z, w: .35, d: .35, baseY: y, height: 7, kind: 'pole'});
       const ax = Math.cos(rot), az = -Math.sin(rot), top = [-.85, 0, .85].map(d => [x + ax * d, y + 7.0, z + az * d]);
       poles.push({x, y, z, ax, az});
+      if (urbanAt(x, z) && !nearSteel(x, z, 13) && L.rnd() < (coreAt(x, z) ? 1 : .75)) {   // Kerala electric post carrying a yellow street light over the road
+        const sx = -side, thr = L.threshold();
+        w.beam([0, 6.1, 0], [sx * .95, 6.55, 0], .06, metal, metalDark); w.beam([0, 6.3, 0], [sx * 1.75, 6.62, 0], .08, metal, metalDark);
+        w.box(0, 6.2, 0, .34, .5, .34, metal, [.34, .36, .36], 'px nx pz nz');
+        cobraHead(A, K, x + ax * sx * 2.15, y + 6.66, z + az * sx * 2.15, ax * sx, az * sx, thr); L.street(x + ax * sx * 2.15, y + 6.5, z + az * sx * 2.15, {thr, pool: 9});
+        lamps.push({x: x + ax * sx * 2.15, y: y + 6.5, z: z + az * sx * 2.15});
+      }
       if (prevTop) { const L = Math.hypot(top[1][0] - prevTop[1][0], top[1][2] - prevTop[1][2]); if (L < 90) for (let i = 0; i < 3; i++) addWire(prevTop[i], top[i], .35 + L * L * .0004); }
       prevTop = top;
     }
@@ -126,7 +139,11 @@ export function buildRoadside({B, K, graph, roads, buildings, collision, M, fiel
       const p = pointAt(S, s), r = Math.hypot(p.x, p.z); if (r < 90 || r > 700 || isWater(p.x, p.z) || nearJunction(p.x, p.z, 2)) continue;
       const y = Math.max(p.y, terrainHeight(p.x, p.z)) + .45, rot = Math.atan2(-p.nz, p.nx), w = A.at(p.x, y, p.z, rot);
       w.cyl(0, 0, 0, .1, .06, 8.2, 6, metal, [.35, .36, .36]);
-      for (const sx of [-1, 1]) { w.beam([0, 8.0, 0], [sx * 2.4, 8.35, 0], .09, metal, metalDark); w.use('sign').box(sx * 2.5, 8.3, 0, .3, .12, .6, K.S.glow, [.95, .95, .9], 'px nx py pz nz ny'); w.use('atlasS'); lamps.push({x: p.x + Math.cos(rot) * sx * 2.5, y: y + 8.2, z: p.z - Math.sin(rot) * sx * 2.5}); }
+      for (const sx of [-1, 1]) {
+        w.beam([0, 8.0, 0], [sx * 2.4, 8.35, 0], .09, metal, metalDark);
+        const dx = Math.cos(rot) * sx, dz = -Math.sin(rot) * sx, thr = L.threshold(), hx = p.x + dx * 2.75, hz = p.z + dz * 2.75;
+        cobraHead(A, K, hx, y + 8.45, hz, dx, dz, thr); L.street(hx, y + 8.3, hz, {thr}); lamps.push({x: hx, y: y + 8.3, z: hz});
+      }
       collision.add({x: p.x, z: p.z, w: .3, d: .3, baseY: y, height: 8, kind: 'pole'});
     }
   }

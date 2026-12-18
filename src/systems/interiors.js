@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {Batcher, rgb} from '../kit/batcher.js';
 import {Kit} from '../kit/kit.js';
 import {mulberry32} from '../kit/util.js';
+import {TUBE, WARM} from './night-lights.js';
+import {tubeBar, hangBulb} from './lamp-fixtures.js';
 
 /**
  * Enterable chaya kada. The interior is a separate "stage" (one room reused by every tea shop) built high above the world at a fixed,
@@ -58,8 +60,9 @@ export function createInteriors({scene, assets, createPerson, collision, atmosph
   }
   const pk = assets.posters.list.filter(p => p.kind !== 'strip'), PW = B.world('poster');
   [[-hw + .02, -.8, 1.7], [-hw + .02, 1.6, 1.5], [hw - .02, -.6, 1.7]].forEach(([lx, lz, y], i) => { const r = assets.posters.rects[pk[(i * 7 + 3) % pk.length].key], s = Math.sign(lx), g = [X + lx, Y + y, Z + lz]; PW.use('poster').quad([g[0], g[1] - .6, g[2] + .4 * s], [g[0], g[1] - .6, g[2] - .4 * s], [g[0], g[1] + .6, g[2] - .4 * s], [g[0], g[1] + .6, g[2] + .4 * s], r, [1, 1, 1]); });
-  w.use('sign'); for (const lx of [-1.8, 1.8]) w.at(X + lx, Y, Z + 1.0, 0).box(0, H - .22, 0, .9, .06, .09, K.S.glow, [1, .95, .8], 'px nx pz nz ny'); w.use('atlas');
-  const meshes = B.flush(scene, {atlas: assets.materials.atlas, poster: assets.materials.poster, sign: assets.materials.sign});
+  for (const lx of [-1.8, 1.8]) tubeBar(w, K, X + lx, Y + H - .2, Z + 1.0, 0, 0, 1.0);   // ceiling tubes (always lit: 'lamp' bucket uses the always-on material)
+  hangBulb(w, K, X - .7, Y + H - .85, Z + CY + .25, 0, .4);                                 // bulb over the counter
+  const meshes = B.flush(scene, {atlas: assets.materials.atlas, poster: assets.materials.poster, sign: assets.materials.sign, lamp: assets.materials.lampOn});
   for (const m of meshes) { m.castShadow = false; m.visible = false; }
 
   /* ---- living things: fan, steam, people ---- */
@@ -81,8 +84,12 @@ export function createInteriors({scene, assets, createPerson, collision, atmosph
     npcs: [keeper, ...guests], state, root, stage: STAGE, room: ROOM, menu: TEA_MENU,
     get active() { return state.active; }, get floorY() { return state.floorY; },
     nearCounter: p => Math.hypot(p.x - state.counter.x, p.z - state.counter.z) < 1.9, nearDoor: p => Math.hypot(p.x - state.door.x, p.z - state.door.z) < 1.6,
-    enter(shop) { state.active = true; state.shop = shop; setVis(true); if (atmosphere) { atmosphere.hold = true; [[-1.8, 1.0], [1.8, 1.0]].forEach(([lx, lz], i) => { const L = atmosphere.lights[i]; L.position.set(X + lx, Y + H - .5, Z + lz); L.intensity = 16; L.distance = 12; }); for (let i = 2; i < atmosphere.lights.length; i++) atmosphere.lights[i].intensity = 0; } },
-    exit() { state.active = false; setVis(false); if (atmosphere) { atmosphere.hold = false; atmosphere.lights.forEach(L => { L.distance = 30; }); atmosphere.acc = 1; } },
+    enter(shop) {
+      state.active = true; state.shop = shop; setVis(true);
+      if (atmosphere && atmosphere.field) { atmosphere.hold = true; atmosphere.field.setInterior([   // the room's own lights replace the street lamps while you are inside
+        {x: X - 1.8, y: Y + H - .5, z: Z + 1.0, R: 12, I: 18, col: TUBE}, {x: X + 1.8, y: Y + H - .5, z: Z + 1.0, R: 12, I: 18, col: TUBE}, {x: X - .7, y: Y + H - .95, z: Z + CY + .25, R: 8, I: 11, col: WARM}]); }
+    },
+    exit() { state.active = false; setVis(false); if (atmosphere && atmosphere.field) { atmosphere.hold = false; atmosphere.field.setInterior(null); } },
     flourish(item) { state.pour = 1.4; state.burst = 2.2; state.item = item; },
     update(dt, t) {
       if (!state.active) { for (const s of steams) s.material.opacity = 0; return; }

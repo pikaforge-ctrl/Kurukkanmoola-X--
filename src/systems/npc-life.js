@@ -86,8 +86,25 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
     if (p.t > p.half * 2) { p.active = false; p.mesh.visible = false; m.set(0, -1000, 0); }
   }
 
+  /* ---- drivers thrown out of hijacked vehicles: they shout, run off and disappear ---- */
+  const ejected = [];
+  function spawnEjected(x, z, from) {
+    const p = make(roleFor(), 'ejected', 'Angry driver', 'Hey! That is my vehicle! Somebody call the police!', R() < .25); let dx = x - from.x, dz = z - from.z; const l = Math.hypot(dx, dz) || 1;
+    p.life = 0; p.dx = dx / l; p.dz = dz / l; put(p, x, z, faceYaw(p.dx, p.dz)); p.mesh.visible = true; ejected.push(p);
+    while (ejected.length > 4) removeEjected(ejected[0]);
+    return p;
+  }
+  function removeEjected(p) { const i = ejected.indexOf(p); if (i >= 0) ejected.splice(i, 1); scene.remove(p.mesh); const j = npcs.indexOf(p); if (j >= 0) npcs.splice(j, 1); }
+  function stepEjected(p, dt) {
+    p.life += dt; if (p.life > 24) { removeEjected(p); return; }
+    const sp = p.life < 7 ? 3.7 : 1.3, m = p.mesh.position; let nx = m.x + p.dx * sp * dt, nz = m.z + p.dz * sp * dt;
+    if (collision.circleHits(nx, nz, .3)) { const a = (R() < .5 ? 1 : -1) * 1.1, c = Math.cos(a), s = Math.sin(a), ox = p.dx; p.dx = ox * c - p.dz * s; p.dz = ox * s + p.dz * c; nx = m.x; nz = m.z; }
+    m.x = nx; m.z = nz; m.y = surfaceHeight(nx, nz); p.mesh.rotation.y += wrap(faceYaw(p.dx, p.dz) - p.mesh.rotation.y) * Math.min(1, dt * 8); p.phase += dt * sp * 2.6; p.animate(sp, p.phase);
+  }
+
   let spawnT = 0;
   function update(dt, player, elapsed) {
+    for (const p of [...ejected]) stepEjected(p, dt);
     spawnT -= dt;
     if (spawnT <= 0) { spawnT = .5; for (const p of walkers) if (!p.active) { spawnWalker(p, player); break; } else if (Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z) > 280) { p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); }
       for (const p of crossers) if (!p.active) { spawnCrosser(p, player); break; } else if (Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z) > 240) { p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); } }
@@ -99,5 +116,5 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
       p.animate(0, p.phase); p.visual.position.y = Math.sin(elapsed * 1.6 + p.phase) * .006; p.mesh.rotation.y += Math.sin(elapsed * .25 + p.phase) * dt * .12;
     }
   }
-  return {npcs, update, fixed, walkers, crossers, stats: () => ({total: npcs.length, fixed: fixed.length, walkersActive: walkers.filter(p => p.active).length, crossersActive: crossers.filter(p => p.active).length})};
+  return {npcs, update, fixed, walkers, crossers, spawnEjected, ejected, stats: () => ({total: npcs.length, fixed: fixed.length, walkersActive: walkers.filter(p => p.active).length, crossersActive: crossers.filter(p => p.active).length})};
 }

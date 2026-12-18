@@ -51,7 +51,7 @@ export async function loadPBR(renderer){
   color.colorSpace=THREE.SRGBColorSpace;materials[key].map=color;materials[key].normalMap=normal;materials[key].roughnessMap=roughness;materials[key].bumpMap=null;materials[key].normalScale.setScalar(key==='road'?.55:key==='plaster'?.35:.8);materials[key].roughness=1;materials[key].needsUpdate=true;
  }));
  materials.grass.color.set('#679d85');materials.paving.userData.planarScale=.5;
- materials.glass.color.set('#668189');materials.glass.metalness=.82;materials.glass.roughness=.08;materials.glass.envMapIntensity=1.2;
+ materials.glass.color.set('#668189');materials.glass.metalness=.6;materials.glass.roughness=.08;materials.glass.envMapIntensity=1.2;materials.glass.transparent=true;materials.glass.opacity=.5;materials.glass.depthWrite=false;   // see-through glass: drivers and seats show
 }
 function palmTexture(){
  const c=document.createElement('canvas');c.width=256;c.height=1024;const ctx=c.getContext('2d');

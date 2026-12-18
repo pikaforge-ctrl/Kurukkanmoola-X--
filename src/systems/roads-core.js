@@ -38,7 +38,7 @@ export const urbanAt = (x, z) => (x / 1450) ** 2 + (z / 1100) ** 2 < 1;
 export const coreAt = (x, z) => (x / 1050) ** 2 + (z / 800) ** 2 < 1;
 
 /** Builds every road layer. Returns {edgeData, junctions, crossings, bridgeDecks, nodeInfo, padOf}. */
-export function buildRoads({B, K, graph, hub}) {
+export function buildRoads({B, K, graph, hub, field = null}) {
   const rnd = mulberry32(6061), W = B.world('road'), A = B.world('atlas'), AS = B.world('atlasS'), Mk = B.world('mark');
   const stone = K.r('stone'), conc = K.r('concrete'), white = K.r('white');
   const edgeData = [], crossings = [], junctions = [], bridgeDecks = []; let barrierCount = 0;
@@ -46,6 +46,13 @@ export function buildRoads({B, K, graph, hub}) {
   const isHub = n => hub && Math.hypot(n.x - hub.x, n.z - hub.z) < 2;
   const padOf = n => (isHub(n) ? roundaboutR.outer : nodeInfo[n.id].pad);
 
+  const hx = hub ? hub.x : 0, hz = hub ? hub.z : 0, hubClear = roundaboutR.outer + 1.6;
+  // pavement samples: 2 m steps near both ends of an edge (where cross streets meet), 8 m elsewhere
+  const sampleFine = (e, S) => { const L = e.len, f = Math.min(16, L / 2), ss = []; for (let s = 0; s < f; s += 2) ss.push(s); for (let s = Math.ceil(f / 8) * 8; s < L - f; s += 8) ss.push(s); for (let s = Math.max(L - f, ss.length ? ss[ss.length - 1] + 2 : 0); s < L; s += 2) ss.push(s); ss.push(L);
+    const out = []; for (const s of ss.sort((p, q) => p - q)) if (!out.length || s - out[out.length - 1].s > .5) out.push(pointAt(S, s)); return out; };
+  // true where a pavement strip at lateral offsets (o0..o1 from the centre line) would lie on another carriageway or the roundabout
+  const onOtherRoad = (p, o0, o1) => { if (Math.hypot(p.x - hx, p.z - hz) < hubClear) return true; if (!field) return false;
+    for (const o of [o1, (o0 + o1) / 2]) if (field.clearance(p.x + p.nx * o * p.m, p.z + p.nz * o * p.m) < .3) return true; return false; };
   const ribbon = (mat, S, o0, o1, up, col, {uvScale = TILE, rect = null, skip = null} = {}) => {
     const wr = mat === 'road' ? W : mat === 'mark' ? Mk : mat === 'atlas' ? A : mat === 'atlasS' ? AS : B.world(mat);
     for (let i = 0; i < S.length - 1; i++) {
@@ -71,22 +78,24 @@ export function buildRoads({B, K, graph, hub}) {
     else { ribbon('road', S, -w / 2, w / 2, .2, t === 'highway' || t === 'primary' ? [1, 1, 1.02] : [.95, .93, .9]); if (!curbs) { ribbon('shoulder', S, -w / 2 - 1.1, -w / 2, .11, [1, 1, 1]); ribbon('shoulder', S, w / 2, w / 2 + 1.1, .11, [1, 1, 1]); } }
 
     // ---- pavements, kerbs, drains (urban only, never on bridges) --------------------------------------------------
-    if (curbs && !dirt) {
-      const notWet = (a, b, i) => ed.wet.has(i) || isWater(a.x, a.z);
+    if ((curbs && !dirt) || (urban && lane)) {
+      const Sp = sampleFine(e, S), sw = w >= 6.4 ? 2.3 : 1.6;
       for (const side of [-1, 1]) {
-        const o = side * (w / 2), sw = w >= 6.4 ? 2.3 : 1.6, so = side * (w / 2 + sw);
-        for (let i = 0; i < S.length - 1; i++) {   // vertical kerb face
-          const a = S[i], b = S[i + 1]; if (notWet(a, b, i)) continue;
-          const pa = [a.x + a.nx * o * a.m, a.y, a.z + a.nz * o * a.m], pb = [b.x + b.nx * o * b.m, b.y, b.z + b.nz * o * b.m];
-          const ya = Math.max(a.y, terrainHeight(pa[0], pa[2])), yb = Math.max(b.y, terrainHeight(pb[0], pb[2]));
-          const q = side > 0 ? [[pa[0], ya + .2, pa[2]], [pb[0], yb + .2, pb[2]], [pb[0], yb + .38, pb[2]], [pa[0], ya + .38, pa[2]]] : [[pb[0], yb + .2, pb[2]], [pa[0], ya + .2, pa[2]], [pa[0], ya + .38, pa[2]], [pb[0], yb + .38, pb[2]]];
-          AS.use('atlasS').quad(q[0], q[1], q[2], q[3], conc, [.82, .82, .8]);
-        }
-        ribbon('atlasS', S, Math.min(o, so), Math.max(o, so), .38, [.84, .8, .76], {skip: notWet, rect: stone, uvScale: 3});
+        const o = side * (w / 2), so = side * (w / 2 + sw), outer = side * (w / 2 + (curbs ? sw : .62));
+        const skip = (a, b, i) => isWater(a.x, a.z) || isWater(b.x, b.z) || onOtherRoad(a, o, outer) || onOtherRoad(b, o, outer);
+        if (curbs && !dirt) {
+          for (let i = 0; i < Sp.length - 1; i++) {   // vertical kerb face
+            const a = Sp[i], b = Sp[i + 1]; if (skip(a, b, i)) continue;
+            const pa = [a.x + a.nx * o * a.m, a.y, a.z + a.nz * o * a.m], pb = [b.x + b.nx * o * b.m, b.y, b.z + b.nz * o * b.m];
+            const ya = Math.max(a.y, terrainHeight(pa[0], pa[2])), yb = Math.max(b.y, terrainHeight(pb[0], pb[2]));
+            const q = side > 0 ? [[pa[0], ya + .2, pa[2]], [pb[0], yb + .2, pb[2]], [pb[0], yb + .38, pb[2]], [pa[0], ya + .38, pa[2]]] : [[pb[0], yb + .2, pb[2]], [pa[0], ya + .2, pa[2]], [pa[0], ya + .38, pa[2]], [pb[0], yb + .38, pb[2]]];
+            AS.use('atlasS').quad(q[0], q[1], q[2], q[3], conc, [.82, .82, .8]);
+          }
+          ribbon('atlasS', Sp, Math.min(o, so), Math.max(o, so), .38, [.84, .8, .76], {skip, rect: stone, uvScale: 3});
+          if (w < 6.4) ribbon('atlasS', Sp, side * (w / 2 + 1.6), side * (w / 2 + 2.2), .3, [.5, .5, .5], {rect: conc, skip});
+        } else ribbon('atlasS', Sp, side * (w / 2 + .1), side * (w / 2 + .62), .15, [.45, .45, .44], {rect: conc, uvScale: 3, skip});
       }
-      if (w < 6.4) for (const side of [-1, 1]) ribbon('atlasS', S, side * (w / 2 + 1.6), side * (w / 2 + 2.2), .3, [.5, .5, .5], {rect: conc});
-    } else if (urban && lane) for (const side of [-1, 1]) ribbon('atlasS', S, side * (w / 2 + .1), side * (w / 2 + .62), .15, [.45, .45, .44], {rect: conc, uvScale: 3});
-
+    }
     // ---- markings --------------------------------------------------------------------------------------------------
     if (!dirt && !lane && w >= 5.8 && e.len > padA + padB + 6) {
       const s0 = padA + .6, s1 = e.len - padB - .6, paint = [.93, .92, .86], yellow = [.95, .78, .12];

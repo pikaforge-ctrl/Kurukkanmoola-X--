@@ -1,5 +1,6 @@
 import {edgePoint} from './road-graph.js';
 import {mulberry32, clamp} from '../kit/util.js';
+import {lodVehicle} from './vehicle-lod.js';
 
 /**
  * Kerala traffic. Drives on the LEFT; vehicles are pooled, only a few dozen exist around the player and they are recycled as the
@@ -18,7 +19,7 @@ const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a
 // counter-clockwise angular distance from a to b (0..2pi): the direction the ring turns
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d < 0) d += Math.PI * 2; return d; };
 
-export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, size = 48, collision = null}) {
+export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, size = 48, collision = null, createRider = null}) {
   const rnd = mulberry32(8080), edges = graph.edges, nodes = graph.nodes;
   const drivable = edges.filter(e => !['forest', 'trail'].includes(e.type) && e.width >= 3.2 && e.len > 14), isDrive = new Set(drivable.map(e => e.id));
   const out = nodes.map(n => n.edges.filter(r => isDrive.has(r.e)).map(r => ({e: edges[r.e], dir: r.end === 0 ? 1 : -1})));
@@ -34,11 +35,13 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
   const hubId = hub ? hub.id : -1, lanes = e => clamp(e.width * .26, .9, 2.0);
 
   const pool = [];
-  for (let i = 0; i < size; i++) {
+  const makeVehicle = slot => {
     const kind = pickW(rnd, MIX), v = createVehicle(kind); v.mesh.visible = false; v.mesh.position.set(0, -1000, 0); scene.add(v.mesh);
-    v.ai = {active: false, mode: 'edge', e: null, dir: 1, s: 0, speed: 0, vmax: 10, lane: 1.5, from: null, via: null, blend: 1, wait: 0, stuck: 0, idle: 0, yaw: 0, ringA: 0, exitArm: null, fx: 1, fz: 0, kind, personality: rnd.range(.82, 1.12) * (TOP[kind] || 1), slot: i, turn: 1};
-    pool.push(v);
-  }
+    if (createRider && v.visual) { v.driver = createRider(kind, v.spec, rnd); v.visual.add(v.driver); }   // every traffic vehicle has a person at the wheel / on the saddle
+    v.ai = {active: false, mode: 'edge', e: null, dir: 1, s: 0, speed: 0, vmax: 10, lane: 1.5, from: null, via: null, blend: 1, wait: 0, stuck: 0, idle: 0, yaw: 0, ringA: 0, exitArm: null, fx: 1, fz: 0, kind, personality: rnd.range(.82, 1.12) * (TOP[kind] || 1), slot, turn: 1};
+    return v;
+  };
+  for (let i = 0; i < size; i++) pool.push(makeVehicle(i));
   const nodeRes = new Map();
   const reserve = (n, v, edgeId, t) => { let m = nodeRes.get(n); if (!m) nodeRes.set(n, m = new Map()); if (!m.has(v)) m.set(v, {edge: edgeId, t}); };
   const release = (n, v) => { const m = nodeRes.get(n); if (m) m.delete(v); };
@@ -72,6 +75,15 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
   }
   const pickExit = from => { const options = arms.filter(a => a !== from); return options[(rnd() * options.length) | 0] || from; };
 
+  /** Take a moving vehicle away from its NPC driver: it leaves the pool (a fresh one replaces it) and becomes an ordinary vehicle for the player. */
+  function hijack(v) {
+    const i = pool.indexOf(v); if (i < 0 || !v.ai.active) return null; const st = v.ai;
+    const fx = -Math.sin(v.mesh.rotation.y), fz = -Math.cos(v.mesh.rotation.y), side = v.spec.width / 2 + .8;
+    const info = {x: v.mesh.position.x, z: v.mesh.position.z, kind: v.kind, doorX: v.mesh.position.x - fz * side, doorZ: v.mesh.position.z + fx * side};   // the driver steps out of the right-hand door
+    st.active = false; st.stolen = true; for (const m of nodeRes.values()) m.delete(v);
+    pool.splice(i, 1); if (v.driver) { v.driver.removeFromParent(); v.driver = null; }
+    const nv = makeVehicle(pool.length); pool.push(nv); info.replacement = nv; return info;
+  }
   let spawnTimer = 0;
   function update(dt, player, obstacles, opts = {}) {
     const quality = opts.quality || 'medium', target = quality === 'low' ? 16 : quality === 'high' ? 44 : 28, range = quality === 'low' ? 360 : quality === 'high' ? 640 : 500, rainK = opts.rain ? .72 : 1, nightK = opts.night ? .88 : 1;
@@ -79,7 +91,7 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
     if (spawnTimer <= 0) { spawnTimer = .35; for (const v of pool) { if (!v.ai.active) { if (active < target && spawn(v, player, range)) active++; } else if (Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) > range + 140 || v.ai.stuck > 22) { despawn(v); active--; } } }
     const act = pool.filter(v => v.ai.active), tmp = {};
     for (const v of act) {
-      const st = v.ai, e = st.e, pos = v.mesh.position; let want = st.vmax * rainK * nightK;
+      const st = v.ai, e = st.e, pos = v.mesh.position; let want = st.vmax * rainK * nightK; lodVehicle(v, Math.hypot(pos.x - player.x, pos.z - player.z));
       if (st.mode === 'edge') {
         const lp = lanePos(st, tmp), fx = lp.fx, fz = lp.fz, a = armOf.get(e.id);
         const sEnd = st.dir > 0 ? (a && a.hubEnd ? e.len - a.sMin : e.len) : (a && !a.hubEnd ? a.sMin : 0), toEnd = st.dir > 0 ? sEnd - st.s : st.s - sEnd;
@@ -131,5 +143,5 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
       const spin = st.speed * dt / .36; for (const w of v.wheels || []) w.rotation.x -= spin;
     }
   }
-  return {vehicles: pool, update, arms, drivable, despawnAll: () => pool.forEach(despawn), stats: () => ({active: pool.filter(v => v.ai.active).length, pool: pool.length})};
+  return {vehicles: pool, update, hijack, arms, drivable, despawnAll: () => pool.forEach(despawn), stats: () => ({active: pool.filter(v => v.ai.active).length, pool: pool.length})};
 }

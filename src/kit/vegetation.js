@@ -207,7 +207,7 @@ export class Vegetation {
     for (const g of this.groupList) {
       const [m0, m1] = g.meshes, [r0, r1, rf] = g.info.r, dx = g.cx - px, dz = g.cz - pz, half = g.info.cell * .55, d = Math.max(0, Math.hypot(dx, dz) - half);
       if (d > rf * q) { m0.visible = m1.visible = false; continue; }
-      if (d < r0 * q) { m0.visible = true; m1.visible = false; m0.count = g.n; m0.castShadow = !!g.info.shadow && d < 70; }
+      if (d < r0 * q) { m0.visible = true; m1.visible = false; m0.count = g.n; m0.castShadow = !!g.info.shadow && d < (quality === 'high' ? 70 : quality === 'low' ? 0 : 38); }
       else { m0.visible = false; m1.visible = true; m1.count = d < r1 * q ? g.n : Math.max(1, Math.ceil(g.n * (1 - .8 * (d - r1 * q) / Math.max(1, (rf - r1) * q)))); }
     }
   }
