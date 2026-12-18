@@ -1,3 +1,4 @@
+import {aspect,createSignals} from './street-lights.js';
 import {edgePoint} from './road-graph.js';
 import {mulberry32, clamp} from '../kit/util.js';
 import {lodVehicle} from './vehicle-lod.js';
@@ -34,6 +35,7 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
   arms.sort((a, b) => a.angle - b.angle);
   const hubId = hub ? hub.id : -1, lanes = e => clamp(e.width * .26, .9, 2.0);
 
+  const signals=createSignals(nodes,out,hub,surfaceHeight);
   const pool = [];
   const makeVehicle = slot => {
     const kind = pickW(rnd, MIX), v = createVehicle(kind); v.mesh.visible = false; v.mesh.position.set(0, -1000, 0); scene.add(v.mesh);
@@ -86,7 +88,7 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
   }
   let spawnTimer = 0;
   function update(dt, player, obstacles, opts = {}) {
-    const quality = opts.quality || 'medium', target = quality === 'low' ? 16 : quality === 'high' ? 44 : 28, range = quality === 'low' ? 360 : quality === 'high' ? 640 : 500, rainK = opts.rain ? .72 : 1, nightK = opts.night ? .88 : 1;
+    const quality = opts.quality || 'medium', target = quality === 'low' ? 23 : quality === 'high' ? 60 : 40, range = quality === 'low' ? 360 : quality === 'high' ? 640 : 500, rainK = opts.rain ? .72 : 1, nightK = opts.night ? .88 : 1;
     spawnTimer -= dt; let active = 0; for (const v of pool) if (v.ai.active) active++;
     if (spawnTimer <= 0) { spawnTimer = .35; for (const v of pool) { if (!v.ai.active) { if (active < target && spawn(v, player, range)) active++; } else if (Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) > range + 140 || v.ai.stuck > 22) { despawn(v); active--; } } }
     const act = pool.filter(v => v.ai.active), tmp = {};
@@ -100,10 +102,18 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
         for (const o of act) { if (o === v) continue; const dx = o.mesh.position.x - pos.x, dz = o.mesh.position.z - pos.z, ahead = dx * fx + dz * fz; if (ahead < 0 || ahead > 40) continue; const lat = Math.abs(dx * fz - dz * fx); if (lat > 2.3 + st.lane * .3) continue; if (o.ai.fx * fx + o.ai.fz * fz < -.3 && o.ai.speed > .5) continue; const g = ahead - (v.length + o.length) * .5; if (g < gap) { gap = g; leadSpeed = o.ai.speed * (o.ai.fx * fx + o.ai.fz * fz > 0 ? 1 : 0); } }
         for (const ob of obstacles) { const dx = ob.x - pos.x, dz = ob.z - pos.z, ahead = dx * fx + dz * fz; if (ahead < -.5 || ahead > 30) continue; const lat = Math.abs(dx * fz - dz * fx); if (lat > ob.r + 1.2 + v.spec.width * .5) continue; const g = ahead - v.length * .5 - ob.r; if (g < gap) { gap = g; leadSpeed = 0; } }
         if (gap < 1e8) { const safe = Math.max(0, gap - 2.4) * 1.1; want = Math.min(want, Math.max(leadSpeed * .9, Math.min(want, safe))); if (gap < 3.2) want = Math.min(want, leadSpeed * .5); }
+        const signal=signals.junctions.get(nodeId)?.get(e.id);
+        const distance=signal ? toEnd-signal.stop-v.length*.5 : -1;
+        const stopping=distance>=0 && aspect(opts.time||0,signal.axis)!=='green';
+        if(stopping){
+          want=Math.min(want,Math.sqrt(12*distance),distance*1.8);
+          if(distance<.15)want=0;
+          st.stuck=0;
+        }
         if (toEnd < 40 && !atHub && nodes[nodeId].edges.length >= 3) {   // junction approach: slow, give way by road hierarchy, then reserve the node
           const nxt = st.next || (st.next = chooseNext(nodeId, e, st)), turny = nxt ? Math.abs(nxt.turn) : 0;
           if (toEnd < 22) want = Math.min(want, 3.8 + turny * 2.2);
-          if (toEnd < 16 && toEnd > 3) {
+          if (!stopping && toEnd < 16 && toEnd > 3) {
             const m = nodeRes.get(nodeId); let mustWait = false;
             if (m) for (const [o, r] of m) { if (o === v || !o.ai.active || r.edge === e.id) continue; if (prio(edges[r.edge]) > prio(e) || (prio(edges[r.edge]) === prio(e) && r.t < opts.time - .5)) { mustWait = true; break; } }
             if (mustWait && st.wait < 7) { st.wait += dt; want = 0; } else if (toEnd < 12) reserve(nodeId, v, e.id, opts.time);
@@ -111,7 +121,7 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
         }
         if (atHub && toEnd < 30) { want = Math.min(want, 5 + Math.max(0, toEnd - 6) * .25); const m = nodeRes.get(hubId); if (toEnd < 14 && m) for (const [o] of m) if (o !== v && o.ai.active && o.ai.mode === 'ring' && angDiff(o.ai.ringA, a.angle) < .9 && st.wait < 6) { want = 0; st.wait += dt; } }
         const acc = want > st.speed ? 2.6 : 7.5; st.speed += clamp(want - st.speed, -acc * dt, acc * dt); if (st.speed < .05 && want === 0) st.speed = 0;
-        const ds = st.speed * dt; st.s += st.dir * ds; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 11);
+        const ds = Math.min(st.speed * dt,stopping?distance:Infinity); st.s += st.dir * ds; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 11);
         if (st.speed < .25 && want < .3) { st.idle += dt; if (!(st.wait > 0)) st.stuck += dt; } else { st.idle = 0; st.stuck = Math.max(0, st.stuck - dt * 2); }
         if ((st.dir > 0 && st.s >= sEnd) || (st.dir < 0 && st.s <= sEnd)) {   // reached the end of the edge
           if (atHub) { const q = lanePos(st, {}); st.mode = 'ring'; st.ringA = Math.atan2(q.pz - hub.z, q.px - hub.x); st.exitArm = pickExit(a); st.from = [q.px, q.pz]; st.via = null; st.blend = 0; st.ringLane = RING_R + (st.slot % 2 ? 2.2 : -2.2); reserve(hubId, v, e.id, opts.time); st.next = null; continue; }
@@ -143,5 +153,5 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
       const spin = st.speed * dt / .36; for (const w of v.wheels || []) w.rotation.x -= spin;
     }
   }
-  return {vehicles: pool, update, hijack, arms, drivable, despawnAll: () => pool.forEach(despawn), stats: () => ({active: pool.filter(v => v.ai.active).length, pool: pool.length})};
+  return {signals,vehicles: pool, update, hijack, arms, drivable, despawnAll: () => pool.forEach(despawn), stats: () => ({active: pool.filter(v => v.ai.active).length, pool: pool.length})};
 }
