@@ -325,7 +325,11 @@ function vehicleBlocked(x,z,v){const a=v.mesh.rotation.y,offset=v.length*.34;
 }
 let combat;
 const SAFE_SPAWN=findSafeSpawn();
-const signals=signalModels(scene,world.trafficSys.signals.heads), headlights=headlamps(scene);
+const signals = world.trafficSys?.signals?.heads
+    ? signalModels(scene, world.trafficSys.signals.heads)
+    : () => {};
+
+const headlights = headlamps(scene);
 const canFight=()=>!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!journey.state.aboard&&!journey.state.lift;
 combat=createCombat({
  scene,world,player,person:()=>characters[character],createVehicle,createPerson,box,sign,height:driveHeight,toast,
