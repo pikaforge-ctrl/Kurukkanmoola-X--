@@ -2,6 +2,8 @@ import {mulberry32} from '../kit/util.js';
 import {rgb, scaleRGB, mixRGB} from '../kit/batcher.js';
 import {pointAt, urbanAt, coreAt} from './roads-core.js';
 import {WALL_PALETTE} from '../kit/kit.js';
+import {LightRegistry, WARM} from './night-lights.js';
+import {lantern} from './lamp-fixtures.js';
 
 export const zoneAt = (x, z) => { const r = Math.hypot(x, z * 1.3); return r < 430 ? 'core' : r < 950 ? 'mid' : r < 1700 ? 'outer' : 'rural'; };
 
@@ -10,7 +12,7 @@ export const zoneAt = (x, z) => { const r = Math.hypot(x, z * 1.3); return r < 4
  * oriented boxes. ctx: {B, K, bk, graph, roads, roadside, collision, field, assets, W:{terrainHeight,isWater,waterInfo,nearestRoad,PLAYER_SPAWN,townKeepClear}}
  */
 export function buildTown(ctx) {
-  const {B, K, bk, roads, roadside, collision, field, W} = ctx;
+  const {B, K, bk, roads, roadside, collision, field, W} = ctx, L = ctx.lights || new LightRegistry();
   const R = mulberry32(90210), A = B.world('atlas'), AS = B.world('atlasS'), conc = K.r('concrete'), PW = B.world('poster');
   const placed = [], teaShops = [], gardenSpots = [], jobSites = [], parkedSpots = [], pedSpots = [], standSpots = [], hoardings = [];
   const th = W.terrainHeight, spawn = W.PLAYER_SPAWN, keep = W.townKeepClear, stats = {fail: {}, tried: {}, ok: {}};
@@ -129,7 +131,7 @@ export function buildTown(ctx) {
       const ya = th(ax, az), yb = th(bx, bz), A0 = [ax, ya - .2, az], B0 = [bx, yb - .2, bz], A1 = [ax, ya + height, az], B1 = [bx, yb + height, bz];
       const outerLeft = (nxOut * dz - nzOut * dx) < 0;   // quad(A0,B0,B1,A1) faces the run's LEFT normal; reversed order faces right
       const face = (flip, c) => { if (flip) AS.use('atlasS').quad(B0, A0, A1, B1, tile, c); else AS.use('atlasS').quad(A0, B0, B1, A1, tile, c); };
-      face(!outerLeft, col); if (!sideOnly) face(outerLeft, scaleRGB(col, .9));
+      face(!outerLeft, col); face(outerLeft, scaleRGB(col, .9));   // both faces: gates stand open and people walk into compounds
       const rx = dz * .17, rz = -dx * .17;   // coping slab, always faces up
       AS.use('atlasS').quad([ax - rx, ya + height + .05, az - rz], [bx - rx, yb + height + .05, bz - rz], [bx + rx, yb + height + .05, bz + rz], [ax + rx, ya + height + .05, az + rz], conc, [.92, .92, .9]);
       if (i % 2 === 0) { const g = AS.at(ax, ya - .2, az, Math.atan2(dx, dz)); g.box(0, (height + .45) / 2, 0, .42, height + .45, .42, conc, [.93, .92, .9], 'px nx pz nz'); }
@@ -147,7 +149,7 @@ export function buildTown(ctx) {
     for (const s of [-1, 1]) {   // gate pillars with lamps and swung-open iron gate leaves
       const [gx, gz] = P(s * (gate + .1), zf), gy = th(gx, gz), g = AS.at(gx, gy - .2, gz, rot);
       g.box(0, 1.2, 0, .5, 2.4, .5, conc, [.96, .95, .92], 'px nx pz nz py'); g.box(0, 2.45, 0, .64, .12, .64, conc, [.92, .92, .9], 'px nx pz nz py');
-      g.use('sign').box(0, 2.72, 0, .28, .3, .28, K.S.glow, [1, .95, .8], 'px nx py pz nz'); g.use('atlasS');
+      { const thr = L.threshold(), [px, pz] = P(s * (gate + .1), zf + 1.5); lantern(AS, K, gx, gy - .2 + 2.51, gz, thr); L.lamp(gx, gy + 2.85, gz, {col: WARM, pool: 4.4, poolA: .5, halo: .6, thr, px, pz}); }
       const leaf = K.r('gateBars'); g.quad([0, .2, 0], [0, .2, -1.5], [0, 1.8, -1.5], [0, 1.8, 0], leaf, [1, 1, 1]); g.quad([0, .2, -1.5], [0, .2, 0], [0, 1.8, 0], [0, 1.8, -1.5], leaf, [.8, .8, .8]);
     }
     const [p0x, p0z] = P(0, zf), [p1x, p1z] = P(0, zc + hd + .2), ya = th(p0x, p0z) + .05, pw = .9, ax = [rx * pw, rz * pw];   // paved path gate -> door
@@ -233,7 +235,7 @@ export function buildTown(ctx) {
           const setback = house ? (zone === 'core' ? R.range(5, 8) : zone === 'mid' ? R.range(6, 11) : R.range(7, 14)) : tryKind === 'shopHouse' ? (zone === 'core' ? Math.max(.5, 2.7 - sw) : R.range(1.2, 3.5)) : R.range(3, 7);
           const gapBefore = row ? 0 : (house ? R.range(3, 8) : tryKind === 'shopHouse' && zone === 'core' ? R.range(.8, 4) : R.range(4, 10)), sc = s + gapBefore + plan.hw; if (sc > end) break;
           const pc = pointAt(S, sc), nx = pc.nx * side, nz = pc.nz * side, dist = w / 2 + sw + setback + plan.zc + plan.hd, ox = pc.x + nx * dist, oz = pc.z + nz * dist, rot = faceRoad(nx, nz) + (row ? 0 : R.range(-.03, .03));
-          const opts = {}; if (tryKind === 'shopHouse') { opts.exposedL = !row; opts.exposedR = !(zone === 'core' && R() < .7); }
+          const opts = {}; if (tryKind === 'shopHouse') { opts.exposedL = !row; opts.exposedR = true; }   // a side wall is only omitted where it would be hidden by the touching neighbour's wall
           rec = place(tryKind, plan, ox, oz, rot, {opts, valid: row ? {margin: -.4} : {}});
           if (rec) {
             if (house && setback > 4.5 && tryKind !== 'hut' && R() < .62) compound(rec, {front: Math.max(2, setback - .5), side: R.range(1.8, 3.8), back: R.range(3, 6)});

@@ -52,19 +52,15 @@ gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, kxCol, kxMistK ), 1.0 -
 const smooth01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Atmosphere {
-  constructor(scene, lamps) {
+  /** field: the LightField (night lighting). Street, porch and shop lights are fed through it; there are no PointLight objects any more. */
+  constructor(scene, field) {
     patchFogChunks();
-    this.scene = scene; this.lamps = lamps; this.acc = 1; this.night = 0; this.hold = false;
-    this.lights = Array.from({length: 8}, () => { const l = new THREE.PointLight('#ffd49a', 0, 30, 2); l.castShadow = false; scene.add(l); return l; });
+    this.scene = scene; this.field = field; this.night = 0; this.hold = false; this.quality = 'medium';
   }
   /** t: elapsed seconds; day: 0..1 sun height; weather: 'sun'|'cloud'|'rain'|'night' */
   update(dt, t, pos, day, weather) {
     mist[0] = t; mist[1] = weather === 'rain' ? 1.6 : weather === 'cloud' ? 1.25 : 1;
     this.night = 1 - smooth01(0.02, 0.28, day);
-    if (this.hold) return;   // an interior owns the pooled lights while it is active
-    this.acc += dt; if (this.acc < .25) return; this.acc = 0;
-    const near = []; for (const l of this.lamps) { const d = (l.x - pos.x) ** 2 + (l.z - pos.z) ** 2; if (d < 12000) near.push([d, l]); }
-    near.sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < this.lights.length; i++) { const L = this.lights[i], n = near[i]; if (n) { L.position.set(n[1].x, n[1].y - .3, n[1].z); L.intensity = this.night * 38; } else L.intensity = 0; }
+    if (this.field) this.field.update(t, this.night, weather, this.quality);
   }
 }
