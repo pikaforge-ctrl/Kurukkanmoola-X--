@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -120,6 +120,10 @@ const server = createServer(async (req, res) => {
     }
 
     // Health check
+    if (url.pathname === '/api/metro-clock') {
+      return json(res, 200, { time: Date.now() / 1000 });
+    }
+
     if (url.pathname === '/health') {
       return json(res, 200, {
         status: 'ok'
@@ -274,11 +278,17 @@ const server = createServer(async (req, res) => {
   }
 });
 
-// Enzonic provides the PORT environment variable
-const PORT = Number(process.env.PORT || 3000);
-
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(
-    `Kurukkanmoola X server running on port ${PORT}`
-  );
-});
+const preferred=Number(process.env.PORT||8080);
+async function listenOn(port){
+  return await new Promise((resolvePromise,reject)=>{
+    const onError=(err)=>{server.off('listening',onListening);reject(err)};
+    const onListening=async()=>{server.off('error',onError);if (!process.env.PORT) await writeFile(new URL('./.kurukkanmoola-port',import.meta.url),String(port));console.log(`Kurukkanmoola X server is listening on 0.0.0.0:${port}`);resolvePromise(port)};
+    server.once('error',onError);server.once('listening',onListening);server.listen(port,'0.0.0.0');
+  });
+}
+async function start(){
+  const ports=process.env.PORT?[preferred]:[preferred,...Array.from({length:10},(_,i)=>preferred+1+i)];
+  for(const port of ports){try{await listenOn(port);return}catch(e){if(e.code!=='EADDRINUSE')throw e;}}
+  console.error('No free port found. Tried:',ports.join(', '));process.exit(1);
+}
+start().catch(e=>{console.error(e);process.exit(1)});

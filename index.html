@@ -15,14 +15,14 @@
 <div id="socialHud" class="glass"><button id="sceneLeaderboard">🏆</button><button id="sceneMessages">✉</button><span id="onlineCount">0 online</span></div>
 <div id="status" class="glass"><span id="weatherIcon">☀</span><span id="clock">16:20</span><i></i><span id="weather">Golden hour</span><button id="pauseButton" aria-label="Pause game">Ⅱ</button></div>
 <div id="jobHud" class="glass"><span id="jobRole">Unemployed</span><b id="jobMoney">₹0</b></div>
-<aside id="mission" class="glass"><small>THE KURUKKANMOOLA TRAIL</small><h2 id="missionTitle">A town worth discovering</h2><p id="missionText">Find the temple courtyard.</p><div id="progress"></div></aside>
+<aside id="mission" class="glass"><small>MISSION JOBS</small><h2 id="missionTitle">Choose a contract</h2><p id="missionText">Accept a mission at the Mission Board near the starting area.</p><div id="progress"></div></aside>
 <div id="destination"><span>◇</span><b id="distance"></b></div>
 <div id="mapPanel" class="glass"><div class="map-label"><span>KURUKKANMOOLA DISTRICT</span><b>N ↑</b></div><canvas id="minimap" width="320" height="250"></canvas><div class="map-label"><span id="district">Mannam Road</span><span>M ↗</span></div></div>
 <div id="vehicleHud" class="glass"><span id="travelMode">ON FOOT</span><strong id="speed">0</strong><small>KM/H</small></div>
 <div id="prompt" class="glass" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="fade"></div>
-<footer id="keys"><span><kbd>W A S D</kbd> Move / Plane turn</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>E</kbd> Enter / Exit</span><span><kbd>SPACE</kbd> Plane climb</span><span><kbd>CTRL</kbd> Plane descend</span><span><kbd>F</kbd> Talk / Work</span><span><kbd>M</kbd> Map</span><span><kbd>ESC</kbd> Pause</span></footer>
+<footer id="keys"><span><kbd>W A S D</kbd> Move / Drive</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>E</kbd> Enter / Exit / Steal</span><span><kbd>F</kbd> Talk / Work / Mission Board</span><span><kbd>M</kbd> Map</span><span><kbd>ESC</kbd> Pause</span></footer>
 <div id="telemetry"></div>
 <section id="start" class="overlay">
  <div class="intro"><div class="eyebrow">ONLINE OPEN WORLD · KERALA, INDIA</div><h2>KURUKKANMOOLA X</h2><p>Walk the palm-lined streets of Perunna. Take the long way home through the backwaters, temples, and everyday life of Kerala.</p><div class="player-setup">
@@ -35,6 +35,7 @@
  <div class="intro-bottom"><span>09.44° N / 76.55° E <small>ARTISTIC INTERPRETATION</small></span><span>WALK · DRIVE · DISCOVER</span></div>
  <div id="loadError" role="alert" hidden></div>
 </section>
+<dialog id="railMenu"><button class="close" data-close="railMenu" aria-label="Close">×</button><small>KMMR · ₹5 / km</small><h2 id="railTitle">Station lift</h2><p>Choose your destination.</p><div id="railDestinations"></div><p class="fine">Use E at the centre doors at your destination.</p></dialog>
 <dialog id="teaMenu"><button class="close" data-close="teaMenu" aria-label="Close">×</button><small>CHAYA KADA</small><h2>What will you have?</h2><p class="teaPurse">Your money: <b id="teaMoney">₹0</b></p><div id="teaItems"></div><p class="teaHint">Click an item or press 1–6 · Esc to leave the counter</p></dialog>
 <dialog id="pause"><button class="close" data-close="pause" aria-label="Close">×</button><small>TAKE A MOMENT</small><h2>Your journey, your pace.</h2><label>Graphics<select id="quality"><option value="high">High — soft shadows, reflections, bloom</option><option value="medium" selected>Balanced — recommended</option><option value="low">Low — slower computers</option></select></label><label>Atmosphere<select id="weatherSelect"><option value="sun">Golden hour</option><option value="cloud">Overcast</option><option value="rain">Monsoon rain</option><option value="night">Night</option></select></label><label>Traveller<select id="characterSelect"><option value="male">Olive jacket & backpack</option><option value="female">Red hoodie & backpack</option></select></label><label>Time advances<input id="timeToggle" type="checkbox" checked></label><button id="resume" class="primary">Continue exploring</button><button id="reset">Return to town entrance</button><p class="fine">Mouse drag: orbit · Scroll: zoom · Space: jump / brake<br>C: camera · T: weather · H: hide HUD · V: vehicle directory · L: leaderboard · P: private messages<br>Online mode syncs players through the game server.</p></dialog>
 <dialog id="fullMap"><button class="close" data-close="fullMap" aria-label="Close">×</button><small>YOUR JOURNEY</small><h2>Explore Kurukkanmoola</h2><div class="map-layout"><canvas id="largeMap" width="1000" height="700"></canvas><div id="landmarkList"></div></div><p class="fine">Live playable map · Gold: destination · White: you · Blue: parked vehicles · Click a landmark to set a waypoint.</p><details><summary>Art-direction map reference</summary><img src="assets/references/09-world-layout.png" alt="Provided Perunna map reference"></details></dialog>
@@ -45,6 +46,6 @@
 <dialog id="messages"><button class="close" data-close="messages" aria-label="Close">×</button><small>PRIVATE MESSAGES</small><h2>Send a message</h2><label>Player <select id="messageTo"><option value="">Select an online player</option></select></label><label>Message <input id="messageText" maxlength="160" placeholder="Write a private message"></label><button id="sendMessage" class="primary">Send privately</button><div id="messageInbox" class="message-inbox"></div></dialog>
 <dialog id="conversation"><button class="close" data-close="conversation" aria-label="Close">×</button><small>PEOPLE OF PERUNNA</small><h2 id="npcName"></h2><p id="npcWords"></p><button data-close="conversation" class="primary">See you around</button></dialog>
 <script type="module">
-import('./src/game.js?v=24').catch(error=>{console.error(error);document.querySelector('#loadError').hidden=false;document.querySelector('#loadError').textContent='The game could not start: '+error.message+'. Start the game with START-WINDOWS.bat (or START-LAN.bat for another device on the same Wi-Fi).';document.querySelector('#play').textContent='Unable to start';});
+import('./src/game.js?v=kmmr1').catch(error=>{console.error(error);document.querySelector('#loadError').hidden=false;document.querySelector('#loadError').textContent='The game could not start: '+error.message+'. Start the game with START-WINDOWS.bat (or START-LAN.bat for another device on the same Wi-Fi).';document.querySelector('#play').textContent='Unable to start';});
 </script>
 </body></html>
