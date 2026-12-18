@@ -42,7 +42,8 @@ export function createBuildings(K) {
     }
     for (const u of units) {
       const x0 = -fp.hw + u.i * BAY + .15, x1 = x0 + u.n * BAY - .3, def = SHOPS[u.kind];
-      if (o.awning !== false && R.chance(.65) && u.kind !== 'closed') K.awning(w, x0, x1, 2.55, fp.hd, 1.25, R.pick(AWN));
+      u.x0 = x0; u.x1 = x1; u.awning = false;
+      if (o.awning !== false && R.chance(.65) && u.kind !== 'closed') { K.awning(w, x0, x1, 2.55, fp.hd, 1.25, R.pick(AWN)); u.awning = true; }
       K.sign(w, o.sign && u === units[0] ? o.sign : R.pick(def.signs), (x0 + x1) / 2, 3.2, fp.hd + .06, Math.min(u.n * BAY - .5, 6.4), Math.min(1.6, (u.n * BAY - .5) / 4 + .2));
     }
     if (floors >= 2 && style === 'C') K.balcony(w, 0, FH, fp.hd, 3, 1.1);

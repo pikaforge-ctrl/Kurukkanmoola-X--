@@ -14,7 +14,12 @@ const plaster = (d, rnd, dirt = 0, streaks = true) => {
   if (dirt) { const g = d.createLinearGradient(0, T - dirt, 0, T); g.addColorStop(0, 'rgba(90,70,50,0)'); g.addColorStop(1, 'rgba(90,70,50,.32)'); d.fillStyle = g; d.fillRect(0, T - dirt, T, dirt); }
 };
 const glass = (d, x, y, w, h) => { const g = d.createLinearGradient(x, y, x + w * .5, y + h); g.addColorStop(0, '#9cc3cf'); g.addColorStop(.5, '#547f90'); g.addColorStop(1, '#2d4e5e'); d.fillStyle = g; d.fillRect(x, y, w, h); d.fillStyle = 'rgba(255,255,255,.20)'; d.beginPath(); d.moveTo(x, y + h * .6); d.lineTo(x + w * .55, y); d.lineTo(x + w * .85, y); d.lineTo(x, y + h * .95); d.fill(); };
-const glow = (d, e, x, y, w, h, warm = '#ffc15e') => { const g = d.createLinearGradient(x, y, x, y + h); g.addColorStop(0, 'rgba(250,224,160,.82)'); g.addColorStop(1, 'rgba(240,190,110,.9)'); d.fillStyle = g; d.fillRect(x, y, w, h); d.fillStyle = 'rgba(180,120,70,.22)'; for (let i = 1; i < 5; i++) d.fillRect(x + w * i / 5 - 1, y, 2, h); e.fillStyle = warm; e.fillRect(x, y, w, h); };
+const glow = (d, e, x, y, w, h, warm = '#ffc15e') => {
+  // diffuse: only a faint warm curtain tint, so lit windows still look like ordinary glass by day; emissive: the glowing room, brightest near the lamp
+  const g = d.createLinearGradient(x, y, x, y + h); g.addColorStop(0, 'rgba(236,214,170,.40)'); g.addColorStop(1, 'rgba(226,186,120,.44)'); d.fillStyle = g; d.fillRect(x, y, w, h);
+  d.fillStyle = 'rgba(180,120,70,.14)'; for (let i = 1; i < 5; i++) d.fillRect(x + w * i / 5 - 1, y, 2, h);
+  const eg = e.createRadialGradient(x + w / 2, y + h * .32, 1, x + w / 2, y + h * .5, Math.max(w, h) * .78); eg.addColorStop(0, '#fff1cc'); eg.addColorStop(.5, warm); eg.addColorStop(1, '#f0a247'); e.fillStyle = eg; e.fillRect(x, y, w, h);
+};
 const mullions = (d, x, y, w, h, nx, ny, t, col) => { d.fillStyle = col; for (let i = 1; i < nx; i++) d.fillRect(x + w * i / nx - t / 2, y, t, h); for (let j = 1; j < ny; j++) d.fillRect(x, y + h * j / ny - t / 2, w, t); };
 const frame = (d, x, y, w, h, t, col, hi) => { d.fillStyle = col; d.fillRect(x - t, y - t, w + 2 * t, t); d.fillRect(x - t, y + h, w + 2 * t, t); d.fillRect(x - t, y, t, h); d.fillRect(x + w, y, t, h); d.fillStyle = hi; d.fillRect(x - t, y - t, w + 2 * t, 1.5); d.fillRect(x - t, y - t, 1.5, h + 2 * t); };
 const sill = (d, x, y, w) => { d.fillStyle = '#d8d4cb'; d.fillRect(x - 10, y, w + 20, 9); d.fillStyle = 'rgba(0,0,0,.28)'; d.fillRect(x - 10, y + 9, w + 20, 5); };

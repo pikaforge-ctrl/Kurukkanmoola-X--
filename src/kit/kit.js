@@ -9,7 +9,7 @@ export const ROOF_TINTS = [[1, 1, 1], [.92, .86, .8], [.84, .8, .76], [.95, .98,
 const SIDES = (fp, s) => { const {hw, hd} = fp; return s === 'front' ? [-hw, hd, 1, 0, 2 * hw] : s === 'right' ? [hw, hd, 0, -1, 2 * hd] : s === 'back' ? [hw, -hd, -1, 0, 2 * hw] : [-hw, -hd, 0, 1, 2 * hd]; };
 
 export class Kit {
-  constructor(batcher, assets, rnd) { this.B = batcher; this.A = assets.facade.rects; this.S = assets.signs.rects; this.P = assets.posters; this.rnd = rnd; this.assets = assets; this.litChance = .3; this.signIds = assets.signs.ids; }
+  constructor(batcher, assets, rnd) { this.B = batcher; this.A = assets.facade.rects; this.S = assets.signs.rects; this.P = assets.posters; this.rnd = rnd; this.assets = assets; this.litChance = .3; this.signIds = assets.signs.ids; this.lights = null; }
   r(name) { const r = this.A[name]; if (!r) throw new Error('unknown atlas tile ' + name); return r; }
   wallColor() { return rgb(this.rnd.pick(WALL_PALETTE)); }
   shopColor() { return rgb(this.rnd.pick(SHOP_PALETTE)); }
@@ -25,6 +25,10 @@ export class Kit {
       const c = col(f, i, n), v = 1 + (this.rnd() - .5) * .05, y = y0 + f * fh;
       const ax = x0 + dx * bw * i + nx * off, az = z0 + dz * bw * i + nz * off, bx = ax + dx * bw, bz = az + dz * bw;
       w.quad([ax, y, az], [bx, y, bz], [bx, y + fh, bz], [ax, y + fh, az], this.r(t), [c[0] * v, c[1] * v, c[2] * v]);
+      if (this.lights && t.endsWith('_lit')) {   // a lit window also gets a soft glow sprite (night lighting registry)
+        const mx = (ax + bx) / 2 + nx * .3, mz = (az + bz) / 2 + nz * .3;
+        this.lights.window(w.x + mx * w.c + mz * w.s, w.y + y + fh * .58, w.z - mx * w.s + mz * w.c);
+      }
     }
     return n;
   }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {buildFacadeAtlas, buildRoofTiles} from './tex-facade.js';
 import {loadFonts, buildSignAtlas, buildPosterAtlas, buildRoadSignAtlas} from './tex-signs.js';
 import {buildVegetationAtlas, buildWaterTextures, buildPaintWear} from './tex-nature.js';
+import {makeLampMaterial, lampNight} from '../systems/night-lights.js';
 
 /** Builds every procedural atlas once and the shared materials that the batchers/instancers use. */
 export async function loadKitAssets(renderer) {
@@ -16,6 +17,8 @@ export async function loadKitAssets(renderer) {
     poster: new THREE.MeshStandardMaterial({map: posters.map, vertexColors: true, alphaTest: .45, roughness: .92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}),
     billboard: new THREE.MeshStandardMaterial({map: posters.billMap, vertexColors: true, roughness: .8, emissive: new THREE.Color(1, 1, 1), emissiveMap: posters.billMap, emissiveIntensity: 0}),
     roadSign: new THREE.MeshStandardMaterial({map: roadSigns.map, roughness: .5, metalness: .1, alphaTest: .1, side: THREE.DoubleSide}),
+    lamp: makeLampMaterial(lampNight),            // yellow street/porch/shop lamps: switch on by themselves at dusk
+    lampOn: makeLampMaterial({value: 1}, 2.2),    // lamps that are always on (tea shop interior)
   };
   return {facade, roof, signs, roadSigns, posters, veg, water, wear, materials};
 }
