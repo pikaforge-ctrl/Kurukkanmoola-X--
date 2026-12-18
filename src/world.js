@@ -170,7 +170,7 @@ export function createWorld(scene,{assets,renderer}={}){
   spawnCar.mesh.position.set(carX,surfaceHeight(carX,carZ),carZ);spawnCar.mesh.rotation.y=spawnSpot?spawnSpot.yaw:Math.PI/2;scene.add(spawnCar.mesh);parked.push(spawnCar);
 
   /* ---- traffic, people, tea shop interior, wildlife ---- */
-  const trafficSys=createTraffic({scene,graph,hub,createVehicle,surfaceHeight,size:44,collision,createRider});
+  const trafficSys=createTraffic({scene,graph,hub,createVehicle,surfaceHeight,size:60,collision,createRider});
   const lightField=new LightField(lights).finish(scene,{groundAt:surfaceHeight});lap('lights');
   const atmosphere=new Atmosphere(scene,lightField);
   const extra=[];

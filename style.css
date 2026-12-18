@@ -26,3 +26,11 @@
 #railDestinations{display:grid;gap:6px;max-height:52vh;overflow-y:auto}
 #railDestinations button{text-align:left;padding:11px 15px;border-left:4px solid #36d1bf}
 #railDestinations button:disabled{opacity:.57;cursor:not-allowed}
+
+#life{display:flex;justify-content:space-between;align-items:center;color:#c7f8e0;font-size:10px;letter-spacing:1.4px;font-weight:700}
+#lifeValue{color:white;font-size:12px;letter-spacing:0}
+#lifeTrack{height:5px;background:#ffffff29;border-radius:8px;margin:6px 0 14px;overflow:hidden}
+#lifeFill{height:100%;background:#67dbac;transition:width .15s}
+#alertState:not(:empty){color:#ffad95;font-size:11px;letter-spacing:1px;font-weight:700;margin-bottom:10px}
+#damage{pointer-events:none;position:fixed;inset:0;opacity:0;box-shadow:inset 0 0 120px 32px #ff2929}
+@media(max-width:1150px){#keys{gap:8px;flex-wrap:wrap}}
