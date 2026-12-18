@@ -7,10 +7,12 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=kmmr1';
+import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=city26';
 const worldBounds=WORLD_BOUNDS;
 import {createPerson,createVehicle,createAircraft} from './entities.js';
-import {materials as M,loadPBR} from './materials.js';
+import {createCombat} from './systems/combat.js';
+import {signalModels,headlamps} from './systems/street-lights.js';
+import {materials as M,loadPBR,box,sign} from './materials.js';
 import {initializePeople} from './people-detail.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import {clamp,circleBox,moveWithCollision,driveStep} from './physics.js';
@@ -290,7 +292,7 @@ for(const d of dialogs){d.addEventListener('close',syncPause);d.addEventListener
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeDialog(b.dataset.close));
 $('#pauseButton').onclick=()=>openDialog('pause');$('#resume').onclick=()=>closeDialog('pause');$('#referenceButton').onclick=()=>openDialog('references');$('#leaderboardButton').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#messageButton').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sceneLeaderboard').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#sceneMessages').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sendMessage').onclick=async()=>{const to=$('#messageTo').value.trim(),text=$('#messageText').value.trim();if(!to||!text)return toast('Enter a player ID and message.');const r=await net('/api/message',{method:'POST',body:JSON.stringify({from:playerId,to,text})});if(r?.ok){$('#messageText').value='';toast('Private message sent.');}else toast('Player not found or offline.');};
 $('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);localStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,x:player.position.x,z:player.position.z,score:visited.size})});startEnvironmentAudio();setEnvironmentAudioEnabled(true);started=true;document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Welcome to Kurukkanmoola X. Other players are live in your world.');};
-$('#reset').onclick=()=>{if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
+$('#reset').onclick=()=>{combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
  [...landmarks,...world.parking.lots.map(l=>({name:'P · '+l.s.name,x:l.center.x,z:l.center.z})),...world.railway.stations.filter(s=>s.entrance).map(s=>({name:'Rail · '+s.name,x:s.entrance.x,z:s.entrance.z}))].forEach(l=>{const b=document.createElement('button');b.textContent='◇ '+l.name;b.onclick=()=>{waypoint=l;manualWaypoint=true;closeDialog('fullMap');toast('Waypoint set: '+l.name);};$('#landmarkList').appendChild(b);});
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
@@ -302,7 +304,7 @@ function blocked(x,z,r=.32,ignoreVehicle=null){
  if(x<worldBounds.west+r||x>worldBounds.east-r||z<worldBounds.south+r||z>worldBounds.north-r)return true;
  const nearby=nearestRoad(x,z);if(isWater(x,z)&&nearby.distance>nearby.road.width/2-r&&!Number.isFinite(world.parking.bridgeHeight(x,z)))return true;
  {const py=activePosition().y;if(world.collision.circleHits(x,z,r,py-.4,py+1.75))return true;}
- for(const v of [...world.parked,...world.traffic,...world.parking.fleet]){if(!v.mesh.visible||v===ignoreVehicle)continue;const dx=x-v.mesh.position.x,dz=z-v.mesh.position.z,a=-v.mesh.rotation.y;const lx=Math.cos(a)*dx+Math.sin(a)*dz,lz=-Math.sin(a)*dx+Math.cos(a)*dz;if(circleBox(lx,lz,r,{minX:-v.spec.width/2,maxX:v.spec.width/2,minZ:-v.length/2,maxZ:v.length/2}))return true;}
+ for(const v of [...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol]){if(!v?.mesh.visible||v===ignoreVehicle)continue;const dx=x-v.mesh.position.x,dz=z-v.mesh.position.z,a=-v.mesh.rotation.y;const lx=Math.cos(a)*dx+Math.sin(a)*dz,lz=-Math.sin(a)*dx+Math.cos(a)*dz;if(circleBox(lx,lz,r,{minX:-v.spec.width/2,maxX:v.spec.width/2,minZ:-v.length/2,maxZ:v.length/2}))return true;}
  return false;
 }
 function structureBlocksVehicle(x,z,r=.7){ return !!world.collision.circleHits(x,z,r); }
@@ -321,7 +323,15 @@ function vehicleBlocked(x,z,v){const a=v.mesh.rotation.y,offset=v.length*.34;
  }
  return false;
 }
+let combat;
 const SAFE_SPAWN=findSafeSpawn();
+const signals=signalModels(scene,world.trafficSys.signals.heads), headlights=headlamps(scene);
+const canFight=()=>!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!journey.state.aboard&&!journey.state.lift;
+combat=createCombat({
+ scene,world,player,person:()=>characters[character],createVehicle,createPerson,box,sign,height:driveHeight,toast,
+ solid:(x,z,r)=>world.collision.circleHits(x,z,r)||isWater(x,z),
+ respawn:()=>{player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y+.18,SAFE_SPAWN.z);verticalSpeed=0;keys.clear();}
+});
 function createMissionBoard(){
  let spot=null;
  for(let r=8;r<=36&&!spot;r+=4)for(let i=0;i<16;i++){const a=i/16*Math.PI*2,x=SAFE_SPAWN.x+Math.cos(a)*r,z=SAFE_SPAWN.z+Math.sin(a)*r;if(world.field.clearance(x,z)>3.2&&!isWater(x,z)&&!world.collision.circleHits(x,z,1.8)){spot={x,z};break;}}
@@ -494,6 +504,7 @@ window.addEventListener('keydown',e=>{
  const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(k)&&!paused)e.preventDefault();if(e.repeat)return;
  if(k==='Escape'){if(!dialogs.some(d=>d.open)&&started){e.preventDefault();openDialog('pause');}return;}
  if(paused)return;keys.add(k);
+ if((k==='KeyJ'||k==='KeyK')&&canFight())combat.attack(k==='KeyJ'?'punch':'kick');
  if(k==='KeyE')enterExit();if(k==='KeyF')interact();if(k==='KeyM')openDialog('fullMap');if(k==='KeyV')openDialog('garage');if(k==='KeyH')document.body.classList.toggle('hide-hud');if(k==='KeyT'){const list=['sun','cloud','rain','night'];setWeather(list[(list.indexOf(atmosphere)+1)%4]);}if(k==='KeyC'){firstPerson=!firstPerson;toast(firstPerson?'First-person camera':'Third-person camera');}
  if(k==='Space'&&!driving&&!drivingPlane&&player.position.y<driveHeight(player.position.x,player.position.z)+.22)verticalSpeed=5;
 });window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();if(started&&!dialogs.some(d=>d.open))openDialog('pause');});document.addEventListener('visibilitychange',syncPause);
@@ -513,7 +524,8 @@ function updateLights(dt){
  const pos=activePosition();sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
  world.update(elapsed,pos,quality,journey.now());metro.update(elapsed);
  world.atmosphere.update(.016,elapsed,activePosition(),day,atmosphere);world.setNight(world.atmosphere.night);M.lamp.emissiveIntensity=night?2:.5;
- for(const v of world.parked)for(const l of v.lights)l.intensity=night&&v===driving?45:0;for(const v of world.traffic)for(const l of v.lights)l.intensity=night&&v.mesh.position.distanceTo(pos)<70?35:0;
+ signals(pos,elapsed);
+ headlights(night||atmosphere==='rain',driving,[...world.traffic,...world.parking.fleet,combat.patrol].filter(Boolean),pos);
  if(rain.visible&&!paused){rain.position.set(pos.x,terrainHeight(pos.x,pos.z)+35,pos.z);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n+1]-=dt*25;rainPositions[n+4]-=dt*25;if(rainPositions[n+1]<0){rainPositions[n+1]=45;rainPositions[n+4]=44.2;}}rainGeo.attributes.position.needsUpdate=true;}
  $('#clock').textContent=String(Math.floor(time)).padStart(2,'0')+':'+String(Math.floor(time%1*60)).padStart(2,'0');
 
@@ -559,8 +571,10 @@ function updateTraffic(dt){
  for(const n of world.npcs){const p=n.mesh.position;if(near(p))obstacles.push({x:p.x,z:p.z,r:.55});}
  for(const v of world.parked){const p=v.mesh.position;if(v!==driving&&near(p))obstacles.push({x:p.x,z:p.z,r:v.length*.5});}
  const day=Math.max(0,Math.sin((time-6)/12*Math.PI));
+ if(combat.patrol?.mesh.visible)obstacles.push({...combat.patrol.mesh.position,r:2.4});
  world.trafficSys.update(dt,ap,obstacles,{quality,time:elapsed,rain:atmosphere==='rain',night:day<.05});
  world.npcLife.update(dt,ap,elapsed);
+ combat.update(dt,canFight());
  interiors.update(dt,elapsed,player.position);
  for(const n of world.npcs)externalNpcs.get(n)?.update(dt,n.speed>.1?'walk':'idle');
  world.boats.forEach((b,i)=>{b.mesh.position.y=b.baseY+Math.sin(elapsed*.7+i)*.06;b.mesh.rotation.z=Math.sin(elapsed*.4+i)*.009;});
@@ -649,7 +663,14 @@ function updateCamera(dt){
  const dir=desired.clone().sub(look),dist=dir.length();ray.set(look,dir.normalize());ray.far=dist;let closest=dist;{const dn=dir.clone().normalize(),t=world.collision.rayDistance(look.x,look.y,look.z,dn.x,dn.y,dn.z,dist,.5,['building','wall']);if(t<closest)closest=t-.35;}desired.copy(look).addScaledVector(dir,Math.max(1,closest));desired.y=Math.max(terrainHeight(desired.x,desired.z)+.6,desired.y);camera.position.lerp(desired,1-Math.exp(-7*dt));camera.lookAt(look);
 }
 let uiTimer=0;
-function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;const p=activePosition();$('#speed').textContent=Math.round(currentSpeed*3.6);$('#travelMode').textContent=driving?driving.spec.name:'ON FOOT';$('#district').textContent=nearestRoad(p.x,p.z).road.name;const angle=((orbit*180/Math.PI)%360+360)%360;$('#heading').textContent=['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8];drawMap($('#minimap'));if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
+function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
+ const {health,wanted,flash}=combat.state;
+ $('#lifeValue').textContent=health+'%';
+ $('#lifeFill').style.width=health+'%';
+ $('#lifeFill').style.background=health<=30?'#ff6559':'#67dbac';
+ $('#alertState').textContent=wanted?'POLICE · '+Math.ceil(wanted)+'s':'';
+ $('#damage').style.opacity=flash;
+ const p=activePosition();$('#speed').textContent=Math.round(currentSpeed*3.6);$('#travelMode').textContent=driving?driving.spec.name:'ON FOOT';$('#district').textContent=nearestRoad(p.x,p.z).road.name;const angle=((orbit*180/Math.PI)%360+360)%360;$('#heading').textContent=['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8];drawMap($('#minimap'));if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
  const nearPlane=driving||drivingPlane?null:nearestPlane(),near=driving||drivingPlane?null:nearestVehicle(),npc=!driving&&!drivingPlane&&world.npcs.find(n=>n.mesh.position.distanceTo(player.position)<3.5),jobSite=!driving&&!drivingPlane?nearestJobSite():null;
  const jobText=job&&job.kind==='counter'&&customerWaiting&&jobSite===job.site?'<kbd>F</kbd> Serve customer (+₹'+job.pay+')':jobSite?(job&&job.site===jobSite?'<kbd>F</kbd> Clock out ('+job.role+')':'<kbd>F</kbd> Work here — '+jobSite.role):'';
  const boardMission=activeMission(),availableMission=nextMission(),boardPrompt=missionBoardNearby()?(boardMission?'<kbd>F</kbd> Clock out of '+boardMission.title:availableMission?'<kbd>F</kbd> Accept '+availableMission.title+' · ₹'+availableMission.reward:'All mission contracts complete'):'';
@@ -685,7 +706,7 @@ setInterval(()=>{if(started){syncOnline();}else{startMusic();}},1000);
 setInterval(()=>{if($('#leaderboard').open)refreshLeaderboard();},3000);
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;toast('Graphics context lost. Reload the page to restart.');});
 // Opt-in inspection hook used by the included smoke test, absent in normal play.
-if(new URLSearchParams(location.search).has('debug'))window.__PERUNNA__={captureMetro(mode){window.__captureFreeze=true;
+if(new URLSearchParams(location.search).has('debug'))window.__PERUNNA__={combat,captureMetro(mode){window.__captureFreeze=true;
  if(mode==='parking'){
   const l=world.parking.lots[0],time=l.bays[0].arrival+10;
   camera.position.copy(l.pos(0,-8.6,8.4));camera.lookAt(l.pos(0,2.5,.7));
