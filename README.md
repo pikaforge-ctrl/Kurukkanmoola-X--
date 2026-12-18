@@ -76,3 +76,11 @@ Multiplayer is the uploaded V20 polling-based guest system; this landscape revis
 Hardware-GPU performance and 24-player load have not been benchmarked. Use Balanced initially; choose Low on slower computers. The validation captures were made with software WebGL and are not a frame-rate claim.
 
 Run `npm test` and `npm run check`. See `VALIDATION-V21.md` for the exact checks performed.
+
+## Street encounters
+
+On foot outdoors, face a nearby pedestrian and press **J** to punch or **K** to kick. Press again during a strike to queue the next move. A second hit on the same person within 12 seconds calls a marked police SUV. Attacking a police officer triggers an immediate response. Some pedestrians run away, others fight or shoot back. Officers can also stop an armed attacker.
+
+The life meter starts at 100%. At zero you recover at the town entrance. The police timer lasts 35 seconds and resets on further qualifying hits. Encounters and health are local to each player.
+
+Traffic follows the red, amber and green signals at major intersections. Headlights switch on automatically at night and in rain. Press **T** to change weather.

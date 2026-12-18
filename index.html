@@ -18,11 +18,12 @@
 <aside id="mission" class="glass"><small>MISSION JOBS</small><h2 id="missionTitle">Choose a contract</h2><p id="missionText">Accept a mission at the Mission Board near the starting area.</p><div id="progress"></div></aside>
 <div id="destination"><span>◇</span><b id="distance"></b></div>
 <div id="mapPanel" class="glass"><div class="map-label"><span>KURUKKANMOOLA DISTRICT</span><b>N ↑</b></div><canvas id="minimap" width="320" height="250"></canvas><div class="map-label"><span id="district">Mannam Road</span><span>M ↗</span></div></div>
-<div id="vehicleHud" class="glass"><span id="travelMode">ON FOOT</span><strong id="speed">0</strong><small>KM/H</small></div>
+<div id="damage"></div>
+<div id="vehicleHud" class="glass"><div id="alertState"></div><div id="life">LIFE <b id="lifeValue">100%</b></div><div id="lifeTrack"><div id="lifeFill"></div></div><span id="travelMode">ON FOOT</span><strong id="speed">0</strong><small>KM/H</small></div>
 <div id="prompt" class="glass" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="fade"></div>
-<footer id="keys"><span><kbd>W A S D</kbd> Move / Drive</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>E</kbd> Enter / Exit / Steal</span><span><kbd>F</kbd> Talk / Work / Mission Board</span><span><kbd>M</kbd> Map</span><span><kbd>ESC</kbd> Pause</span></footer>
+<footer id="keys"><span><kbd>W A S D</kbd> Move / Drive</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>E</kbd> Enter / Exit / Steal</span><span><kbd>F</kbd> Talk / Work / Mission Board</span><span><kbd>J</kbd> Punch</span><span><kbd>K</kbd> Kick</span><span><kbd>M</kbd> Map</span><span><kbd>ESC</kbd> Pause</span></footer>
 <div id="telemetry"></div>
 <section id="start" class="overlay">
  <div class="intro"><div class="eyebrow">ONLINE OPEN WORLD · KERALA, INDIA</div><h2>KURUKKANMOOLA X</h2><p>Walk the palm-lined streets of Perunna. Take the long way home through the backwaters, temples, and everyday life of Kerala.</p><div class="player-setup">
@@ -46,6 +47,6 @@
 <dialog id="messages"><button class="close" data-close="messages" aria-label="Close">×</button><small>PRIVATE MESSAGES</small><h2>Send a message</h2><label>Player <select id="messageTo"><option value="">Select an online player</option></select></label><label>Message <input id="messageText" maxlength="160" placeholder="Write a private message"></label><button id="sendMessage" class="primary">Send privately</button><div id="messageInbox" class="message-inbox"></div></dialog>
 <dialog id="conversation"><button class="close" data-close="conversation" aria-label="Close">×</button><small>PEOPLE OF PERUNNA</small><h2 id="npcName"></h2><p id="npcWords"></p><button data-close="conversation" class="primary">See you around</button></dialog>
 <script type="module">
-import('./src/game.js?v=kmmr1').catch(error=>{console.error(error);document.querySelector('#loadError').hidden=false;document.querySelector('#loadError').textContent='The game could not start: '+error.message+'. Start the game with START-WINDOWS.bat (or START-LAN.bat for another device on the same Wi-Fi).';document.querySelector('#play').textContent='Unable to start';});
+import('./src/game.js?v=city26').catch(error=>{console.error(error);document.querySelector('#loadError').hidden=false;document.querySelector('#loadError').textContent='The game could not start: '+error.message+'. Start the game with START-WINDOWS.bat (or START-LAN.bat for another device on the same Wi-Fi).';document.querySelector('#play').textContent='Unable to start';});
 </script>
 </body></html>
