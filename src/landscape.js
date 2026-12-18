@@ -4,11 +4,12 @@ import {materials as M} from './materials.js';
 import {terrainHeight,surfaceHeight,waterInfo,isWater,nearestRoad,forestZone,heights,NX,NZ,TERRAIN_STEP} from './world-layout.js';
 const dummy=new THREE.Object3D(),color=new THREE.Color();
 const smoothstep=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
-const cMud=new THREE.Color('#8d8a6a'),cBed=new THREE.Color('#6d7552'),cLaterite=new THREE.Color('#b0845a'),cRock=new THREE.Color('#8a8579');
+const cDry=new THREE.Color('#b9b274'),cLush=new THREE.Color('#4c7a3a'),cMud=new THREE.Color('#8d8a6a'),cBed=new THREE.Color('#6d7552'),cLaterite=new THREE.Color('#b0845a'),cRock=new THREE.Color('#8a8579');
 // Ground colour per vertex: forest floor, farmland, hill meadow, wet mud on river banks, river-bed, laterite soil patches in town and bare rock on steep slopes.
 function terrainTint(x,z,y,slope,n,out){
   const forest=forestZone(x,z);
   out.set(forest?'#6a8a4c':y>440?'#b1b398':z<-1400&&x>-3000&&x<0?'#aec47c':'#98b373');
+  if(!forest&&y<440){const pt=Math.sin(x*.021+Math.sin(z*.017)*2)*Math.sin(z*.019+Math.sin(x*.013)*2);out.lerp(pt>0?cDry:cLush,Math.abs(pt)*(pt>0?.3:.22));}   // dry and lush patches so open ground is not one flat carpet
   const wi=waterInfo(x,z);
   if(wi.distance<0)out.copy(cBed);else if(wi.distance<16)out.lerp(cMud,smoothstep(16,0,wi.distance)*.7);
   if(!forest){const town=Math.max(0,1-Math.hypot(x/1150,z/880));if(town>0)out.lerp(cLaterite,town*(.08+.3*n*n));}

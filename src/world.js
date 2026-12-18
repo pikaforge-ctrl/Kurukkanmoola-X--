@@ -1,3 +1,5 @@
+import {createParking} from './systems/metro-parking.js';
+import {createRailway} from './systems/railway.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials as M,mat,mesh,box,cylinder,sphere,beam,sign,roof,random,range} from './materials.js';
@@ -18,10 +20,14 @@ import {buildTown} from './systems/town.js';
 import {populateVegetation} from './systems/veg-place.js';
 import {WaterSystem} from './systems/water.js';
 import {Atmosphere} from './systems/atmosphere.js';
+import {LightRegistry,LightField,patchLampChunks} from './systems/night-lights.js';
+import {installBuildingLights} from './systems/building-lights.js';
 import {createTraffic} from './systems/traffic.js';
 import {createNpcLife} from './systems/npc-life.js';
 import {createInteriors} from './systems/interiors.js';
 import {createFauna} from './systems/fauna.js';
+import {createRider} from './systems/riders.js';
+import {lodVehicle} from './systems/vehicle-lod.js';
 export * from './world-layout.js';
 
 /**
@@ -30,20 +36,22 @@ export * from './world-layout.js';
  * shop interior are separate systems under src/systems. Legacy landmarks (memorial, dam, viewpoints, jetties, paddies) are unchanged.
  */
 export function createWorld(scene,{assets,renderer}={}){
+  patchLampChunks();   // night lighting: must be in place before the first material compiles
   const T0=performance.now(),timing={},lap=k=>{timing[k]=Math.round(performance.now()-T0);};
   const staticRoot=new THREE.Group();scene.add(staticRoot);
   const structures=[],boats=[],npcs=[],parked=[],traffic=[],roadMaterials=[M.road],lamps=[],counts={};
   const collision=new CollisionWorld(32),colliders=collision.all;
   const collider=(x,z,w,d)=>collision.add({x,z,w,d,baseY:terrainHeight(x,z),height:30,kind:'building'});
   const B=new Batcher(320),K=new Kit(B,assets,mulberry32(5150)),bk=createBuildings(K);
+  const lights=new LightRegistry();K.lights=lights;const bLights=installBuildingLights({bk,K,B,L:lights,collision});   // every lamp, porch bulb and lit window registers here
   const W={terrainHeight,isWater,waterInfo,nearestRoad,PLAYER_SPAWN,townKeepClear,forestZone,lakes,watercourses};
 
   /* ---- roads, roadside furniture, town ---- */
   const graph=buildRoadGraph(roadChains),hub=graph.nodes.find(n=>Math.hypot(n.x,n.z)<2);
   const field=new RoadField(roads,{minX:-6150,maxX:6150,minZ:-4300,maxZ:4300});lap('graph');
-  const roadVis=buildRoads({B,K,graph,hub});lap('roads');
-  const roadside=buildRoadside({B,K,graph,roads:roadVis,buildings:bk,collision,M,field});lap('roadside');
-  const town=buildTown({B,K,bk,graph,roads:roadVis,roadside,collision,field,assets,W});lap('town');
+  const roadVis=buildRoads({B,K,graph,hub,field});lap('roads');
+  const roadside=buildRoadside({B,K,graph,roads:roadVis,buildings:bk,collision,M,field,lights});lap('roadside');
+  const town=buildTown({B,K,bk,graph,roads:roadVis,roadside,collision,field,assets,W,lights});bLights.afterTown(town);K.lights=null;lap('town');
   const {PLAN,placeNear}=town;
 
   /* ---- legacy landmarks kept as they were ---- */
@@ -137,24 +145,34 @@ export function createWorld(scene,{assets,renderer}={}){
   lap('regional');
 
   /* ---- vegetation (instanced) and water ---- */
+  const railway=createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isWater,collision,field});
   const veg=new Vegetation(scene,assets);
-  const vegStats=populateVegetation({veg,town,roads:roadVis,roadside,collision,field,W});lap('vegPlace');
+  const parking=createParking({railway,roads,scene,createVehicle,nearestRoad,terrainHeight,isWater,collision});
+  const railClear=railway.excludesVegetation;
+  railway.excludesVegetation=(x,z)=>railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
+  const vegStats=populateVegetation({exclude:railway.excludesVegetation,veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
   const waterSys=new WaterSystem(scene,assets,W);waterSys.buildBodies();lap('water');
   waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});veg.build();lap('vegetation');
 
   /* ---- parked vehicles: a paved yard with every vehicle type, the stand's taxis and buses, and the player's car ---- */
-  const yard=(()=>{const hw=46,hd=15;for(let r=0;r<=300;r+=18)for(let a=0;a<(r?12:1);a++){const ang=a/12*Math.PI*2+r*.3,cx=130+Math.cos(ang)*r,cz=-40+Math.sin(ang)*r*.8;if(town.validFootprint(cx,cz,hw,hd,0,{roadMargin:2.5,slope:2.2,margin:.5}))return {cx,cz,hw,hd};}return null;})();
+  const yard=(()=>{const hw=46,hd=15;for(let r=0;r<=700;r+=18)for(let a=0;a<(r?16:1);a++){const ang=a/16*Math.PI*2+r*.3,cx=130+Math.cos(ang)*r,cz=-40+Math.sin(ang)*r*.8;if(town.validFootprint(cx,cz,hw,hd,0,{roadMargin:2.5,slope:2.2,margin:.5}))return {cx,cz,hw,hd};}return null;})();
   if(yard){const Wr=B.world('atlas'),st=6,nx=Math.round(yard.hw*2/st),nz=Math.round(yard.hd*2/st);
     for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x0=yard.cx-yard.hw+i*st,z0=yard.cz-yard.hd+j*st,y=(a,b)=>terrainHeight(a,b)+.1;Wr.use('atlas').quad([x0,y(x0,z0+st),z0+st],[x0+st,y(x0+st,z0+st),z0+st],[x0+st,y(x0+st,z0),z0],[x0,y(x0,z0),z0],K.r('concrete'),[.55,.57,.6]);}
     collision.add({x:yard.cx,z:yard.cz-yard.hd-.4,w:yard.hw*2,d:.5,baseY:terrainHeight(yard.cx,yard.cz),height:1.2,kind:'wall'});}
-  vehicleTypes.forEach((spec,i)=>{const v=createVehicle(spec.id);let vx,vz;if(yard){vx=yard.cx-yard.hw+4+(i%13)*6.6;vz=yard.cz+(i<13?-6.5:6.5);}else{vx=60+(i%8)*16;vz=-35+Math.floor(i/8)*18;}v.mesh.position.set(vx,surfaceHeight(vx,vz),vz);v.mesh.rotation.y=i<13?0:Math.PI;scene.add(v.mesh);parked.push(v);});
-  for(const sp of town.parkedSpots){const v=createVehicle(sp.kind);v.mesh.position.set(sp.x,surfaceHeight(sp.x,sp.z),sp.z);v.mesh.rotation.y=sp.yaw+Math.PI;scene.add(v.mesh);parked.push(v);}
-  const spawnCar=createVehicle('hatch'),carX=PLAYER_SPAWN.x+16,carZ=PLAYER_SPAWN.z-4;
-  spawnCar.mesh.position.set(carX,surfaceHeight(carX,carZ),carZ);spawnCar.mesh.rotation.y=Math.PI/2;scene.add(spawnCar.mesh);parked.push(spawnCar);
+  if(yard)vehicleTypes.forEach((spec,i)=>{const v=createVehicle(spec.id),vx=yard.cx-yard.hw+4+(i%13)*6.6,vz=yard.cz+(i<13?-6.5:6.5);v.mesh.position.set(vx,surfaceHeight(vx,vz),vz);v.mesh.rotation.y=i<13?0:Math.PI;scene.add(v.mesh);parked.push(v);});   // never on a road: the yard footprint was validated against the road field
+  for(const sp of town.parkedSpots){if(parking.area(sp.x,sp.z,3)||field.clearance(sp.x,sp.z)<.8)continue;const v=createVehicle(sp.kind);v.mesh.position.set(sp.x,surfaceHeight(sp.x,sp.z),sp.z);v.mesh.rotation.y=sp.yaw+Math.PI;scene.add(v.mesh);parked.push(v);}
+  // the player's starting car waits on the verge next to the spawn point (never on the carriageway), parallel to the road and facing the lane's direction of travel
+  const spawnSpot=(()=>{for(let rad=6;rad<=70;rad+=4)for(let a=0;a<16;a++){const ang=a/16*Math.PI*2+rad*.4,x=PLAYER_SPAWN.x+Math.cos(ang)*rad,z=PLAYER_SPAWN.z+Math.sin(ang)*rad,c=field.clearance(x,z);
+    if(c<3.4||c>9||collision.circleHits(x,z,3.4)||isWater(x,z)||Math.abs(terrainHeight(x+3,z)-terrainHeight(x-3,z))>1.2||Math.abs(terrainHeight(x,z+3)-terrainHeight(x,z-3))>1.2)continue;
+    const nr=nearestRoad(x,z,true);if(!nr.road)continue;const rd=nr.road,dx=rd.b[0]-rd.a[0],dz=rd.b[1]-rd.a[1],l=Math.hypot(dx,dz)||1,qx=rd.a[0]+dx*nr.t,qz=rd.a[1]+dz*nr.t,left=((x-qx)*dz-(z-qz)*dx)/l>0,s=left?1:-1;
+    return {x,z,yaw:Math.atan2(-dx*s,-dz*s)};}return null;})();
+  const spawnCar=createVehicle('hatch'),carX=spawnSpot?spawnSpot.x:PLAYER_SPAWN.x+16,carZ=spawnSpot?spawnSpot.z:PLAYER_SPAWN.z-4;
+  spawnCar.mesh.position.set(carX,surfaceHeight(carX,carZ),carZ);spawnCar.mesh.rotation.y=spawnSpot?spawnSpot.yaw:Math.PI/2;scene.add(spawnCar.mesh);parked.push(spawnCar);
 
   /* ---- traffic, people, tea shop interior, wildlife ---- */
-  const trafficSys=createTraffic({scene,graph,hub,createVehicle,surfaceHeight,size:44,collision});for(const v of trafficSys.vehicles)traffic.push(v);
-  const atmosphere=new Atmosphere(scene,roadside.lamps);
+  const trafficSys=createTraffic({scene,graph,hub,createVehicle,surfaceHeight,size:44,collision,createRider});
+  const lightField=new LightField(lights).finish(scene,{groundAt:surfaceHeight});lap('lights');
+  const atmosphere=new Atmosphere(scene,lightField);
   const extra=[];
   {const hc=roadVis.crossings.filter(c=>Math.hypot(c.x,c.z)<90).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))[0];if(hc)extra.push({role:'police',x:hc.x+hc.tz*(hc.width/2+1.8),z:hc.z-hc.tx*(hc.width/2+1.8),yaw:Math.atan2(-hc.tz,hc.tx)});}
   for(const r of town.placed.filter(p=>p.type==='temple'))extra.push({role:'priest',x:r.door.x+Math.sin(r.rot)*2.5,z:r.door.z+Math.cos(r.rot)*2.5,yaw:r.rot});
@@ -174,7 +192,7 @@ export function createWorld(scene,{assets,renderer}={}){
   const padMat=asphalt.clone();padMat.polygonOffset=true;padMat.polygonOffsetFactor=-1;padMat.polygonOffsetUnits=-1;roadMaterials.push(padMat);
   const shoulderMat=M.soil.clone();shoulderMat.vertexColors=true;shoulderMat.side=THREE.DoubleSide;
   const markMat=new THREE.MeshStandardMaterial({map:assets.wear,vertexColors:true,alphaTest:.35,roughness:.85,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  const am=assets.materials,kitMeshes=B.flush(scene,{road:asphalt,roadPad:padMat,shoulder:shoulderMat,mark:markMat,atlas:am.atlas,atlasS:am.atlas,roof:am.roof,sign:am.sign,poster:am.poster,billboard:am.billboard,roadSign:am.roadSign},{shadowKeys:['atlas','roof']});
+  const am=assets.materials,kitMeshes=B.flush(scene,{road:asphalt,roadPad:padMat,shoulder:shoulderMat,mark:markMat,atlas:am.atlas,atlasS:am.atlas,roof:am.roof,sign:am.sign,poster:am.poster,billboard:am.billboard,roadSign:am.roadSign,lamp:am.lamp},{shadowKeys:['atlas','roof']});
   roadside.finishWires();for(const w of roadside.wireMeshes)scene.add(w);lap('flush');
  // Batch static architecture by material and spatial cell; far architecture is culled.
  staticRoot.updateMatrixWorld(true);const buckets=new Map();staticRoot.traverse(o=>{if(!o.isMesh)return;const p=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld),key=o.material.uuid+':'+Math.floor(p.x/320)+':'+Math.floor(p.z/320);let b=buckets.get(key);if(!b){b={material:o.material,geometries:[],cast:false,x:p.x,z:p.z};buckets.set(key,b);}let geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.applyMatrix4(o.matrixWorld);for(const k of Object.keys(geo.attributes))if(!['position','normal','uv'].includes(k))geo.deleteAttribute(k);if(!geo.attributes.uv)geo.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count*2),2));b.geometries.push(geo);b.cast ||= o.castShadow;});
@@ -182,20 +200,32 @@ export function createWorld(scene,{assets,renderer}={}){
  // Cache a north-up map from exactly the same water, heights, roads and structures.
  // Cache a north-up map from exactly the same water, heights, roads and structures.
  const mapCanvas=document.createElement('canvas');mapCanvas.width=720;mapCanvas.height=498;const mc=mapCanvas.getContext('2d'),pixels=mc.createImageData(720,498);for(let y=0;y<498;y++)for(let x=0;x<720;x++){const wx=x/720*12000-6000,wz=4150-y/498*8300,h=terrainHeight(wx,wz),wet=isWater(wx,wz),shade=Math.max(.65,Math.min(1.3,1+(terrainHeight(wx-25,wz+25)-h)*.015)),i=(y*720+x)*4;const rgb=wet?[52,112,122]:h>230?[91,110,65]:[75,101,64];pixels.data[i]=rgb[0]*shade;pixels.data[i+1]=rgb[1]*shade;pixels.data[i+2]=rgb[2]*shade;pixels.data[i+3]=255;}mc.putImageData(pixels,0,0);const mapPoint=(x,z)=>[(x+6000)/12000*720,(4150-z)/8300*498];for(const r of roads){mc.strokeStyle=r.type==='highway'?'#ead3a0':r.type==='hill'?'#e3c381':'#c3bb96';mc.lineWidth=r.width>=8?1.25:.65;mc.beginPath();mc.moveTo(...mapPoint(...r.a));mc.lineTo(...mapPoint(...r.b));mc.stroke();}mc.fillStyle='#d6c6ac';for(const b of colliders.filter(c=>c.kind==='building')){const [x,y]=mapPoint(b.minX,b.maxZ);mc.fillRect(x,y,Math.max(.8,(b.maxX-b.minX)*.06),Math.max(.8,(b.maxZ-b.minZ)*.06));}
-  const CULL={atlas:1900,atlasS:520,roof:1900,sign:900,poster:240,billboard:1200,roadSign:450,road:2600,roadPad:1300,shoulder:2000,mark:380};
+  // Draw the railway above the road map.
+  mc.strokeStyle='#43d8e3';mc.lineWidth=1.8;mc.beginPath();
+  for(let d=0;d<=railway.route.length+8;d+=8){
+    const p=railway.route.at(Math.min(d,railway.route.length)),xy=mapPoint(p.x,p.z);
+    if(d===0)mc.moveTo(...xy);else mc.lineTo(...xy);
+  }
+  mc.stroke();mc.fillStyle='#8ff4ff';
+  mc.fillStyle='#ffca55';
+  for(const lot of parking.lots){const [x,y]=mapPoint(lot.center.x,lot.center.z);mc.fillRect(x-2,y-2,4,4);}
+  mc.fillStyle='#4ce9ed';
+  for(const s of railway.stations)if(s.entrance){const [x,y]=mapPoint(s.entrance.x,s.entrance.z);mc.fillRect(x-2,y-2,4,4);}
+  const CULL={atlas:1900,atlasS:520,roof:1900,sign:900,poster:240,billboard:1200,roadSign:450,lamp:700,road:2600,roadPad:1300,shoulder:2000,mark:380};
   let lastT=0;
-  function setNight(v){am.atlas.emissiveIntensity=v*1.0;am.sign.emissiveIntensity=v*.9;am.billboard.emissiveIntensity=v*.55;}
-  function update(t,p,q){
-    const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q);
-    const k=q==='high'?1.25:q==='low'?.45:.72;
-    for(const m of kitMeshes){const c=m.userData.center,d=Math.hypot(c.x-p.x,c.z-p.z);m.visible=d<CULL[m.userData.key]*k+260;m.castShadow=m.userData.canCast&&d<170;}
+  function setNight(v){const k=Math.min(1,v/.35),e=k*k*(3-2*k);am.atlas.emissiveIntensity=e*1.25;am.sign.emissiveIntensity=e*.9;am.billboard.emissiveIntensity=e*.55;}   // lit windows, signs and hoardings glow up as dusk deepens
+  function update(t,p,q,metroTime=Date.now()/1000){
+    parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q);
+    const k=q==='high'?1.25:q==='low'?.45:.72,sd=q==='high'?170:q==='low'?0:95;   // shadow-casting distance: the shadow pass re-draws everything inside it
+    for(const m of kitMeshes){const c=m.userData.center,d=Math.hypot(c.x-p.x,c.z-p.z);m.visible=d<CULL[m.userData.key]*k+260;m.castShadow=m.userData.canCast&&d<sd;}
     for(const w of roadside.wireMeshes)w.visible=Math.hypot(w.userData.center.x-p.x,w.userData.center.z-p.z)<(600*k+200);
-    for(const m of staticMeshes){const d=Math.hypot(m.userData.center.x-p.x,m.userData.center.z-p.z);m.visible=d<(q==='high'?5000:q==='low'?1800:3200);m.castShadow=d<170;}
-    for(const v of parked)v.mesh.visible=v.mesh.position.distanceTo(p)<(q==='low'?450:1000);
-    for(const n of npcs)n.mesh.visible=n.mesh.position.distanceTo(p)<450;
+    for(const m of staticMeshes){const d=Math.hypot(m.userData.center.x-p.x,m.userData.center.z-p.z);m.visible=d<(q==='high'?5000:q==='low'?1800:3200);m.castShadow=d<sd;}
+    for(const v of parked){const d=v.mesh.position.distanceTo(p);v.mesh.visible=d<(q==='low'?450:1000);lodVehicle(v,d);}
+    const pd=q==='high'?260:q==='low'?100:160;   // people are ~10 draw calls each: only draw those close enough to matter
+    for(const n of npcs)n.mesh.visible=n.mesh.position.distanceTo(p)<pd;
   }
   Object.assign(counts,{buildings:town.placed.length,teaShops:town.teaShops.length,colliders:collision.all.length,vegetation:veg.count,kitTriangles:Math.round(kitMeshes.reduce((s,m)=>s+m.geometry.index.count/3,0)),kitMeshes:kitMeshes.length,streams:streamStats.streams,waterTriangles:waterSys.stats.water,timing,townStats:town.stats,vegStats});
   lap('done');
-  return {...landscape,update,mapCanvas,counts,bridges:roadVis.bridgeDecks.length,colliders,structures,staticMeshes,roadMaterials,lamps,parked,traffic,npcs,boats,markers,roads,landmarks,
-    jobSites:town.jobSites,teaShops:town.teaShops,collision,trafficSys,npcLife,interiors,fauna,atmosphere,waterSys,veg,town,setNight};
+  return {...landscape,update,mapCanvas,counts,railway,parking,bridges:roadVis.bridgeDecks.length,colliders,structures,staticMeshes,roadMaterials,lamps,parked,traffic:trafficSys.vehicles,createRider,npcs,boats,markers,roads,landmarks,
+    jobSites:town.jobSites,teaShops:town.teaShops,collision,field,yard,spawnSpot,trafficSys,npcLife,interiors,fauna,atmosphere,waterSys,veg,town,setNight,lights,lightField};
 }
