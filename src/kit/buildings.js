@@ -71,12 +71,13 @@ export function createBuildings(K) {
     const zf = D / 2 + zb, yWall = py + wh;
     K.shed(w, -W / 2 - .6, W / 2 + .6, zf - .2, zf + Dv + .55, yWall + .05, yWall - .75, tint);
     w.beam([-W / 2 - .6, yWall - .75, zf + Dv + .55], [W / 2 + .6, yWall - .75, zf + Dv + .55], .16, K.r('woodDark'), [.7, .45, .35]);
-    const ry = K.gable(wm, W / 2, D / 2, yWall + .35, (D / 2 + .7) * .62, .7, tint, {gableTile: 'wall', gableCol: wall, ovEnd: .75});
-    const gx = 1.9, gy = yWall + .5, gz0 = zf - 1.1, gz1 = zf + Dv + .15, rise = 1.7;   // front gable porch with a carved jali panel
+    const ry = K.gable(wm, W / 2, D / 2, yWall + .35, (D / 2 + .7) * .62, .7, tint, {gableTile: 'wall', gableCol: wall, ovEnd: .75, wallTop: yWall});
+    const gx = 1.9, gy = yWall + .5, gz0 = zf - 2.35, gz1 = zf + Dv + .15, rise = 1.7;   // front gable porch with a carved jali panel
     K.roofQuad(w, [-gx - .3, gy, gz1], [0, gy + rise, gz1], [0, gy + rise, gz0], [-gx - .3, gy, gz0], tint);
     K.roofQuad(w, [0, gy + rise, gz1], [gx + .3, gy, gz1], [gx + .3, gy, gz0], [0, gy + rise, gz0], scaleRGB(tint, .94));
+    for (const side of [-1, 1]) w.box(side * gx, (gy + yWall - .75) / 2, gz1 - .15, .18, gy - yWall + 1, .18, K.r("woodDark"), [1, 1, 1]);
     const jt = K.r('gableJali');
-    w.tri([-gx, gy, gz1 - .05], [gx, gy, gz1 - .05], [0, gy + rise - .06, gz1 - .05], [jt[0], jt[1]], [jt[2], jt[1]], [(jt[0] + jt[2]) / 2, jt[3]], [1, 1, 1]);
+    w.tri([-gx - .3, gy, gz1 - .05], [gx + .3, gy, gz1 - .05], [0, gy + rise, gz1 - .05], [jt[0], jt[1]], [jt[2], jt[1]], [(jt[0] + jt[2]) / 2, jt[3]], [1, 1, 1]);
     w.beam([-gx - .3, gy, gz1], [0, gy + rise + .02, gz1], .12, K.r('woodDark'), [.7, .45, .35]); w.beam([gx + .3, gy, gz1], [0, gy + rise + .02, gz1], .12, K.r('woodDark'), [.7, .45, .35]);
     w.cyl(0, gy + rise, gz1 - .02, .07, .02, .5, 6, K.r('gold'), [1, 1, 1]);
     return {hw: W / 2 + .6, hd: hdT, h: ry, door: {x: 0, z: D / 2 + zb + Dv + .5}, kind: 'house'};
@@ -96,7 +97,7 @@ export function createBuildings(K) {
     w.box(0, py + .06, D / 2 + pd / 2, pw, .12, pd, K.r('stone'), [.8, .8, .78], 'px nx py pz');
     for (const sx of [-1, 1]) K.column(w, sx * (pw / 2 - .25), py, D / 2 + pd - .3, fh - .1, .3, 'concrete', [1, 1, 1]);
     K.balcony(w, 0, py + fh, D / 2, pw + .4, pd, {col: [1, 1, 1]});
-    const eave = py + floors * fh, ry = K.hip(w, W / 2, D / 2, eave, R.range(.5, .68), .8, tint);
+    const eave = py + floors * fh, ry = K.hip(w, W / 2, D / 2, eave, R.range(.5, .68), .8, tint, {wall});
     if (R.chance(.7)) K.tank(w, R.range(-W / 4, W / 4), ry - 1.1, -D / 4, .5, 1.0);
     if (R.chance(.5)) K.ac(w, R.pick([-1, 1]) * (W / 2 - 1.3), py + fh + 2, D / 2);
     return {hw: W / 2 + .8, hd: D / 2 + pd, h: ry, door: {x: 0, z: D / 2 + pd + .4}, kind: 'house'};
@@ -114,7 +115,7 @@ export function createBuildings(K) {
     for (let f = 1; f <= floors; f++) K.band(w, fp, py + f * FH - .14, .28, .1, 'cornice', lighten(wall, .5));
     K.balcony(w, 0, py + FH, fp.hd, 3 * BAY - .4, 1.0);
     K.sign(w, o.sign ?? 'college', 0, py + FH - .35, fp.hd + .12, Math.min(11, W * .55), 1.5);
-    const ry = K.hip(w, W / 2, D / 2, py + floors * FH, .32, .9, tint);
+    const ry = K.hip(w, W / 2, D / 2, py + floors * FH, .32, .9, tint, {wall});
     return {hw: W / 2 + .9, hd: D / 2 + 1, h: ry, door: {x: 0, z: fp.hd + .6}, kind: 'institution'};
   };
 
@@ -161,7 +162,7 @@ export function createBuildings(K) {
     for (const s of ['right', 'left']) K.facade(w, fp, s, {y0: py, floors: 1, fh, tile: (f, i) => (i === 0 ? K.win('winA') : 'wallDirt'), col: () => wall, bayW: 2.9});
     K.facade(w, fp, 'back', {y0: py, floors: 1, fh, tile: (f, i) => (i === 1 ? 'blankAC' : 'wallDirt'), col: () => wall});
     K.gable(w, fp.hw, fp.hd, py + fh, 1.7, .6, tint, {gableTile: 'wall', gableCol: wall, ovEnd: .55});
-    const zv = fp.hd + 1.7; K.shed(w, -W / 2 - .3, W / 2 + .3, fp.hd + .1, zv + .35, py + fh + .15, py + fh - .55, tint);
+    const zv = fp.hd + 1.7; K.shed(w, -W / 2 - .3, W / 2 + .3, fp.hd - .05, zv + .35, py + fh + .15, py + fh - .55, tint);
     for (const sx of [-1, 1]) K.column(w, sx * (W / 2 - .3), py, zv - .1, fh - .62, .22);
     w.box(0, py + .25, fp.hd + .7, 2.6, .08, .55, K.r('woodLight'), [1, 1, 1], 'py px nx pz'); for (const sx of [-1, 1]) w.box(sx * 1.1, py + .12, fp.hd + .7, .08, .24, .5, K.r('woodDark'), [1, 1, 1], 'px nx pz');
     K.sign(w, o.sign ?? R.pick(['tea1', 'tea2', 'tea3']), 0, py + fh - .2, zv + .4, 3.8, .95);
@@ -297,7 +298,12 @@ export function createBuildings(K) {
     for (const s of ['right', 'left', 'back']) K.facade(w, fp, s, {floors: 1, fh: h, tile: () => 'wallDirt', col: () => wall, bayW: 3.6});
     const t = K.r('roofTin'), ry = h + 1.3, X = W / 2 + .4, Z = D / 2 + .5;
     w.quad([-X, h, Z], [X, h, Z], [X, ry, 0], [-X, ry, 0], t, [1, 1, 1]); w.quad([X, h, -Z], [-X, h, -Z], [-X, ry, 0], [X, ry, 0], t, [.88, .88, .88]);
-    w.tri([W / 2, h, D / 2], [W / 2, h, -D / 2], [W / 2, ry - .05, 0], [t[0], t[1]], [t[2], t[1]], [t[0], t[3]], wall); w.tri([-W / 2, h, -D / 2], [-W / 2, h, D / 2], [-W / 2, ry - .05, 0], [t[0], t[1]], [t[2], t[1]], [t[0], t[3]], wall);
+    const join = h + 1.3 * .5 / Z;
+    K.boxT(w, 0, (join + h) / 2, 0, W, join - h, D, "wallDirt", wall, "px nx pz nz");
+    for (const side of [-1, 1]) {
+      const x = side * W / 2, z = side * D / 2;
+      w.tri([x, join, z], [x, join, -z], [x, ry, 0], [t[0], t[1]], [t[2], t[1]], [t[0], t[3]], wall);
+    }
     K.sign(w, o.sign ?? 'workshop', 0, h - .5, fp.hd + .06, 5, 1.2);
     for (let i = 0; i < 3; i++) w.cyl(W / 2 + 1.1, 0, -2 + i * 1.2, .38, .38, .9, 8, K.r('metal'), [.2, .35, .65]);
     return {hw: W / 2 + .5, hd: D / 2 + .5, h: ry, door: {x: 0, z: fp.hd + 1}, kind: 'workshop'};
