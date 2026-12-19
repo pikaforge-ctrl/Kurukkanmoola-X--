@@ -1,3 +1,4 @@
+import {mountEmber} from './ember.js';
 import {createHighrange,createKSRTC,ksrtcSpec} from './systems/imported-vehicles.js';
 import * as THREE from 'three';
 import {detailedHead,garment} from './people-detail.js';
@@ -28,7 +29,7 @@ export const vehicleTypes=[
  {id:'tractor',name:'Farm tractor',color:'#af3831',length:3.7,width:2,max:12},
  {id:'tanker',name:'Water tanker',color:'#d0a131',length:7,width:2.4,max:20},
  {id:'garbage',name:'Municipal truck',color:'#3b8957',length:7,width:2.4,max:20},
- {id:'bike',name:'Classic motorcycle',color:'#283532',length:2.2,width:.8,max:28},
+ {id:'bike',name:'Ember motorcycle',color:'#283532',length:2.2,width:.8,max:28},
  {id:'sport',name:'Sport motorcycle',color:'#d87625',length:2.15,width:.8,max:34},
  {id:'scooter',name:'Town scooter',color:'#d5d3bb',length:1.9,width:.8,max:21},
  {id:'moped',name:'Everyday moped',color:'#4f6965',length:1.85,width:.7,max:18},
@@ -62,7 +63,7 @@ export function createVehicle(type='hatch',color){
  const spec=vehicleTypes.find(v=>v.id===type)||vehicleTypes[0],g=new THREE.Group(),visual=new THREE.Group();g.add(visual);
  const paint=new THREE.MeshStandardMaterial({color:color||spec.color,metalness:.22,roughness:.32});
  const {length:L,width:W}=spec,wheels=[];const bus=['swift','private'].includes(type),lorry=['truck','mini','load','tanker','garbage'].includes(type),two=['bike','sport','scooter','moped','bicycle'].includes(type),auto=['auto','goodsauto'].includes(type);
- if(two){
+ if(type==='bike'){mountEmber(visual,wheels);}else if(two){
   const r=type==='bicycle'?.34:.29;wheels.push(wheel(visual,0,-L*.36,r,.1),wheel(visual,0,L*.36,r,.13));
   beam(visual,[0,.34,-L*.36],[0,.93,-L*.2],.035,M.steel);beam(visual,[0,.34,L*.36],[0,.68,0],.035,paint);beam(visual,[0,.68,0],[0,.34,-L*.36],.035,paint);beam(visual,[0,.68,0],[0,.85,L*.12],.035,paint);beam(visual,[0,.85,L*.12],[0,.34,L*.36],.03,M.steel);
   rounded(visual,.36,.11,.65,0,.88,L*.12,M.rubber,.04);beam(visual,[0,.92,-L*.2],[0,1.1,-L*.24],.03,M.steel);beam(visual,[-.34,1.1,-L*.24],[.34,1.1,-L*.24],.025,M.black);
@@ -100,7 +101,7 @@ export function createVehicle(type='hatch',color){
  // Vehicle headlights use emissive lamp meshes instead of per-vehicle SpotLights.
  // Hundreds of disabled SpotLights still expand every Standard/Physical material shader.
  const lights=[];
- batchRigid(visual,wheels);wheels.forEach(w=>batchRigid(w));
+ if(type!=='bike'){batchRigid(visual,wheels);wheels.forEach(w=>batchRigid(w));}
  return {mesh:g,visual,wheels,lights,spec,speed:0,steer:0,radius:W*.57,length:L,kind:type};
 }
 export function createPerson(role='traveller',female=false){
