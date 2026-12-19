@@ -1,3 +1,4 @@
+import {loadVehicles,rollFromMotion} from './systems/imported-vehicles.js';
 import {poseRider} from './systems/metro-commuters.js';
 import {createMetroJourney,metroFare} from './systems/metro-journey.js';
 import {createMetroInterior} from './systems/metro-interior.js';
@@ -104,7 +105,7 @@ async function net(path,options={}){try{const r=await fetch(networkBase()+path,{
 function sendPlayerState(){
  if(!started||!playerName)return;
  const p=activePosition();
- const vehicle=driving?{kind:driving.kind,x:p.x,y:p.y,z:p.z,yaw:driving.mesh.rotation.y}:drivingPlane?{kind:'plane',x:p.x,y:p.y,z:p.z,yaw:startupPlane.rotation.y}:null;
+ const vehicle=driving?{kind:driving.kind,x:p.x,y:p.y,z:p.z,yaw:driving.mesh.rotation.y,steer:driving.steer}:drivingPlane?{kind:'plane',x:p.x,y:p.y,z:p.z,yaw:startupPlane.rotation.y}:null;
  net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,x:p.x,y:p.y,z:p.z,score:visited.size,vehicle})});
 }
 function disposeRemotePlayer(g){
@@ -163,8 +164,14 @@ function renderRemotePlayers(list){
   }
   if(g.userData.vehicleObject&&vehicleState){
    const remoteMesh=g.userData.vehicleObject.mesh||g.userData.vehicleObject;
+   const oldX=remoteMesh.position.x,oldZ=remoteMesh.position.z;
    remoteMesh.position.set(Number(vehicleState.x)||x,Number.isFinite(Number(vehicleState.y))?Number(vehicleState.y):terrainHeight(x,z),Number(vehicleState.z)||z);
    remoteMesh.rotation.y=Number(vehicleState.yaw)||0;g.visible=false;
+   const remote=g.userData.vehicleObject;
+   if(remote.roll){
+    if(remote.initialized)rollFromMotion(remote,oldX,oldZ,Number(vehicleState.steer)||0);
+    remote.initialized=true;
+   }
   }else g.visible=true;
   g.userData.name=p.name;
  }
@@ -201,7 +208,7 @@ function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 async function refreshLeaderboard(){const data=await net('/api/leaderboard');const box=$('#leaderboardList');if(!box||!data)return;box.innerHTML=(data.players||[]).map((p,i)=>`<div class="leader-row"><b>#${i+1}</b><span>${escapeHtml(p.name)}<small> · ${p.gender}</small></span><b>${p.score||0}</b></div>`).join('')||'<p>No players yet.</p>';}
 async function refreshOnlinePlayers(){const data=await net('/api/players?self='+encodeURIComponent(playerId));const sel=$('#messageTo');if(!sel||!data)return;const current=sel.value;sel.innerHTML='<option value="">Select an online player</option>'+(data.players||[]).map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} · ${escapeHtml(p.gender)}</option>`).join('');if(current)sel.value=current;}
 
-await Promise.all([loadPBR(renderer),initializePeople()]);
+await Promise.all([loadPBR(renderer),initializePeople(),loadVehicles()]);
 const skyHDR=await new RGBELoader().loadAsync('./assets/textures/sky-hdri.hdr');skyHDR.mapping=THREE.EquirectangularReflectionMapping;const hdrPMREM=new THREE.PMREMGenerator(renderer);scene.environment.dispose();scene.environment=hdrPMREM.fromEquirectangular(skyHDR).texture;hdrPMREM.dispose();scene.environmentIntensity=.65;
 const kitAssets=await loadKitAssets(renderer);
 const world=createWorld(scene,{assets:kitAssets,renderer}),metro=createMetroInterior(scene,world.railway,createPerson),journey=createMetroJourney(world.railway),interiors=world.interiors,characters={male:createPerson('traveller'),female:createPerson('traveller',true)};
@@ -552,11 +559,14 @@ function updatePlayer(dt){
  if(drivingPlane){updatePlane(dt);return;}
  if(!driving){const py=player.position.y,pu=world.collision.pushOut(player.position.x,player.position.z,.3,py-.3,py+1.7);if(pu.hit){player.position.x=pu.x;player.position.z=pu.z;}}
  const forward=keys.has('KeyW')||keys.has('ArrowUp'),backward=keys.has('KeyS')||keys.has('ArrowDown'),left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');
- if(driving){const v=driving,state={speed:v.speed,steer:v.steer,yaw:v.mesh.rotation.y,wheelbase:v.length*.62};const before=v.mesh.rotation.y;const delta=driveStep(state,{forward,backward,left,right,brake:keys.has('Space')},dt,v.spec.max);v.mesh.rotation.y=state.yaw;
+ if(driving){const v=driving,state={speed:v.speed,steer:v.steer,yaw:v.mesh.rotation.y,wheelbase:v.spec.wheelbase??v.length*.62};const before=v.mesh.rotation.y;const delta=driveStep(state,{forward,backward,left,right,brake:keys.has('Space')},dt,v.spec.max);v.mesh.rotation.y=state.yaw;
   if(vehicleBlocked(v.mesh.position.x,v.mesh.position.z,v))v.mesh.rotation.y=before;
+  const startX=v.mesh.position.x,startZ=v.mesh.position.z;
   const hit=moveWithCollision(v.mesh.position,delta.dx,delta.dz,(x,z)=>vehicleBlocked(x,z,v));v.speed=hit?state.speed*.25:state.speed;v.steer=state.steer;currentSpeed=Math.abs(v.speed);
-  v.mesh.position.y=driveHeight(v.mesh.position.x,v.mesh.position.z)+.08;const sample=Math.max(1,v.length*.35),fx=-Math.sin(v.mesh.rotation.y)*sample,fz=-Math.cos(v.mesh.rotation.y)*sample;const tilt=Math.atan2(driveHeight(v.mesh.position.x+fx,v.mesh.position.z+fz)-driveHeight(v.mesh.position.x-fx,v.mesh.position.z-fz),sample*2);v.visual.rotation.x=THREE.MathUtils.damp(v.visual.rotation.x,tilt,8,dt);
-  v.wheels.forEach(w=>w.rotation.x-=v.speed*dt/.34);v.visual.rotation.z=THREE.MathUtils.damp(v.visual.rotation.z,-v.steer*v.speed*.007,5,dt);player.position.copy(v.mesh.position);player.rotation.y=v.mesh.rotation.y;
+  v.mesh.position.y=driveHeight(v.mesh.position.x,v.mesh.position.z)+(v.roll?0:.08);const sample=Math.max(1,v.length*.35),fx=-Math.sin(v.mesh.rotation.y)*sample,fz=-Math.cos(v.mesh.rotation.y)*sample;const tilt=Math.atan2(driveHeight(v.mesh.position.x+fx,v.mesh.position.z+fz)-driveHeight(v.mesh.position.x-fx,v.mesh.position.z-fz),sample*2);v.visual.rotation.x=THREE.MathUtils.damp(v.visual.rotation.x,tilt,8,dt);
+  if(v.roll)rollFromMotion(v,startX,startZ,v.steer);
+  else v.wheels.forEach(w=>w.rotation.x-=v.speed*dt/.34);
+  v.visual.rotation.z=THREE.MathUtils.damp(v.visual.rotation.z,-v.steer*v.speed*.007,5,dt);player.position.copy(v.mesh.position);player.rotation.y=v.mesh.rotation.y;
   if(player.visible){player.position.y=driveHeight(player.position.x,player.position.z)+.22;characters[character].arms.forEach(a=>a.rotation.x=-.7);characters[character].legs.forEach(a=>a.rotation.x=-.8);}
   if(!dragging)orbit+=Math.atan2(Math.sin(v.mesh.rotation.y-orbit),Math.cos(v.mesh.rotation.y-orbit))*(1-Math.exp(-3*dt));externalVehicles.get(v)?.update(dt,'drive');
  }else{

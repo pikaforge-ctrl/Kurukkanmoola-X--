@@ -23,6 +23,7 @@ const messages = new Map();
 
 const allowedVehicles = new Set([
   'hatch',
+  'highrange',
   'taxi',
   'suv',
   'jeep',
@@ -91,7 +92,8 @@ function sanitizeVehicle(vehicle) {
     x: safeNumber(vehicle.x),
     y: safeNumber(vehicle.y),
     z: safeNumber(vehicle.z),
-    yaw: safeNumber(vehicle.yaw)
+    yaw: safeNumber(vehicle.yaw),
+    ...((kind==='highrange'||kind==='bus')?{steer:Math.max(-.48,Math.min(.48,safeNumber(vehicle.steer)))}:{})
   };
 }
 

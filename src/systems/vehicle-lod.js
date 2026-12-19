@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
  * Vehicle level of detail. A detailed vehicle is ~34 separate meshes (wheels, lamps, glass, doors...), i.e. ~34 draw calls, so a street
  * with 30 vehicles in view would cost 1000+ calls. Beyond ~80 m a vehicle is swapped for ONE merged box model in the vehicle's paint colour.
  */
-const HEIGHT = {hatch: 1.5, taxi: 1.5, suv: 1.75, jeep: 1.75, van: 2.1, bus: 3.0, swift: 3.1, private: 3.0, truck: 2.8, mini: 2.4, load: 2.8, tanker: 2.8, garbage: 2.8, tractor: 2.4, auto: 1.8, goodsauto: 1.8};
+const HEIGHT = {hatch: 1.5, taxi: 1.5, suv: 1.75, jeep: 1.75, van: 2.1, bus: 3.4, swift: 3.1, private: 3.0, truck: 2.8, mini: 2.4, load: 2.8, tanker: 2.8, garbage: 2.8, tractor: 2.4, auto: 1.8, goodsauto: 1.8};
 const TWO = ['bike', 'sport', 'scooter', 'moped', 'bicycle'], cache = new Map();
 let material = null;
 

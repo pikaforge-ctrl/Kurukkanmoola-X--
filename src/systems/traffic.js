@@ -93,7 +93,8 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
     if (spawnTimer <= 0) { spawnTimer = .35; for (const v of pool) { if (!v.ai.active) { if (active < target && spawn(v, player, range)) active++; } else if (Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) > range + 140 || v.ai.stuck > 22) { despawn(v); active--; } } }
     const act = pool.filter(v => v.ai.active), tmp = {};
     for (const v of act) {
-      const st = v.ai, e = st.e, pos = v.mesh.position; let want = st.vmax * rainK * nightK; lodVehicle(v, Math.hypot(pos.x - player.x, pos.z - player.z));
+      const st = v.ai, e = st.e, pos = v.mesh.position;
+      const x0=pos.x, z0=pos.z, yaw0=v.mesh.rotation.y; let want = st.vmax * rainK * nightK; lodVehicle(v, Math.hypot(pos.x - player.x, pos.z - player.z));
       if (st.mode === 'edge') {
         const lp = lanePos(st, tmp), fx = lp.fx, fz = lp.fz, a = armOf.get(e.id);
         const sEnd = st.dir > 0 ? (a && a.hubEnd ? e.len - a.sMin : e.len) : (a && !a.hubEnd ? a.sMin : 0), toEnd = st.dir > 0 ? sEnd - st.s : st.s - sEnd;
@@ -150,7 +151,14 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
         const ex = st.exitArm;
         if (ex && angDiff(st.ringA, ex.angle) < Math.max(.03, ds / R * 1.5)) { release(hubId, v); const dir = ex.hubEnd === 0 ? 1 : -1; enterEdge(v, ex.e, dir, dir > 0 ? ex.sMin + .5 : ex.e.len - ex.sMin - .5, [pos.x, pos.z]); st.exitArm = null; }
       }
-      const spin = st.speed * dt / .36; for (const w of v.wheels || []) w.rotation.x -= spin;
+      if(v.roll){
+        const ds=Math.hypot(pos.x-x0,pos.z-z0), turn=v.mesh.rotation.y-yaw0;
+        const angle=ds>.001?Math.atan(v.spec.wheelbase*Math.sin(turn)/ds):0;
+        v.roll(ds,clamp(angle,-.48,.48));
+      }else{
+        const spin=st.speed*dt/.36;
+        for(const w of v.wheels||[])w.rotation.x-=spin;
+      }
     }
   }
   return {signals,vehicles: pool, update, hijack, arms, drivable, despawnAll: () => pool.forEach(despawn), stats: () => ({active: pool.filter(v => v.ai.active).length, pool: pool.length})};

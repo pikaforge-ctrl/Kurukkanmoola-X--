@@ -166,7 +166,7 @@ export function createWorld(scene,{assets,renderer}={}){
     if(c<3.4||c>9||collision.circleHits(x,z,3.4)||isWater(x,z)||Math.abs(terrainHeight(x+3,z)-terrainHeight(x-3,z))>1.2||Math.abs(terrainHeight(x,z+3)-terrainHeight(x,z-3))>1.2)continue;
     const nr=nearestRoad(x,z,true);if(!nr.road)continue;const rd=nr.road,dx=rd.b[0]-rd.a[0],dz=rd.b[1]-rd.a[1],l=Math.hypot(dx,dz)||1,qx=rd.a[0]+dx*nr.t,qz=rd.a[1]+dz*nr.t,left=((x-qx)*dz-(z-qz)*dx)/l>0,s=left?1:-1;
     return {x,z,yaw:Math.atan2(-dx*s,-dz*s)};}return null;})();
-  const spawnCar=createVehicle('hatch'),carX=spawnSpot?spawnSpot.x:PLAYER_SPAWN.x+16,carZ=spawnSpot?spawnSpot.z:PLAYER_SPAWN.z-4;
+  const spawnCar=createVehicle('highrange'),carX=spawnSpot?spawnSpot.x:PLAYER_SPAWN.x+16,carZ=spawnSpot?spawnSpot.z:PLAYER_SPAWN.z-4;
   spawnCar.mesh.position.set(carX,surfaceHeight(carX,carZ),carZ);spawnCar.mesh.rotation.y=spawnSpot?spawnSpot.yaw:Math.PI/2;scene.add(spawnCar.mesh);parked.push(spawnCar);
 
   /* ---- traffic, people, tea shop interior, wildlife ---- */

@@ -1,3 +1,4 @@
+import {createHighrange,createKSRTC,ksrtcSpec} from './systems/imported-vehicles.js';
 import * as THREE from 'three';
 import {detailedHead,garment} from './people-detail.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -17,7 +18,7 @@ export const vehicleTypes=[
  {id:'suv',name:'Touring SUV',color:'#293e47',length:4.9,width:2,max:31},
  {id:'jeep',name:'Country jeep',color:'#80735b',length:3.9,width:1.85,max:24},
  {id:'auto',name:'Auto rickshaw',color:'#e2aa22',length:2.8,width:1.5,max:17},
- {id:'bus',name:'KSRTC ordinary',color:'#c8362b',length:10,width:2.5,max:24},
+ ksrtcSpec,
  {id:'swift',name:'KSRTC Swift',color:'#b9322f',length:11,width:2.55,max:28},
  {id:'private',name:'Blue private bus',color:'#248dac',length:10,width:2.5,max:25},
  {id:'van',name:'Traveller van',color:'#dfdfd3',length:5.5,width:2,max:25},
@@ -56,9 +57,11 @@ function sculptedCar(parent,spec,paint){
  if(spec.id==='jeep')for(let i=-3;i<=3;i++)box(parent,.065,.28,.045,i*.16,.67,-L*.48,M.black);
 }
 export function createVehicle(type='hatch',color){
+ if(type==='bus')return createKSRTC();
+ if(type==='highrange')return createHighrange();
  const spec=vehicleTypes.find(v=>v.id===type)||vehicleTypes[0],g=new THREE.Group(),visual=new THREE.Group();g.add(visual);
  const paint=new THREE.MeshStandardMaterial({color:color||spec.color,metalness:.22,roughness:.32});
- const {length:L,width:W}=spec,wheels=[];const bus=['bus','swift','private'].includes(type),lorry=['truck','mini','load','tanker','garbage'].includes(type),two=['bike','sport','scooter','moped','bicycle'].includes(type),auto=['auto','goodsauto'].includes(type);
+ const {length:L,width:W}=spec,wheels=[];const bus=['swift','private'].includes(type),lorry=['truck','mini','load','tanker','garbage'].includes(type),two=['bike','sport','scooter','moped','bicycle'].includes(type),auto=['auto','goodsauto'].includes(type);
  if(two){
   const r=type==='bicycle'?.34:.29;wheels.push(wheel(visual,0,-L*.36,r,.1),wheel(visual,0,L*.36,r,.13));
   beam(visual,[0,.34,-L*.36],[0,.93,-L*.2],.035,M.steel);beam(visual,[0,.34,L*.36],[0,.68,0],.035,paint);beam(visual,[0,.68,0],[0,.34,-L*.36],.035,paint);beam(visual,[0,.68,0],[0,.85,L*.12],.035,paint);beam(visual,[0,.85,L*.12],[0,.34,L*.36],.03,M.steel);
@@ -77,10 +80,10 @@ export function createVehicle(type='hatch',color){
   rounded(visual,1.15,.7,1.95,0,.95,-.4,paint);box(visual,1.6,.25,2.6,0,.56,0,M.black);box(visual,.62,.2,.6,0,1.23,.65,M.black);beam(visual,[0,1,-.1],[0,1.6,.1],.035,M.black);cylinder(visual,.06,.06,.95,.42,1.79,-.95,M.black);for(const x of [-.7,.7])beam(visual,[x,.8,1.2],[x,2.1,1.2],.045,M.black);box(visual,1.9,.12,1.8,0,2.15,.5,M.cream);
  }else if(bus||type==='van'){
   const H=bus?2.8:2.15,r=bus?.47:.36;rounded(visual,W,H-.5,L,0,H/2+.35,0,paint,.14);
-  rounded(visual,W+.03,.16,L-.12,0,H+.19,0,M.cream,.08);box(visual,W+.035,.3,L+.015,0,.93,0,type==='bus'?M.red:M.white);
+  rounded(visual,W+.03,.16,L-.12,0,H+.19,0,M.cream,.08);box(visual,W+.035,.3,L+.015,0,.93,0,M.white);
   box(visual,W*.86,1.05,.03,0,H-.48,-L/2-.015,M.glass);box(visual,W*.83,.74,.03,0,H-.43,L/2+.015,M.glass);
   for(let z=-L*.34;z<L*.42;z+=.95)for(const x of [-1,1]){box(visual,.025,.97,.81,x*(W/2+.012),H-.48,z,M.glass);box(visual,.04,.98,.035,x*(W/2+.03),H-.48,z,M.black);box(visual,.045,.035,.84,x*(W/2+.04),H-.57,z,M.steel);}
-  sign(visual,type==='bus'?'KSRTC':type==='private'?'ANGEL':type==='swift'?'SWIFT':'TRAVELLER',W*.8,.35,0,H+.02,-L/2-.04,'#1c302d');visual.children.at(-1).rotation.y=Math.PI;
+  sign(visual,type==='private'?'ANGEL':type==='swift'?'SWIFT':'TRAVELLER',W*.8,.35,0,H+.02,-L/2-.04,'#1c302d');visual.children.at(-1).rotation.y=Math.PI;
   for(const x of [-W/2,W/2])for(const z of [-L*.32,L*.32])wheels.push(wheel(visual,x,z,r,.25));
   for(const x of [-W*.58,W*.58]){beam(visual,[x*.84,H-.15,-L*.43],[x,H-.15,-L*.48],.035,M.black);box(visual,.12,.35,.2,x,H-.26,-L*.48,M.black);}
  }else if(lorry){

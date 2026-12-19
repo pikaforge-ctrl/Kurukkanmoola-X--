@@ -47,7 +47,7 @@ function seat(kind, spec) {
   if (['truck', 'mini', 'load', 'tanker', 'garbage'].includes(kind)) { const small = L < 5, hipY = small ? 1.05 : 1.3; return {x: W * .24, hipY, hipZ: -L * .31 + .1, torso: .5, wheelY: hipY + .28, wheelZ: -L * .31 - .35}; }
   if (kind === 'auto' || kind === 'goodsauto') return {x: 0, hipY: .86, hipZ: -L * .08, torso: .52, wheelY: 1.15, wheelZ: -L * .3, open: true, shirt: '#9a9a62'};
   if (kind === 'tractor') return {x: 0, hipY: 1.42, hipZ: .65, torso: .55, wheelY: 1.72, wheelZ: .12, open: true};
-  return {x: W * .22, hipY: .76, hipZ: .1, torso: .46, wheelY: 1.02, wheelZ: -L * .13, shirt: kind === 'taxi' ? '#f0eee6' : null, tall: ['suv', 'jeep'].includes(kind)};
+  return {x: W * .22, hipY: .76, hipZ: .1, torso: .46, wheelY: 1.02, wheelZ: -L * .13, shirt: kind === 'taxi' ? '#f0eee6' : null, tall: ['suv', 'jeep', 'highrange'].includes(kind)};
 }
 
 function seatedFigure(b, c, skin, shirt, pants, hair) {
