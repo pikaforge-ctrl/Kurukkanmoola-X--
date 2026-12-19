@@ -45,6 +45,24 @@ let money=Number(localStorage.getItem('kurukkanmoola-x-money'))||0,job=null,cust
 const makePlayerId=()=>{try{if(globalThis.crypto&&typeof globalThis.crypto.randomUUID==='function')return globalThis.crypto.randomUUID();}catch(e){}return 'kx-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+Math.random().toString(36).slice(2,10)};
 let playerId=localStorage.getItem('kurukkanmoola-x-player-id')||makePlayerId(),playerName=localStorage.getItem('kurukkanmoola-x-name')||'',playerGender=localStorage.getItem('kurukkanmoola-x-gender')||'male';
 const remotePlayers=new Map(); let lastNetwork=0,lastLeaderboard=0;
+import {engineURL} from './systems/jeep-audio.js';
+const jeepEngine=new Audio(engineURL);
+jeepEngine.loop=true;
+jeepEngine.preservesPitch=false;
+let engineActive=false;
+function syncJeepEngine(){
+ const active=started&&!paused&&!document.hidden&&driving?.kind==='highrange';
+ if(active){
+  const throttle=Math.min(1,Math.abs(driving.speed)/22);
+  jeepEngine.volume=.24+.21*throttle;
+  jeepEngine.playbackRate=.9+.55*throttle;
+ }
+ if(active===engineActive)return;
+ engineActive=active;
+ if(active)jeepEngine.play().catch(()=>{});
+ else jeepEngine.pause();
+}
+document.addEventListener('visibilitychange',syncJeepEngine);
 const music=$('#gameMusic');
 function makePlayerLabel(name,gender){
  const c=document.createElement('canvas'); c.width=512; c.height=96; const ctx=c.getContext('2d');
@@ -516,7 +534,7 @@ function enterExit(){
     const info=world.trafficSys.hijack(v);if(!info)return;
     world.parked.push(v);world.npcLife.spawnEjected(info.doorX,info.doorZ,player.position);hijacked=true;
    }
-   driving=v;player.visible=['bike','sport','scooter','moped','bicycle'].includes(v.kind);v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
+   driving=v;syncJeepEngine();player.visible=['bike','sport','scooter','moped','bicycle'].includes(v.kind);v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
    if(!player.visible&&!v.driver&&v.visual){v.driver=world.createRider(v.kind,v.spec);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
    toast(hijacked?'You hijacked the '+v.spec.name+'! The driver bails out.':v.spec.name+' · W/S accelerate & reverse · Space brakes');
  }
@@ -721,6 +739,7 @@ loadModelManifest().then(async m=>{manifest=m;for(const key of ['male','female']
 let previous=null;
 function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){renderer.render(scene,camera);return;}const rawDt=previous===null?0:Math.max(0,(now-previous)/1000),dt=Math.min(rawDt,.05);previous=now;elapsed+=paused&&started?0:dt;
  if(!paused){updatePlayer(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);if(quality==='high')composer.render(dt);else renderer.render(scene,camera);
+ syncJeepEngine();
  frameCount++;frameTime+=rawDt;if(frameTime>1){$('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+quality.toUpperCase();frameCount=0;frameTime=0;}
 }
 updateUI(.2);requestAnimationFrame(frame);
