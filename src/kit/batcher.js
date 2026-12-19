@@ -90,7 +90,7 @@ export class Writer {
     b.pos[i * 3] = this.x + lx * this.c + lz * this.s; b.pos[i * 3 + 1] = this.y + ly; b.pos[i * 3 + 2] = this.z - lx * this.s + lz * this.c;
     b.nor[i * 3] = nx * this.c + nz * this.s; b.nor[i * 3 + 1] = ny; b.nor[i * 3 + 2] = -nx * this.s + nz * this.c;
     b.uv[i * 2] = u; b.uv[i * 2 + 1] = v;
-    b.col[i * 4] = col[0] * 255; b.col[i * 4 + 1] = col[1] * 255; b.col[i * 4 + 2] = col[2] * 255; b.col[i * 4 + 3] = this.a;
+    b.col[i * 4] = Math.min(255, col[0] * 255); b.col[i * 4 + 1] = Math.min(255, col[1] * 255); b.col[i * 4 + 2] = Math.min(255, col[2] * 255); b.col[i * 4 + 3] = this.a;
     return i;
   }
 

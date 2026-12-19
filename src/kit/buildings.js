@@ -80,6 +80,7 @@ export function createBuildings(K) {
     w.tri([-gx - .3, gy, gz1 - .05], [gx + .3, gy, gz1 - .05], [0, gy + rise, gz1 - .05], [jt[0], jt[1]], [jt[2], jt[1]], [(jt[0] + jt[2]) / 2, jt[3]], [1, 1, 1]);
     w.beam([-gx - .3, gy, gz1], [0, gy + rise + .02, gz1], .12, K.r('woodDark'), [.7, .45, .35]); w.beam([gx + .3, gy, gz1], [0, gy + rise + .02, gz1], .12, K.r('woodDark'), [.7, .45, .35]);
     w.cyl(0, gy + rise, gz1 - .02, .07, .02, .5, 6, K.r('gold'), [1, 1, 1]);
+    entryDetails(K,w,W,py,zf,Dv,false);
     return {hw: W / 2 + .6, hd: hdT, h: ry, door: {x: 0, z: D / 2 + zb + Dv + .5}, kind: 'house'};
   };
 
@@ -100,6 +101,7 @@ export function createBuildings(K) {
     const eave = py + floors * fh, ry = K.hip(w, W / 2, D / 2, eave, R.range(.5, .68), .8, tint, {wall});
     if (R.chance(.7)) K.tank(w, R.range(-W / 4, W / 4), ry - 1.1, -D / 4, .5, 1.0);
     if (R.chance(.5)) K.ac(w, R.pick([-1, 1]) * (W / 2 - 1.3), py + fh + 2, D / 2);
+    entryDetails(K,w,W,py,D/2,pd,true);
     return {hw: W / 2 + .8, hd: D / 2 + pd, h: ry, door: {x: 0, z: D / 2 + pd + .4}, kind: 'house'};
   };
 
@@ -318,4 +320,32 @@ export function createBuildings(K) {
     return {hw: .4, hd: 1, h: 1, door: {x: 0, z: 0}, kind: 'bike'};
   };
   return B;
+}
+
+
+function entryDetails(K,w,W,y,z,depth,modern){
+ const panel=(x,h,d,width,height,thick,t,c)=>w.box(x,y+h,z+d,width,height,thick,K.r(t),c,'px nx pz py')
+ for(const s of [-1,1]){
+  const x=s*(W/2-.22)
+  panel(x,1.46,.065,.39,2.92,.18,'stone',[.57,.55,.49])
+  for(let j=0;j<3;j++)panel(x-s*(.28+j*.11),1.48,.092,.068,2.83,.14,'woodDark',[1,.9,.8])
+  panel((modern?1.45:1.9)*s,.38,depth-.3,.48,.76,.48,'stone',[.62,.58,.52])
+  panel((modern?1.45:1.9)*s,.79,depth-.3,.53,.075,.53,'cornice',[1,.95,.84])
+  panel(s*1.23,2.03,.14,.19,.45,.23,'woodDark',[.55,.45,.4])
+  panel(s*1.23,2.04,.27,.143,.32,.05,'gold',[1,1,.86])
+ }
+ if(modern){
+  for(const side of [-1,1]){
+   const cx=side*(W/2-1.6)
+   panel(cx,-.2,.61,2.28,.58,.98,'stone',[.8,.78,.7])
+   panel(cx,.13,.61,2.36,.12,1.03,'cornice',[.95,.94,.88])
+   for(let j=-2;j<=2;j++){
+    const x=cx+j*.41
+    w.cyl(x,y+.19,z+.63,.18,.275,.3+.08*(j%2),6,K.r('wall'),[.19,.41,.095])
+   }
+   panel(cx,2.64,.26,2.47,.14,.68,'cornice',[1,.96,.87])
+  }
+  for(let j=0;j<3;j++)panel(0,-.43+j*.19,depth+.73-j*.33,3.35-j*.14,.18,.39,'stone',[.86,.84,.78])
+  panel(0,3.17,depth+.055,3.88,.18,.16,'woodDark',[.76,.67,.6])
+ }
 }

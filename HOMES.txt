@@ -1,0 +1,24 @@
+KURUKKANMOOLA X    /    HOMES
+Extract the entire folder. Use Node 24 and START-WINDOWS.bat or npm start.
+Keep the same browser profile, address and server database for existing accounts.
+Back up the SQLite database with the old server stopped before upgrading.
+
+Complete mission 1 for one available Marigold home. Existing completed saves qualify on sync.
+B marks the supermarket. Press E there and visit Estates on the left.
+Choose My properties, mark a home, exit the market and follow the marker.
+Press E at the front entrance. Press E inside to leave.
+House prices use floor area at Rs 300 per square foot.
+
+At Estates choose Work as agent. Represent a new listing or player resale.
+Mark it, enter the listed house and press E to invite a visitor using the ID
+shown at their door. Have them press E after approval. Stay inside during
+the viewing. Permission lasts up to five minutes. Changes sync every few seconds.
+Agents earn Rs 40 per connected game hour (250 seconds). End shift at Estates.
+Ending a shift releases listings. A long disconnection also ends the shift.
+
+Owners can list and withdraw through My properties. Player resales require
+an agent. A different buyer pays full price. The agent gets 45 percent and
+the seller receives 55 percent. Unrepresented new stock sells directly.
+Land listings are coordinate markers only. Houses have playable interiors.
+Use a trusted server group. Mission progress and movement use client reports.
+Starter supply is finite and shared across accounts.

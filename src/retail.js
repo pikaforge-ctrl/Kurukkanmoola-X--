@@ -1,9 +1,10 @@
+import {furnish} from './homes.js'
 import * as T from 'three'
-import {goods,types} from './catalog.js'
+import {goods,types,plan} from './catalog.js'
 export {goods}
 const names=['Dairy','Staples','Snacks','Fruit']
 const total=b=>b.reduce((s,q,i)=>s+q*goods[i][1],0)
-export function retail({world,scene,person,p,balance,bank,deeds,toast,open,close,net,id,job,route,camera}){
+export function retail({status=()=>({agent:false,resale:[],reps:{},code:""}),track=()=>{},world,scene,person,p,balance,bank,deeds,toast,open,close,net,id,job,route,camera}){
  const markets=world.town.placed.filter(r=>r.type==='supermarket')
  const doors=markets.map((r,i)=>({x:r.x+29*Math.sin(r.rot),z:r.z+29*Math.cos(r.rot),name:'Supermarket & Estates',i}))
  const room=new T.Group(),Y=2600
@@ -89,12 +90,27 @@ export function retail({world,scene,person,p,balance,bank,deeds,toast,open,close
 
  const listings=world.town.placed.filter(r=>types[r.type]).flatMap(r=>{
   const [name,price]=types[r.type],loc=Math.round(r.x)+', '+Math.round(r.z)
-  const item={name,price,loc,point:r.door}
+  const item={name,price,loc,point:r.door,...(name==="House"?plan(loc):{})}
   return r.type==='shopHouse'?[item,{...item,name:'Apartment',price:260000}]:[item]
  })
+
+ for(let i=1;i<=16;i++)listings.push({name:'Land',loc:i*50+', -600',price:100000+i*5000,point:{x:i*50,z:-600}})
+ const houses=listings.filter(l=>l.name==='House')
+ const nearby=()=>houses.find(l=>dist(l.point.x,l.point.z)<3.6)
+ let unit=null,flat=null,blocks=[]
+ async function act(action,key,extra={}){
+  page('Updating…')
+  const r=await bank(action,{key,...extra})
+  if(r.error)return page(r.error)
+  if(action==='invite')return page('Viewing approved • 5 minutes')
+  office()
+ }
  async function office(){
   const result=await bank('sync');if(result.error)return page(result.error)
-  page('Maya • Real Estate','Choose a property')
+  page('Maya • Real Estate','Visitor ID '+status().code)
+  btn(status().agent?'End agent shift':'Work as agent · ₹40/h + 45%',()=>job()&&!status().agent?page('Finish your job first'):act(status().agent?'leave':'agent'))
+  btn('Player resales',()=>list('Resales'))
+  btn('Represented listings',()=>list('Tours'))
   for(const type of new Set(listings.map(l=>l.name)))btn(type,()=>list(type))
   btn('My properties',()=>list('Owned'))
  }
@@ -103,11 +119,17 @@ export function retail({world,scene,person,p,balance,bank,deeds,toast,open,close
   for(const l of listings){
    const key=l.name+' '+l.loc
    const title=deeds()[key],mine=title&&title!=='sold'
-   if(type==='Owned'?!mine:l.name!==type)continue
-   btn(key+' · '+(mine?'Owned':title?'Sold':'₹'+l.price.toLocaleString('en-IN')),()=>{
+   const sale=status().resale.includes(key),rep=status().reps[key]
+   if(type==='Owned'?!mine:type==='Resales'?!sale:type==='Tours'?!rep:l.name!==type)continue
+   btn(key+(l.sq?' · '+l.style+' '+l.sq+' ft²':'')+' · '+(mine?'Owned':title&&!sale?'Sold':'₹'+l.price.toLocaleString('en-IN')),()=>{
     page(key,mine&&l.name==='Supermarket'?'Sales ₹'+title.sales+' · Payroll ₹'+title.wages:'')
+    if(l.sq)d.append(document.createElement('p'),l.style+' · '+l.sq+' sq ft × ₹300')
+    d.append(document.createElement('br'),'Price ₹'+l.price+' · '+(rep?'Agent assigned: '+rep:'No agent'))
+    if(mine)btn(sale?'Withdraw listing':'List with agent · receive ₹'+l.price*55/100,()=>act(sale?'cancel':'list',key))
+    if(!mine&&(!title||sale)&&status().agent&&!rep)btn('Represent · earn ₹'+l.price*45/100,()=>act('represent',key))
+    if(rep==='You'&&l.sq)d.append(' · Press E inside to invite a guest')
     btn('Mark on map',()=>{route({...l.point,name:key});close(d.id)})
-    if(!title)btn('Confirm purchase ₹'+l.price,async()=>{
+    if(!mine&&(!title||sale&&rep)&&rep!=='You')btn('Confirm purchase ₹'+l.price,async()=>{
      page('Registering purchase…');const r=await bank('buy',{key});if(r.error)page(r.error);else list('Owned')
     })
    })
@@ -177,6 +199,73 @@ export function retail({world,scene,person,p,balance,bank,deeds,toast,open,close
  const dist=(x,z)=>Math.hypot(p.x-x,p.z-z)
  const door=()=>doors.find(d=>dist(d.x,d.z)<4)
  const X=()=>p.x-room.position.x,Z=()=>p.z-room.position.z
+ function build(l){
+  flat=new T.Group();scene.add(flat);flat.position.set(-6000+houses.indexOf(l)%50*30,Y,-6000+Math.floor(houses.indexOf(l)/50)*30)
+  const A=l.w/2,B=l.d/2,C=A*.37,F=l.i%2?-1:1
+  const wood=0x814729,oak=0xc68b56,linen=0xfff5de,accent=[0xc48a27,0x49726c,0x71834e,0x344255,0x537786,0x954933,0xad5837,0x723338][l.i]
+  function put(x,y,z,w,h,d,c,solid=false,geo=cube){
+   if(solid)blocks.push([F*x,z,w,d])
+   return box(F*x,y,z,w,h,d,c,flat,geo)
+  }
+  function wall(x,z,w,d){put(x,1.6,z,w,3.2,d,linen,true);put(x,.09,z,w+.04,.18,d+.04,wood)}
+  put(0,-.06,0,A*2,.12,B*2,0xdecbb2);put(0,3.24,0,A*2,.08,B*2,0xfaf5eb)
+  flat.add(new T.HemisphereLight(0xfff6ea,0xfbd4af,1.8))
+  for(let j=1;j<A*2;j++)put(j-A,.003,0,.012,.006,B*2,0xb8a38d)
+  for(const s of [-1,1]){
+   wall(s*A,0,.12,B*2);wall(0,s*B,A*2,.12)
+   for(const z of [-B/2,B/2]){
+    put(s*(A-.09),1.72,z,.09,1.65,2.5,wood)
+    for(let k=-1;k<=1;k++)put(s*(A-.15),1.72,z+k*.78,.05,1.46,.7,0x9fcdd1)
+    put(s*(A-.19),.86,z,.28,.09,2.7,oak)
+   }
+   wall(-C,s*(B+1.85)/2,.13,B-1.85)
+   wall(-C,s*.22,.13,.44)
+   const x=-(A+C)/2,z=s*(B-1.38)
+   put(x,.015,z,A-C-.3,.025,2.65,accent)
+   put(x,.26,z,1.9,.5,2.24,wood,true)
+   put(x,.65,s*(B-.18),2,1.3,.12,wood)
+   put(x,.61,z,1.86,.23,2.16,linen)
+   put(x,.75,z-s*.36,1.89,.08,1.38,accent)
+   for(const dx of [-.45,.45])put(x+dx,.79,z+s*.69,.78,.18,.42,cream)
+  }
+  wall(-(A+C)/2,0,A-C,.13)
+  put(0,1.2,B-.09,1.65,2.4,.12,wood)
+  sign('EXIT   /   E',0,2.65,B-.15,1.6,.36,'#473227',flat).rotation.y=Math.PI
+  const R=(A+C)/2
+  wall(R,-B+2.3,A-C,.12);wall(C,-B+.4,.12,.8)
+  put(R,.4,-B+.55,.8,.8,.75,0xffffff,true);put(R,.83,-B+.54,.56,.03,.49,blue)
+  put(A-.53,.48,-B+1.5,.7,.96,.56,cream,true)
+  put(R,.46,-B+2.81,A-C-.2,.92,.8,oak,true)
+  put(R,.95,-B+2.81,A-C-.15,.07,.84,dark)
+  put(R,2.1,-B+2.58,A-C-.2,.83,.45,wood)
+  for(let k=-1;k<=1;k++)put(R+k*.57,2.1,-B+2.34,.54,.77,.05,oak)
+  put(A-.49,.47,-.69,.8,.94,1.85,wood,true)
+  put(A-.49,.98,-.69,.84,.08,1.89,dark)
+  const tz=-B*.52
+  put(0,.79,tz,1.15,.09,1.85,oak,true)
+  for(const i of [-1,1])for(const j of [-1,1]){
+   put(i*.46,.38,tz+j*.8,.08,.76,.08,wood)
+   put(i*.87,.25,tz+j*.48,.48,.5,.46,wood,true)
+   put(i*1.08,.74,tz+j*.48,.07,.5,.46,accent)
+  }
+  put(0,2.95,tz,.04,.5,.04,dark);put(0,2.55,tz,.68,.36,.68,oak,false,lamp)
+  put(R,.02,B*.55,A-C-.2,.03,3,accent)
+  put(R,.35,B-.67,2.58,.7,.91,linen,true)
+  put(R,.8,B-.27,2.58,.68,.22,oak)
+  for(let k=-1;k<=1;k++)put(R+k*.8,.8,B-.54,.75,.32,.32,accent)
+  put(R,.23,B-2,1.38,.46,.65,wood,true)
+  if(l.i>=3){
+   wall(R,.42,A-C,.13)
+   put(R,1.53,.51,2,1.16,.06,wood);put(R,1.53,.56,1.86,1.02,.05,dark)
+  }
+  if(l.i>=4){
+   put(0,.04,.65,2,.08,2,wood,true);put(0,.1,.65,1.8,.09,1.8,0x456844)
+   put(0,1,.65,.18,2,.18,wood)
+   for(let j=0;j<8;j++)put(Math.sin(j)*.52,2+j*.065,.65+Math.cos(j)*.52,.96,.68,.88,j%2?0x407543:0x739548,false,ball)
+  }
+  furnish({flat,A,B,C,R,F,put,accent,wood,oak,linen,cream,ball})
+ }
+
  function context(){
   const x=X(),z=Z()
   if(Math.hypot(x,z-9.5)<1.9)return ['Exit',exit]
@@ -187,25 +276,56 @@ export function retail({world,scene,person,p,balance,bank,deeds,toast,open,close
   if(i>=0&&z>-5.4&&z<3.25)return [names[i],()=>shelf(i)]
  }
  function exit(){
+  if(unit){
+   track('');bank('sync');unit=null;scene.remove(flat)
+   flat.traverse(m=>{if(m.material?.map&&m.geometry.type==="PlaneGeometry"){m.material.map.dispose();m.material.dispose();m.geometry.dispose()}})
+   flat=null;blocks=[]
+  }
   if(!home)return
   if(shift)bank('stop',{store});p.copy(home);home=null;room.visible=false;world.interiors.state.active=false;camera(false);shift='';cart.fill(0);serial++
  }
- return {exit,get active(){return !!home},get role(){return shift},
+ return {exit,get active(){return !!home},get role(){return shift||(status().agent?'Real estate agent':'')},
   navigate(){if(doors.length){route(doors[0]);toast('Market & Estates marked on map')}},
   blocked(x,z){
+   if(unit){
+    x-=flat.position.x;z-=flat.position.z
+    return Math.abs(x)>unit.w/2-.32||Math.abs(z)>unit.d/2-.32||blocks.some(([a,b,w,d])=>Math.abs(x-a)<w/2+.28&&Math.abs(z-b)<d/2+.28)
+   }
    x-=room.position.x;z-=room.position.z
    return Math.abs(x)>10.55||Math.abs(z)>9.55||racks.some(a=>Math.abs(x-a)<1.1&&Math.abs(z+1)<3.34)||
     [4,-7].some(a=>Math.abs(x-a)<2.35&&Math.abs(z-5.5)<.9)||x< -3.15&&(Math.abs(z-3.3)<.4||Math.abs(x+3.5)<.4&&z>3&&z<9)
   },
-  prompt(){return home?'[E] '+(context()?.[0]||'Browse aisles · Jobs right · Estates left')+' · ₹'+total(cart)+(shift?' · '+shift:''):door()?'[E] Supermarket & Estates':''},
+  prompt(){if(unit)return unit.style+' · [E] Exit / viewing'
+   if(!home&&nearby())return '[E] House · '+nearby().sq+' sq ft · ID '+status().code
+   return home?'[E] '+(context()?.[0]||'Browse aisles · Jobs right · Estates left')+' · ₹'+total(cart)+(shift?' · '+shift:''):door()?'[E] Supermarket & Estates':''},
   use(){
+   if(unit){
+    const key='House '+unit.loc
+    if(status().reps[key]!=='You'){exit();return true}
+    page('Agent viewing','Leaving ends guest access')
+    btn('Invite visitor · 5 min',async()=>{
+     const code=window.prompt('Visitor ID shown at their front door')
+     if(code){const r=await bank('invite',{key,code:code.trim()});page(r.error||'Visitor approved')}
+    })
+    btn('Leave house',()=>{close(d.id);exit()});return true
+   }
+   const l=!home&&nearby()
+   if(l){
+    const key='House '+l.loc
+    bank('enter',{key}).then(r=>{
+     if(r.error)return toast(r.error+' · ID '+status().code)
+     if(home||world.interiors.state.active||nearby()!==l)return
+     unit=l;home=p.clone();track(key);build(l)
+     world.interiors.state.active=true;p.set(flat.position.x,Y+.18,flat.position.z+l.d/2-1);camera(true)
+    });return true
+   }
    if(home){context()?.[1]();return true}
    const a=door();if(!a)return false
    store=a.i;home=p.clone();room.position.set(-5400+store*50,Y,-3800);room.visible=true
    world.interiors.state.active=true;p.set(room.position.x,Y+.18,room.position.z+7.45);camera(true);return true
   },
   tick(dt,t){
-   if(!home)return
+   if(!home||unit)return
    clerk.mesh.visible=shift!=='Billing'
    buyer.mesh.position.z=Math.max(6.65,buyer.mesh.position.z-dt)
    for(const a of [clerk,buyer,agent,shopper])a.animate(0,t)

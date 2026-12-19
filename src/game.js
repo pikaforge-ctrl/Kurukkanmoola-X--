@@ -243,12 +243,15 @@ const accountKey='kx-account-secret'
 const secret=localStorage.getItem(accountKey)||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
 localStorage.setItem(accountKey,secret)
 const initial=money
-let registry={},queue=Promise.resolve()
+let estate={},inside='',registry={},queue=Promise.resolve()
 function bank(action,params={}){
- const body=JSON.stringify({action,secret,initial,nonce:makePlayerId(),...params})
+ const body=JSON.stringify({action,secret,initial,inside,firstDone:missionCompleted.has(missions[0].id),nonce:makePlayerId(),...params})
  const send=async()=>{
   const r=await net('/api/economy',{method:'POST',body})
   if(!r||!Number.isSafeInteger(r.balance))return {error:'Economy server unavailable'}
+  estate=r
+  if(r.gift)toast('Free home • '+r.gift+' • B → Estates → My properties')
+  if(!r.allowed&&inside)shop.exit()
   registry=r.deeds;money=r.balance
   return r
  }
@@ -332,7 +335,7 @@ const externalCharacters={},externalVehicles=new Map(),externalNpcs=new Map();
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.10,.35,1.2);composer.addPass(bloom);composer.addPass(new OutputPass());
 const rainCount=1800,rainPositions=new Float32Array(rainCount*6);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n]=(Math.random()-.5)*90;rainPositions[n+1]=Math.random()*45;rainPositions[n+2]=(Math.random()-.5)*90;rainPositions[n+3]=rainPositions[n]+.12;rainPositions[n+4]=rainPositions[n+1]-.8;rainPositions[n+5]=rainPositions[n+2];}const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#c0d9de',transparent:true,opacity:.3,depthWrite:false}));scene.add(rain);rain.visible=false;
 let previousView;
-const shop=retail({world,scene,person:createPerson,p:player.position,balance:()=>money,bank,deeds:()=>registry,toast,open:openDialog,close:closeDialog,net,id:()=>playerId,job:()=>job,route:w=>{waypoint=w;manualWaypoint=true},camera:inside=>{
+const shop=retail({status:()=>estate,track:k=>inside=k,world,scene,person:createPerson,p:player.position,balance:()=>money,bank,deeds:()=>registry,toast,open:openDialog,close:closeDialog,net,id:()=>playerId,job:()=>job,route:w=>{waypoint=w;manualWaypoint=true},camera:inside=>{
  if(inside){previousView=[firstPerson,orbit,pitch];firstPerson=true;orbit=0;pitch=.1}else [firstPerson,orbit,pitch]=previousView;
  verticalSpeed=0;camera.position.copy(player.position);camera.position.y+=1.5;
 }});
@@ -669,7 +672,7 @@ function updateMission(){
  if(mission){
   const state=missionProgressFor(mission);
   for(const objective of mission.objectives){if(objective.kind!=='landmark'||state.landmarks.includes(objective.target))continue;const target=landmarks.find(l=>l.name===objective.target);if(target&&Math.hypot(p.x-target.x,p.z-target.z)<10){state.landmarks.push(objective.target);toast('Mission stop checked: '+target.name);saveMissionState();}}
-  if(mission.objectives.every(o=>objectiveComplete(mission,o))){missionCompleted.add(mission.id);activeMissionId=null;saveMissionState();addMoney(mission.reward);toast('Mission complete: '+mission.title+' · +₹'+mission.reward);mission=null;missionStepKey='';missionWaypointRef=null;}
+  if(mission.objectives.every(o=>objectiveComplete(mission,o))){missionCompleted.add(mission.id);bank("sync");activeMissionId=null;saveMissionState();addMoney(mission.reward);toast('Mission complete: '+mission.title+' · +₹'+mission.reward);mission=null;missionStepKey='';missionWaypointRef=null;}
  }
  mission=activeMission();
  if(mission){
