@@ -1,3 +1,4 @@
+import {terminal} from "./systems/terminal.js";
 import {loadVehicles,rollFromMotion} from './systems/imported-vehicles.js';
 import {poseRider} from './systems/metro-commuters.js';
 import {createMetroJourney,metroFare} from './systems/metro-journey.js';
@@ -212,6 +213,7 @@ await Promise.all([loadPBR(renderer),initializePeople(),loadVehicles()]);
 const skyHDR=await new RGBELoader().loadAsync('./assets/textures/sky-hdri.hdr');skyHDR.mapping=THREE.EquirectangularReflectionMapping;const hdrPMREM=new THREE.PMREMGenerator(renderer);scene.environment.dispose();scene.environment=hdrPMREM.fromEquirectangular(skyHDR).texture;hdrPMREM.dispose();scene.environmentIntensity=.65;
 const kitAssets=await loadKitAssets(renderer);
 const world=createWorld(scene,{assets:kitAssets,renderer}),metro=createMetroInterior(scene,world.railway,createPerson),journey=createMetroJourney(world.railway),interiors=world.interiors,characters={male:createPerson('traveller'),female:createPerson('traveller',true)};
+const depot=terminal(scene,world,toast,spendMoney);
 // Fare marker for taxi/bus jobs: a floating gold ring over the current pickup
 // or drop-off point, shown only while the player is actively on that job.
 const fareMarker=(()=>{const g=new THREE.Group();const ring=new THREE.Mesh(new THREE.RingGeometry(2.6,3.3,32),new THREE.MeshBasicMaterial({color:'#ffce6b',transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;g.add(ring);g.visible=false;scene.add(g);return g;})();
@@ -252,6 +254,7 @@ function updateJob(dt){
  }
 }
 function interact(){
+ if(!driving&&!drivingPlane&&depot?.use(player.position,characters[character].mesh))return;
  const p=activePosition();
  if(missionBoardNearby()){interactMissionBoard();return;}
  if(job&&job.kind==='counter'&&customerWaiting&&!driving&&!drivingPlane&&Math.hypot(p.x-job.site.x,p.z-job.site.z)<6){serveCustomer();return;}
@@ -301,7 +304,9 @@ $('#pauseButton').onclick=()=>openDialog('pause');$('#resume').onclick=()=>close
 $('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);localStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,x:player.position.x,z:player.position.z,score:visited.size})});startEnvironmentAudio();setEnvironmentAudioEnabled(true);started=true;document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Welcome to Kurukkanmoola X. Other players are live in your world.');};
 $('#reset').onclick=()=>{combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
- [...landmarks,...world.parking.lots.map(l=>({name:'P · '+l.s.name,x:l.center.x,z:l.center.z})),...world.railway.stations.filter(s=>s.entrance).map(s=>({name:'Rail · '+s.name,x:s.entrance.x,z:s.entrance.z}))].forEach(l=>{const b=document.createElement('button');b.textContent='◇ '+l.name;b.onclick=()=>{waypoint=l;manualWaypoint=true;closeDialog('fullMap');toast('Waypoint set: '+l.name);};$('#landmarkList').appendChild(b);});
+const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
+ [...landmarks,...elephantBanks,...world.parking.lots.map(l=>({name:'P · '+l.s.name,x:l.center.x,z:l.center.z})),...world.railway.stations.filter(s=>s.entrance).map(s=>({name:'Rail · '+s.name,x:s.entrance.x,z:s.entrance.z}))].forEach(l=>{const b=document.createElement('button');b.textContent='◇ '+l.name;b.onclick=()=>{waypoint=l;manualWaypoint=true;closeDialog('fullMap');toast('Waypoint set: '+l.name);};$('#landmarkList').appendChild(b);});
+if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoolx Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
 function driveHeight(x,z){return Math.max(terrainHeight(x,z),world.parking.bridgeHeight(x,z));}
 function blocked(x,z,r=.32,ignoreVehicle=null){
@@ -311,7 +316,7 @@ function blocked(x,z,r=.32,ignoreVehicle=null){
  if(x<worldBounds.west+r||x>worldBounds.east-r||z<worldBounds.south+r||z>worldBounds.north-r)return true;
  const nearby=nearestRoad(x,z);if(isWater(x,z)&&nearby.distance>nearby.road.width/2-r&&!Number.isFinite(world.parking.bridgeHeight(x,z)))return true;
  {const py=activePosition().y;if(world.collision.circleHits(x,z,r,py-.4,py+1.75))return true;}
- for(const v of [...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol]){if(!v?.mesh.visible||v===ignoreVehicle)continue;const dx=x-v.mesh.position.x,dz=z-v.mesh.position.z,a=-v.mesh.rotation.y;const lx=Math.cos(a)*dx+Math.sin(a)*dz,lz=-Math.sin(a)*dx+Math.cos(a)*dz;if(circleBox(lx,lz,r,{minX:-v.spec.width/2,maxX:v.spec.width/2,minZ:-v.length/2,maxZ:v.length/2}))return true;}
+ for(const v of [...depot?.fleet||[],...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol]){if(!v?.mesh.visible||v===ignoreVehicle)continue;const dx=x-v.mesh.position.x,dz=z-v.mesh.position.z,a=-v.mesh.rotation.y;const lx=Math.cos(a)*dx+Math.sin(a)*dz,lz=-Math.sin(a)*dx+Math.cos(a)*dz;if(circleBox(lx,lz,r,{minX:-v.spec.width/2,maxX:v.spec.width/2,minZ:-v.length/2,maxZ:v.length/2}))return true;}
  return false;
 }
 function structureBlocksVehicle(x,z,r=.7){ return !!world.collision.circleHits(x,z,r); }
@@ -342,6 +347,10 @@ combat=createCombat({
  scene,world,player,person:()=>characters[character],createVehicle,createPerson,box,sign,height:driveHeight,toast,
  solid:(x,z,r)=>world.collision.circleHits(x,z,r)||isWater(x,z),
  respawn:()=>{player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y+.18,SAFE_SPAWN.z);verticalSpeed=0;keys.clear();}
+});
+Object.assign(world.fauna.wildlife.forest.player,{
+ vulnerable:()=>started&&!paused&&canFight()&&!depot?.active(),
+ warn:kind=>toast("Wild "+kind+" approaching! Move away."),hit:combat.wildlifeHit
 });
 function createMissionBoard(){
  let spot=null;
@@ -477,6 +486,7 @@ function metroInteract(){
  return true;
 }
 function enterExit(){
+ if(depot?.active())return;
  if(!driving&&!drivingPlane&&!interiors.active&&metroInteract())return;
  if(interiors.active){const q=player.position;if(interiors.nearCounter(q)){openTeaMenu();return;}if(interiors.nearDoor(q)){exitTeaShop();return;}toast('Walk to the counter to order tea, or to the door to leave.');return;}
  {const ts=teaShopNearby();if(ts){enterTeaShop(ts);return;}}
@@ -534,6 +544,7 @@ function updateLights(dt){
  scene.environmentIntensity=night?.12:weatherFactor*.65;
  const pos=activePosition();sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
  world.update(elapsed,pos,quality,journey.now());metro.update(elapsed);
+ depot?.draw(elapsed,pos,night,rain.visible);
  world.atmosphere.update(.016,elapsed,activePosition(),day,atmosphere);world.setNight(world.atmosphere.night);M.lamp.emissiveIntensity=night?2:.5;
  signals(pos,elapsed);
  headlights(night||atmosphere==='rain',driving,[...world.traffic,...world.parking.fleet,combat.patrol].filter(Boolean),pos);
@@ -546,6 +557,7 @@ function updateLights(dt){
 let currentSpeed=0;
 let seatedAvatar=null;
 function updatePlayer(dt){
+ if(!driving&&!drivingPlane&&depot){const held=depot.active();if(depot.step(dt,player.position,characters[character].mesh))return;if(held){characters[character].mesh.visible=true;poseRider(characters[character].mesh,false)}}else depot?.step(dt,activePosition(),characters[character].mesh);
  if(seatedAvatar&&(!journey.state.seat||seatedAvatar!==characters[character].mesh)){
   poseRider(seatedAvatar,false);seatedAvatar=null;
  }
@@ -693,7 +705,7 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  const railPrompt=rc?({lift:'<kbd>E</kbd> Call lift',ticket:'<kbd>E</kbd> Buy metro ticket',board:'<kbd>E</kbd> Board metro',alight:'<kbd>E</kbd> Exit metro',sit:'<kbd>E</kbd> Sit down',stand:'<kbd>E</kbd> Stand up · To '+(world.railway.stations[journey.state.ticket?.to]?.name||''),aboard:'To '+(world.railway.stations[journey.state.ticket?.to]?.name||'')+' · Walk to a bench to sit',needTicket:'Check ticket and platform'})[rc.type]||'':'';
  const lot=driving&&world.parking.area(p.x,p.z);
  const parkingPrompt=lot?(world.parking.spot(driving)?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Park and exit · '+lot.lot.s.name:'Brake to park'):'Park within a teal bay · Gold bays for KMMR'):'';
- const text=parkingPrompt||railPrompt||boardPrompt||teaPrompt||jobText||(drivingPlane?(planeSpeed<5&&startupPlane.position.y<=terrainHeight(startupPlane.position.x,startupPlane.position.z)+2.5?'<kbd>E</kbd> Exit plane · <kbd>W</kbd> Throttle · <kbd>Space</kbd> Climb · <kbd>Ctrl</kbd> Descend':'Land and slow to exit'):driving?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Exit vehicle':''):nearPlane?'<kbd>E</kbd> Fly Mugeena':near?(near.ai&&near.ai.active?'<kbd>E</kbd> Steal the '+near.spec.name+' from its driver':'<kbd>E</kbd> Drive '+near.spec.name):npc?'<kbd>F</kbd> Talk to '+npc.name:'');$('#prompt').hidden=!text;$('#prompt').innerHTML=text;
+ const local=!driving&&!drivingPlane&&depot?.context(player.position);const text=(local&&("F · "+local.title))||parkingPrompt||railPrompt||boardPrompt||teaPrompt||jobText||(drivingPlane?(planeSpeed<5&&startupPlane.position.y<=terrainHeight(startupPlane.position.x,startupPlane.position.z)+2.5?'<kbd>E</kbd> Exit plane · <kbd>W</kbd> Throttle · <kbd>Space</kbd> Climb · <kbd>Ctrl</kbd> Descend':'Land and slow to exit'):driving?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Exit vehicle':''):nearPlane?'<kbd>E</kbd> Fly Mugeena':near?(near.ai&&near.ai.active?'<kbd>E</kbd> Steal the '+near.spec.name+' from its driver':'<kbd>E</kbd> Drive '+near.spec.name):npc?'<kbd>F</kbd> Talk to '+npc.name:'');$('#prompt').hidden=!text;$('#prompt').innerHTML=text;
  $('#jobRole').textContent=job?job.role:activeMission()?'Mission Contract':'Unemployed';$('#jobMoney').textContent='₹'+money;
  if(performance.now()>toastUntil)$('#toast').hidden=true;
 }
@@ -775,6 +787,6 @@ if(new URLSearchParams(location.search).has('debug'))window.__PERUNNA__={combat,
   camera.lookAt(f.p.x,f.p.y+4,f.p.z);
  }
  metro.update(0);renderer.render(scene,camera);
-},getDriving:()=>driving,enterTeaShop,exitTeaShop,openTeaMenu,buyItem,interiors,spendMoney,getMoney:()=>money,setMoney:v=>{money=v;},teaShopNearby,renderer,scene,camera,player,world,terrainHeight,groundHeight,waterLevelAt,get driving(){return driving;},get drivingPlane(){return drivingPlane},get startupPlane(){return startupPlane},get paused(){return paused;},blocked,vehicleBlocked,setWeather,enterExit,get visited(){return [...visited];},setQuality,updateUI,updateMission,uiState(){return {pos:activePosition().toArray(),uiTimer,waypoint};},teleport(x,z,yaw=0){driving=null;drivingPlane=null;player.visible=true;player.position.set(x,terrainHeight(x,z)+.18,z);player.rotation.y=yaw;orbit=yaw;verticalSpeed=0;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(yaw)*6.5,3,Math.cos(yaw)*6.5));updateLights(.01);updateCamera(1);updateUI(.2);renderer.render(scene,camera);},step(dt){elapsed+=dt;updatePlayer(dt);updateTraffic(dt);updateUI(.2);updateLights(dt);updateCamera(dt);},get missionIndex(){return missionIndex;}};
+},depot,interact,getDriving:()=>driving,enterTeaShop,exitTeaShop,openTeaMenu,buyItem,interiors,spendMoney,getMoney:()=>money,setMoney:v=>{money=v;},teaShopNearby,renderer,scene,camera,player,world,terrainHeight,groundHeight,waterLevelAt,get driving(){return driving;},get drivingPlane(){return drivingPlane},get startupPlane(){return startupPlane},get paused(){return paused;},blocked,vehicleBlocked,setWeather,enterExit,get visited(){return [...visited];},setQuality,updateUI,updateMission,uiState(){return {pos:activePosition().toArray(),uiTimer,waypoint};},teleport(x,z,yaw=0){driving=null;drivingPlane=null;player.visible=true;player.position.set(x,terrainHeight(x,z)+.18,z);player.rotation.y=yaw;orbit=yaw;verticalSpeed=0;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(yaw)*6.5,3,Math.cos(yaw)*6.5));updateLights(.01);updateCamera(1);updateUI(.2);renderer.render(scene,camera);},step(dt){elapsed+=dt;updatePlayer(dt);updateTraffic(dt);updateUI(.2);updateLights(dt);updateCamera(dt);},get missionIndex(){return missionIndex;}};
 
 

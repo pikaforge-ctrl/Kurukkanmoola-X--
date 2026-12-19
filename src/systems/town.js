@@ -51,10 +51,6 @@ export function buildTown(ctx) {
   /* ---- bus & taxi stand builder (local +z faces the road) ---- */
   bk.busStand = (x, y, z, rot) => {
     const w = K.newWriter(x, y, z, rot), white = K.r('white');
-    w.quadGrid([-22, .06, 14], [22, .06, 14], [22, .06, -14], [-22, .06, -14], 14, 9, conc, [.52, .54, .56]);
-    for (let i = -4; i <= 4; i++) w.quad([i * 4.4 - .07, .08, -13], [i * 4.4 + .07, .08, -13], [i * 4.4 + .07, .08, -1], [i * 4.4 - .07, .08, -1], white, [.95, .94, .88]);
-    for (let i = -2; i <= 2; i++) w.quad([-21, .08, 7 + i * 1.2 - .07], [-9, .08, 7 + i * 1.2 - .07], [-9, .08, 7 + i * 1.2 + .07], [-21, .08, 7 + i * 1.2 + .07], white, [.95, .94, .88]);
-    for (const [lx, lz] of [[12, 10], [-6, 11]]) { const [wx, wz] = here(x, z, rot, lx, lz); bk.busShelter(wx, th(wx, wz) + .1, wz, rot, {variant: lx > 0 ? 0 : 2}); }
     return {hw: 22, hd: 14, h: 4, door: {x: 0, z: 15}, kind: 'busStand'};
   };
 
@@ -207,8 +203,8 @@ export function buildTown(ctx) {
   if (bus) {
     const P = (lx, lz) => here(bus.x, bus.z, bus.rot, lx, lz);
     jobDepot(...P(-19, 13), bus.rot, 'Taxi Driver', 'jc_taxi', 90, ['taxi']); jobDepot(...P(17, 13), bus.rot, 'Bus Driver', 'jc_bus', 70, ['bus', 'swift', 'private']);
-    for (let i = 0; i < 4; i++) { const [x, z] = P(-19 + i * 2.7, 8); parkedSpots.push({kind: 'taxi', x, z, yaw: bus.rot}); }
-    for (let i = 0; i < 3; i++) { const [x, z] = P(-4.4 + i * 4.4, -7); parkedSpots.push({kind: ['bus', 'swift', 'private'][i], x, z, yaw: bus.rot}); }
+    for (let i = 0; i < 4; i++) { const [x, z] = P(-20 + i * 2.45, 8); parkedSpots.push({kind: 'taxi', x, z, yaw: bus.rot}); }
+    for (let i = 0; i < 3; i++) { const [x, z] = P([-9,9,3][i], -2); parkedSpots.push({kind: ['bus', 'swift', 'private'][i], x, z, yaw: bus.rot}); }
   } else { jobDepot(76, -27, 0, 'Taxi Driver', 'jc_taxi', 90, ['taxi']); jobDepot(140, -27, 0, 'Bus Driver', 'jc_bus', 70, ['bus', 'swift', 'private']); }
 
   /* ---- 3. frontage lots along every urban road ---- */

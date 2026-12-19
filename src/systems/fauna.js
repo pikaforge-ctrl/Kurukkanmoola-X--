@@ -1,3 +1,4 @@
+import {createWildlife} from './wildlife.js';
 import * as THREE from 'three';
 import {mulberry32, TAU} from '../kit/util.js';
 
@@ -60,5 +61,6 @@ export function createFauna({scene, surfaceHeight, collision, field, town, roads
       f.mesh.instanceMatrix.needsUpdate = true;
     }
   }
-  return {dogs, flocks, update(dt, t, p) { for (const d of dogs) updateDog(d, Math.min(dt, .1), t, p); updateBirds(Math.min(dt, .1), t, p); }};
+  const wildlife=createWildlife({scene,field,collision,surfaceHeight});
+  return {dogs, flocks, wildlife, update(dt, t, p) { wildlife.update(dt,t,p); for (const d of dogs) updateDog(d, Math.min(dt, .1), t, p); updateBirds(Math.min(dt, .1), t, p); }};
 }

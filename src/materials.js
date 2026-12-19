@@ -29,7 +29,7 @@ export function beam(parent,a,b,r,material=materials.steel){const av=new THREE.V
 const signs=new Map();
 export function sign(parent,text,w,h,x,y,z,bg='#143c39',fg='#f1e8cf'){
  const key=text+bg+fg;let material=signs.get(key);
- if(!material){const c=document.createElement('canvas');c.width=1024;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,1024,256);ctx.strokeStyle=fg+'70';ctx.lineWidth=4;ctx.strokeRect(12,12,1000,232);ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';const lines=text.split('\n');ctx.font=`600 ${lines.length>1?61:76}px Arial`;lines.forEach((s,i)=>ctx.fillText(s,512,128+(i-(lines.length-1)/2)*83,950));const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=2;material=new THREE.MeshStandardMaterial({map:tex,roughness:.7,emissive:'#ffffff',emissiveMap:tex,emissiveIntensity:.12});signs.set(key,material);}
+ if(!material){const c=document.createElement('canvas');c.width=1024;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,1024,256);ctx.strokeStyle=fg+'70';ctx.lineWidth=4;ctx.strokeRect(12,12,1000,232);ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';const lines=text.split('\n');ctx.font=`600 ${lines.length>1?61:76}px Arial, KeralaSign`;lines.forEach((s,i)=>ctx.fillText(s,512,128+(i-(lines.length-1)/2)*83,950));const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=2;material=new THREE.MeshStandardMaterial({map:tex,roughness:.7,emissive:'#ffffff',emissiveMap:tex,emissiveIntensity:.12});signs.set(key,material);}
  return mesh(new THREE.PlaneGeometry(w,h),material,parent,x,y,z);
 }
 export function roof(parent,w,d,y,x=0,z=0){
