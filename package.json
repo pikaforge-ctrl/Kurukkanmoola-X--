@@ -2,6 +2,7 @@
   "name": "kurukkanmoola-x",
   "version": "25.0.0",
   "private": true,
+  "engines": {"node": ">=24"},
   "type": "module",
   "scripts": {
     "start": "node server.mjs",

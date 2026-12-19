@@ -185,7 +185,7 @@ export function buildTown(ctx) {
   landmarkRecs.calicut = placeNear('shopHouse', {hw: 4.8, hd: 5, zc: 0, opts: {bays: 3, floors: 2, depth: 10, kind: 'restaurant', sign: 'calicut'}}, 780, 310, {search: 90});
   landmarkRecs.arabian = placeNear('shopHouse', {hw: 4.8, hd: 5, zc: 0, opts: {bays: 3, floors: 3, depth: 10, kind: 'restaurant', sign: 'arabian'}}, -260, 180, {search: 140});
   const sm = placeNear('supermarket', PLAN.supermarket(), 600, -150, {search: 160, o: {opts: {sign: 'kuru'}}});
-  if (sm) { const [cx, cz] = here(sm.x, sm.z, sm.rot, 7.4, 6.8); jobCounter(cx, cz, sm.rot, 'Supermarket Cashier', 'jc_super', 45); }
+  if(sm){const [x,z]=here(sm.x,sm.z,sm.rot,0,29);jobSites.push({x,z,kind:'retail',role:'Supermarket staff',pay:50});R.pick([0,1,2,3]);} // preserve seeded layout after moving checkout indoors
   const shopJob = (name, x, z, kind, sign, role, jc, pay) => {
     const rec = placeNear('shopHouse', {hw: 4.8, hd: 5, zc: 0, opts: {bays: 3, floors: 2, depth: 10, kind, sign}}, x, z, {search: 160});
     if (rec) { const [cx, cz] = here(rec.x, rec.z, rec.rot, 0, rec.hd + 2.4); jobCounter(cx, cz, rec.rot, role, jc, pay); } else console.warn('job shop not placed', name);

@@ -1,0 +1,2 @@
+export const goods=[['Milk',32],['Curd',24],['Butter',58],['Paneer',95],['Rice',72],['Atta',52],['Dal',119],['Salt',21],['Chips',20],['Cookies',35],['Tea',85],['Coffee',149],['Apple',28],['Orange',14],['Mango',45],['Melon',65]]
+export const types={supermarket:['Supermarket',300000],villa:['House',550000],traditionalHouse:['House',420000],hotel:['Building',900000],shopHouse:['Shop',180000],hut:['Location',80000]}

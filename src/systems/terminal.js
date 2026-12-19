@@ -83,7 +83,7 @@ export function terminal(scene,world,toast,pay){
  }
  const steam=[];
  for(let k=0;k<3;k++){cylinder(detail,.09,.06,.18,19+k*.25,1.13,-9.55,M.steel);steam.push(sphere(detail,19+k*.25,1.3,-9.55,.05,.13,.05,new T.MeshBasicMaterial({transparent:true,opacity:.25})))}
- action(18.6,-8.65,'Tea · ₹10',()=>say(pay(10)?'ചായ റെഡി!  ·  Enjoy your tea':'Not enough cash'),2.7);
+ action(18.6,-8.65,'Tea · ₹10',async()=>say(await pay(10)?'ചായ റെഡി!  ·  Enjoy your tea':'Not enough cash'),2.7);
  stall(-18.6,-11.5,5,'ടിക്കറ്റ്\nTICKETS','#174f53');
  label(-13.44,1.98,-12.9,2.42,1.55,'01 Pala   02 Kottayam\n03 Kochi   04 Thodupuzha');
  action(-18.6,-9.2,'Route information',()=>say('കോട്ടയം ബസ് രണ്ടാം പ്ലാറ്റ്ഫോമിൽ · Kottayam, bay 2'),2.4);
@@ -178,7 +178,7 @@ export function terminal(scene,world,toast,pay){
   if(seat)return {title:'Stand up',run:()=>{p.copy(point(seatX,-10.8));seat=null}};
   if(ride)return {title:'Leave at stand',run:()=>{if(ride===bus&&clock>=16||ride===auto&&taxi>0)return toast('Wait for the return stop');exit(p)}};
   if(clock<16&&p.distanceTo(point(-4.9,1.3))<2.25)return {title:'Board bay 2 · local loop',run:()=>{ride=bus;say('യാത്രക്കാരുടെ ശ്രദ്ധയ്ക്ക് · Local shuttle')}};
-  if(!taxi&&p.distanceTo(point(10.7,8))<2.8)return {title:'Hire auto · ₹30',run:()=>{if(pay(30)){ride=auto;taxi=.001}else toast('Not enough cash')}};
+  if(!taxi&&p.distanceTo(point(10.7,8))<2.8)return {title:'Hire auto · ₹30',run:async()=>{if(await pay(30)){ride=auto;taxi=.001}else toast('Not enough cash')}};
   return actions.find(a=>a.p.distanceTo(p)<a.r);
  }
  let seatX;

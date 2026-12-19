@@ -1,3 +1,6 @@
+import {relay} from './voice.mjs';
+import {economy} from './economy.mjs'
+const bank=economy(process.env.KX_DATABASE || new URL('../Kurukkanmoola-X.sqlite',import.meta.url))
 import { createServer } from 'node:http';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -20,6 +23,7 @@ const mime = {
 
 const players = new Map();
 const messages = new Map();
+const bills=new Map();
 
 const allowedVehicles = new Set([
   'hatch',
@@ -121,6 +125,37 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if(url.pathname==='/api/economy' && req.method==='POST'){
+      if(!(Number(req.headers['content-length'])<=4096))return json(res,413,{})
+      return json(res,200,bank(await body(req)||{}))
+    }
+    if(url.pathname==='/api/voice' && req.method==='POST'){
+      if(!(Number(req.headers['content-length'])<=4096))return json(res,413,{})
+      const packets=relay(players,(await body(req))||{})
+      return json(res,packets?200:400,packets||{})
+    }
+
+    if(url.pathname==='/api/billing' && req.method==='POST'){
+      if(!(Number(req.headers['content-length'])<=2048))return json(res,413,{})
+      const {id,store,action,cart,key}=await body(req)||{}
+      const user=players.get(id)
+      if(!user||!Number.isInteger(store)||Math.hypot(user.x+5400-store*50-4,user.z+3794.5)>4||Math.abs(user.y-2600)>3)return json(res,403,{})
+      for(const [k,b] of bills)if(Date.now()-b.time>33000)bills.delete(k)
+      if(action==='send'&&Array.isArray(cart)&&cart.length===16&&cart.every(q=>Number.isInteger(q)&&q>=0&&q<=99)){
+        for(const [k,b] of bills)if(b.id===id)bills.delete(k)
+        const ticket=crypto.randomUUID()
+        bills.set(ticket,{id,store,cart,time:Date.now(),key:ticket})
+        return json(res,200,{key:ticket})
+      }
+      if(action==='next')return json(res,200,[...bills.values()].find(b=>b.store===store&&!b.done&&b.id!==id)||{})
+      const b=bills.get(key)
+      if(b&&b.store===store){
+        if(action==='bill'&&id!==b.id&&!b.done)b.done=true
+        else if(action!=='status'||id!==b.id)return json(res,400,{})
+        return json(res,200,{done:!!b.done})
+      }
+      return json(res,200,{})
+    }
     // Health check
     if (url.pathname === '/api/metro-clock') {
       return json(res, 200, { time: Date.now() / 1000 });
