@@ -56,13 +56,15 @@ export class Kit {
   roofQuad(w, a, b, c, d, tint) { w.use('roof'); w.quad(a, b, c, d, this._roofUV(a, b, d), tint); w.use('atlas'); }
   roofTri(w, a, b, c, tint) { w.use('roof'); const u = Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.6; w.tri(a, b, c, [0, 0], [u, 0], [u / 2, Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) / 1.6], tint); w.use('atlas'); }
   /** Gable roof, ridge parallel to local x. Returns ridge height. */
-  gable(w, hw, hd, eaveY, rise, ov, tint, {gableTile = 'wall', gableCol = [1, 1, 1], trim = true, ovEnd = ov} = {}) {
+  gable(w, hw, hd, eaveY, rise, ov, tint, {gableTile = 'wall', gableCol = [1, 1, 1], trim = true, ovEnd = ov, wallTop = eaveY} = {}) {
     const X = hw + ovEnd, Z = hd + ov, ry = eaveY + rise;
     this.roofQuad(w, [-X, eaveY, Z], [X, eaveY, Z], [X, ry, 0], [-X, ry, 0], tint);
     this.roofQuad(w, [X, eaveY, -Z], [-X, eaveY, -Z], [-X, ry, 0], [X, ry, 0], scaleRGB(tint, .93));
-    const t = this.r(gableTile), k = hd / Z;
+    const t = this.r(gableTile), y0 = eaveY + rise * ov / Z;
+    // The roof climbs between its outer edge and the facade.
+    this.boxT(w, 0, (wallTop + y0) / 2, 0, 2 * hw, y0 - wallTop, 2 * hd, gableTile, gableCol, "px nx pz nz");
     for (const s of [1, -1]) {
-      const x = s * hw, y0 = eaveY - .02, hr = rise * k + .02;
+      const x = s * hw, hr = ry - y0;
       if (s > 0) w.tri([x, y0, hd], [x, y0, -hd], [x, y0 + hr, 0], [t[0], t[1]], [t[2], t[1]], [(t[0] + t[2]) / 2, t[3]], gableCol);
       else w.tri([x, y0, -hd], [x, y0, hd], [x, y0 + hr, 0], [t[0], t[1]], [t[2], t[1]], [(t[0] + t[2]) / 2, t[3]], gableCol);
     }
@@ -70,8 +72,9 @@ export class Kit {
     return ry;
   }
   /** Hip roof (ridge parallel to x, ridge half-length = max(0,hw-hd)). */
-  hip(w, hw, hd, eaveY, slope, ov, tint, {ridge = true} = {}) {
+  hip(w, hw, hd, eaveY, slope, ov, tint, {ridge = true, wall = null} = {}) {
     const X = hw + ov, Z = hd + ov, rl = Math.max(0, X - Z), rise = Z * slope, ry = eaveY + rise;
+    if (wall) this.boxT(w, 0, eaveY + ov * slope / 2, 0, 2 * hw, ov * slope, 2 * hd, "wall", wall, "px nx pz nz");
     this.roofQuad(w, [-X, eaveY, Z], [X, eaveY, Z], [rl, ry, 0], [-rl, ry, 0], tint);
     this.roofQuad(w, [X, eaveY, -Z], [-X, eaveY, -Z], [-rl, ry, 0], [rl, ry, 0], scaleRGB(tint, .93));
     this.roofTri(w, [X, eaveY, Z], [X, eaveY, -Z], [rl, ry, 0], scaleRGB(tint, .97));
@@ -82,7 +85,7 @@ export class Kit {
   shed(w, x0, x1, zBack, zFront, yHi, yLo, tint) { this.roofQuad(w, [x0, yLo, zFront], [x1, yLo, zFront], [x1, yHi, zBack], [x0, yHi, zBack], tint); }
   flatRoof(w, fp, y, {parapet = .85, tile = 'parapet', col = [1, 1, 1], slab = 'concrete'} = {}) {
     const {hw, hd} = fp;
-    w.box(0, y + .09, 0, 2 * hw + .1, .18, 2 * hd + .1, this.r(slab), [.85, .85, .82], 'py');
+    w.box(0, y + .09, 0, 2 * hw + .1, .18, 2 * hd + .1, this.r(slab), [.85, .85, .82], 'py px nx pz nz');
     if (parapet > 0) { const t = .22, p = this.r(tile), h = parapet, cy = y + .18 + h / 2;
       w.box(0, cy, hd + t / 2 - .06, 2 * hw + .2, h, t, p, col, 'pz px nx py'); w.box(0, cy, -hd - t / 2 + .06, 2 * hw + .2, h, t, p, col, 'nz px nx py');
       w.box(hw + t / 2 - .06, cy, 0, t, h, 2 * hd - .2, p, col, 'px pz nz py'); w.box(-hw - t / 2 + .06, cy, 0, t, h, 2 * hd - .2, p, col, 'nx pz nz py'); }
