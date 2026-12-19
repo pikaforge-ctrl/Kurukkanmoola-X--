@@ -1,3 +1,4 @@
+import {createBirds} from './birds.js';
 import {terminal} from "./systems/terminal.js";
 import {loadVehicles,rollFromMotion} from './systems/imported-vehicles.js';
 import {poseRider} from './systems/metro-commuters.js';
@@ -336,7 +337,7 @@ function vehicleBlocked(x,z,v){const a=v.mesh.rotation.y,offset=v.length*.34;
  return false;
 }
 let combat;
-const SAFE_SPAWN=findSafeSpawn();
+const SAFE_SPAWN=findSafeSpawn(); const updateBirds=createBirds(scene,terrainHeight);
 const signals = world.trafficSys?.signals?.heads
     ? signalModels(scene, world.trafficSys.signals.heads)
     : () => {};
@@ -719,7 +720,7 @@ loadModelManifest().then(async m=>{manifest=m;for(const key of ['male','female']
 // Start the clock from the first animation timestamp, after world construction.
 let previous=null;
 function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){renderer.render(scene,camera);return;}const rawDt=previous===null?0:Math.max(0,(now-previous)/1000),dt=Math.min(rawDt,.05);previous=now;elapsed+=paused&&started?0:dt;
- if(!paused){updatePlayer(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);updateLights(dt);updateCamera(dt);updateUI(dt);if(quality==='high')composer.render(dt);else renderer.render(scene,camera);
+ if(!paused){updatePlayer(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);if(quality==='high')composer.render(dt);else renderer.render(scene,camera);
  frameCount++;frameTime+=rawDt;if(frameTime>1){$('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+quality.toUpperCase();frameCount=0;frameTime=0;}
 }
 updateUI(.2);requestAnimationFrame(frame);
