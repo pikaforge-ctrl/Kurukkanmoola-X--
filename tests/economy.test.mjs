@@ -7,7 +7,7 @@ import {mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
-const key='Supermarket 647, -64'
+const key='Supermarket 638, -131'
 const cart=[2,...Array(15).fill(0)]
 const request=(user,action,extra={})=>({secret:user.repeat(64),action,store:0,initial:300000,nonce:randomUUID(),...extra})
 test('player and NPC receipts, wages, debt and replay protection',()=>{

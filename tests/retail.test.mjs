@@ -12,7 +12,7 @@ test('market entry, checkout, rotation, property and exit',async()=>{
  }
  globalThis.document={body:{append:d=>dialog=d},createElement:()=>({style:{},getContext:()=>({fillRect(){},fillText(){}}),replaceChildren(){this.rows=[]},append(...a){this.rows.push(...a)}})}
  globalThis.localStorage={getItem(){},setItem(){}}
- const p=new T.Vector3(647,0,-35),world={town:{placed:[{x:647,y:0,z:-64,rot:0,type:'supermarket'}]},interiors:{state:{}}}
+ const p=new T.Vector3(638,0,-102),world={town:{placed:[{x:638,y:0,z:-131,rot:0,type:'supermarket'}]},interiors:{state:{}}}
  const shop=retail({world,p,scene:new T.Scene(),person:()=>({mesh:new T.Group(),animate(){}}),camera(){},balance:()=>money,bank,deeds:()=>registry,open(){},close(){},job(){},toast(){}})
  const click=s=>dialog.rows.find(b=>b.onclick&&b.textContent?.startsWith(s)).onclick()
  assert.equal(new Set(goods.map(g=>g[1])).size,16)
@@ -23,6 +23,5 @@ test('market entry, checkout, rotation, property and exit',async()=>{
  p.set(-5396,2600,-3793);shop.use();await click('Start Billing')
  for(let i=0;i<8;i++){clock+=250000;shop.tick(250,i);await Promise.resolve()}
  assert.equal(money,0);assert.equal(shop.role,'Sales')
- shop.exit();assert.equal(p.z,-35)
+ shop.exit();assert.equal(p.z,-102)
 })
-
