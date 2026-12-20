@@ -1,4 +1,4 @@
-import {identity,secret} from './account.js'
+import {identity,secret} from './account.js?v=kx29'
 import {district} from './district.js';
 import {retail} from './retail.js';
 import {createBirds} from './birds.js';

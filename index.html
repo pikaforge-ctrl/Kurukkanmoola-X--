@@ -76,8 +76,8 @@
 <script type="module">
 const play=document.querySelector('#play'),notice=document.querySelector('#loadError')
 try{
- await import('./src/account.js')
- await import('./src/game.js?v=graphics28')
+ await import('./src/account.js?v=kx29')
+ await import('./src/game.js?v=kx29')
 }catch(error){
  console.error(error)
  const graphics=/WebGL|graphics context/i.test(error.message)
