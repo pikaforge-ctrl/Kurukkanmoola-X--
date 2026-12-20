@@ -1,3 +1,4 @@
+import {mountAuto} from './kerala-auto.js';
 import {mountEmber} from './ember.js';
 import {createHighrange,createKSRTC,ksrtcSpec} from './systems/imported-vehicles.js';
 import * as THREE from 'three';
@@ -71,11 +72,7 @@ export function createVehicle(type='hatch',color){
   if(type==='sport'||type==='scooter')rounded(visual,.4,.5,.36,0,.6,-.48,paint,.12);
   if(type==='moped'||type==='bicycle')box(visual,.35,.22,.27,0,.99,-.52,M.black);
  }else if(auto){
-  wheels.push(wheel(visual,0,-L*.34,.26,.15),wheel(visual,-W*.48,L*.28,.29),wheel(visual,W*.48,L*.28,.29));
-  rounded(visual,W,.58,L,0,.64,0,paint,.1);rounded(visual,W,.17,L*.7,0,1.89,L*.07,M.black,.1);
-  for(const x of [-W*.45,W*.45]){beam(visual,[x,.9,-L*.4],[x,1.85,-L*.23],.045,M.black);beam(visual,[x,.8,L*.4],[x,1.86,L*.4],.045,M.black);}
-  const glass=box(visual,W*.85,.65,.045,0,1.42,-L*.34,M.glass);glass.rotation.x=-.2;rounded(visual,W*.8,.2,.6,0,1.03,L*.22,M.black);box(visual,W*.8,.4,.14,0,1.28,L*.41,M.black);
-  if(type==='goodsauto'){box(visual,W,1.15,L*.52,0,1.23,L*.2,paint);for(let z=-.5;z<1.4;z+=.2)box(visual,W+.02,.85,.025,0,1.3,z,paint);}
+  mountAuto(visual,wheels);
  }else if(type==='tractor'){
   wheels.push(wheel(visual,-.81,-1.05,.38),wheel(visual,.81,-1.05,.38),wheel(visual,-.87,.91,.66,.4),wheel(visual,.87,.91,.66,.4));
   rounded(visual,1.15,.7,1.95,0,.95,-.4,paint);box(visual,1.6,.25,2.6,0,.56,0,M.black);box(visual,.62,.2,.6,0,1.23,.65,M.black);beam(visual,[0,1,-.1],[0,1.6,.1],.035,M.black);cylinder(visual,.06,.06,.95,.42,1.79,-.95,M.black);for(const x of [-.7,.7])beam(visual,[x,.8,1.2],[x,2.1,1.2],.045,M.black);box(visual,1.9,.12,1.8,0,2.15,.5,M.cream);
@@ -101,7 +98,7 @@ export function createVehicle(type='hatch',color){
  // Vehicle headlights use emissive lamp meshes instead of per-vehicle SpotLights.
  // Hundreds of disabled SpotLights still expand every Standard/Physical material shader.
  const lights=[];
- if(type!=='bike'){batchRigid(visual,wheels);wheels.forEach(w=>batchRigid(w));}
+ if(!auto && type!=='bike'){batchRigid(visual,wheels);wheels.forEach(w=>batchRigid(w));}
  return {mesh:g,visual,wheels,lights,spec,speed:0,steer:0,radius:W*.57,length:L,kind:type};
 }
 export function createPerson(role='traveller',female=false){
@@ -154,16 +151,18 @@ export function createPerson(role='traveller',female=false){
    const phase=time*8, swing=Math.sin(phase)*effort*(.4+.28*run);
    body.rotation.y=swing*.23;
    body.rotation.z=.032*effort*Math.cos(phase);
-   body.position.z=-run*.085;
+   // Tilt around hip height and compensate at the thighs to keep the stride grounded.
+   body.rotation.x=-run*.145;
+   body.position.z=run*.13;
    body.position.y=-.014+.003*Math.sin(time*2.4)-.39*swing*swing+.055*run;
    for(let i=0;i<2;i++){
      const side=i?1:-1, lift=Math.max(0,-side*Math.cos(phase))*effort;
      const bend=.07*effort+lift*(.56+.67*run);
-     legs[i].rotation.set(-side*swing+bend*.48,0,0);
+     legs[i].rotation.set(-side*swing+bend*.48+run*.145,0,0);
      knees[i].rotation.x=-bend;
      ankles[i].rotation.x=side*swing+bend*.52-lift*(.35+.35*run);
-     arms[i].rotation.set(side*swing*.81-.13-.36*run,0,side*.065);
-     elbows[i].rotation.x=.24+effort*.23+run*.8;
+     arms[i].rotation.set(side*swing*(.81+.19*run)-.13-.16*run,0,side*.065);
+     elbows[i].rotation.x=.24+effort*.23+run*.96;
    }
  };
  return {mesh:root,visual:body,arms,legs,knees,elbows,ankles,animate,role};

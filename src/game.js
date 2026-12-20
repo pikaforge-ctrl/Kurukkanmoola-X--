@@ -394,7 +394,7 @@ const headlights = headlamps(scene);
 const canFight=()=>!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!journey.state.aboard&&!journey.state.lift;
 combat=createCombat({
  scene,world,player,person:()=>characters[character],playerBlocked:blocked,createVehicle,createPerson,box,sign,height:driveHeight,toast,
- solid:(x,z,r)=>world.collision.circleHits(x,z,r)||isWater(x,z),
+ solid:blocked,
  respawn:()=>{player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y+.18,SAFE_SPAWN.z);verticalSpeed=0;keys.clear();}
 });
 Object.assign(world.fauna.wildlife.forest.player,{

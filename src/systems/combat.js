@@ -5,7 +5,15 @@ import {edgePoint} from './road-graph.js';
 function strike(kind,side=1){
   return {kind,side,t:0,duration:kind==='kick'?.65:.44};
 }
-function pose(n,a,dt){
+function flinch(n,weight){
+  if(weight<=0)return;
+  for(let i=0;i<2;i++){
+    const arm=n.arms[i].rotation;
+    arm.x+=(.57-arm.x)*weight;
+    if(n.elbows)n.elbows[i].rotation.x+=(1.92-n.elbows[i].rotation.x)*weight;
+  }
+}
+function pose(n,a,dt,distance){
   const t=Math.min(1,(a.t+=dt)/a.duration),kick=a.kind==='kick';
   const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
   const guard=smooth(t/.2)*smooth((1-t)/.3);
@@ -20,14 +28,19 @@ function pose(n,a,dt){
     mix(n.knees?.[j],'x',-.21,guard);
   }
   n.visual.rotation.y=(i?1:-1)*((kick?.29:.49)*extend-.14*guard);
-  n.visual.position.z=-extend*(kick?.365:.115);
+  // Lock extension at contact so a retreating target cannot drag the attacker.
+  if(!a.hit){
+    const nominal=kick?1.3:1.1;
+    a.adjust=Math.max(-.15,Math.min(.12,(distance??nominal)-nominal));
+  }
+  n.visual.position.z=-extend*((kick?.35:.14)+a.adjust);
   // Lean into a cross, counterbalance a front kick and keep the rear foot back.
   n.visual.rotation.x+=(kick?.045:-.145)*extend;
   const support=n.legs[1-i];
-  mix(support,'x',kick?-.26:.14,extend);
+  mix(support,'x',(kick?-.26:.14)-a.adjust,extend);
   mix(n.knees?.[1-i],'x',kick?-.12:-.2,extend);
   mix(n.legs[i],'x',.27,extend);
-  mix(n.ankles?.[1-i],'x',kick?.265:.2,extend);
+  mix(n.ankles?.[1-i],'x',(kick?.265:.2)+a.adjust,extend);
   mix(n.arms[1-i],'x',.77,guard);
   mix(n.elbows?.[1-i],'x',2.06,guard);
   n.visual.position.y=-.024*guard-(kick?.023:-.006)*extend;
@@ -209,10 +222,15 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
     if(!onFoot){if(state.attack){person().animate(0,clock);person().visual.rotation.x=0}state.attack=null;state.vx=state.vz=0}
     else {
       drift(state,player.position,dt,playerBlocked);
-      person().visual.rotation.x=state.flash*.43*Math.min(1,(.32-state.flash)*12);
+      const recoil=state.flash*Math.max(0,Math.min(1,(.32-state.flash)*12));
+      person().visual.rotation.x+=recoil*.43;
+      if(!state.attack)flinch(person(),recoil*3);
     }
     if(state.attack){
-      const a=state.attack,t=pose(person(),a,dt);
+      const a=state.attack;
+      const target=a.hit?null:pickTarget(player,[...world.npcs,...officers],a.kind==='kick'?1.37:1.24);
+      const p=player.position,q=target?.mesh.position;
+      const t=pose(person(),a,dt,q?Math.hypot(q.x-p.x,q.z-p.z):undefined);
       if(!a.hit&&t>=.38){a.hit=true;hit(a.kind);}
       if(t>=1){
         state.attack=null;
@@ -250,11 +268,13 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
       const dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);
       r.hurt=Math.max(0,r.hurt-dt);r.cool-=dt;r.swing=Math.max(0,r.swing-dt);
       r.down=Math.max(0,r.down-dt);
-      n.visual.rotation.x=r.down?-1.25:.15*Math.min(1,(.85-r.hurt)*10)*Math.pow(r.hurt/.85,2);
       n.animate(0,clock);
+      n.visual.rotation.x=r.down?-1.25:.15*Math.min(1,(.85-r.hurt)*10)*Math.pow(r.hurt/.85,2);
+
+      if(!r.down)flinch(n,Math.min(1,(.85-r.hurt)*12)*r.hurt*r.hurt);
       if(r.down||r.hurt>.12||!onFoot){r.action=null;continue;}
       if(r.action){
-        const a=r.action,t=pose(n,a,dt),kick=a.kind==='kick';
+        const a=r.action,t=pose(n,a,dt,d),kick=a.kind==='kick';
         if(!a.hit&&t>=.38){
           a.hit=true;
           if(d<=(kick?1.37:1.24)&&Math.abs(target.y-p.y)<1.1&&
@@ -277,7 +297,7 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
         for(const turn of [0,.8,-.8,1.5,-1.5]){
           const x=p.x-Math.sin(yaw+turn)*dt*speed,z=p.z-Math.cos(yaw+turn)*dt*speed;
           if(solid(x,z,.28))continue;
-          p.set(x,height(x,z),z);n.mesh.rotation.y=yaw+turn;n.animate(speed,clock*1.35);break;
+          p.set(x,height(x,z),z);n.mesh.rotation.y=yaw+turn;r.phase=(r.phase||0)+dt*Math.min(1.55,speed*.43);n.animate(speed,r.phase);break;
         }
       }else{
         if(r.cool<=0){

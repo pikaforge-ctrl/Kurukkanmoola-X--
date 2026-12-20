@@ -16,7 +16,7 @@ function setup(random=()=>0){
   let respawns=0;
   const combat=createCombat({scene:new THREE.Scene(),world,player,person:()=>body,createVehicle:car,createPerson:person,
     box:group,sign:group,height:()=>0,solid:()=>false,toast(){},respawn(){respawns++},random});
-  return {player,world,n,combat,tick(count){for(let i=0;i<count;i++)combat.update(.05,true)},get respawns(){return respawns}};
+  return {player,world,n,body,combat,tick(count){for(let i=0;i<count;i++)combat.update(.05,true)},get respawns(){return respawns}};
 }
 test('Attacks miss behind, out of range and across floors',()=>{
   const {player,n}=setup();
@@ -110,3 +110,21 @@ test('Moving away during player kick windup avoids contact',()=>{
   n.mesh.position.z=-3;tick(12);
   assert.ok(!n.reaction);
 });
+
+for(const kind of ['punch','kick']){
+  test(kind+' adjusts to range and locks extension at contact',()=>{
+    const near=setup(),far=setup();
+    far.n.mesh.position.z=kind==='kick'?-1.35:-1.2;
+    for(const sim of [near,far]){
+      sim.combat.attack(kind);
+      sim.tick(kind==='kick'?5:4);
+      assert.equal(sim.n.reaction.hits,1);
+      const contact=sim.combat.state.attack.adjust;
+      sim.n.mesh.position.z=-4;
+      sim.tick(1);
+      assert.equal(sim.combat.state.attack.adjust,contact);
+      assert.ok(sim.n.arms[0].rotation.x>0);
+    }
+    assert.ok(far.body.visual.position.z<near.body.visual.position.z);
+  });
+}
