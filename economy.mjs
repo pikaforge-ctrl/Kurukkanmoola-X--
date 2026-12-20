@@ -13,18 +13,23 @@ for(const [type,loc] of plots){
 }
 for(let i=1;i<=16;i++)prices.set('Land '+(i*50)+', -600',100000+i*5000)
 const starters=[...prices.keys()].filter(k=>k.startsWith('House ')&&prices.get(k)===297000)
-export function economy(path,now=Date.now){
- const db=new DatabaseSync(path)
- db.exec(`PRAGMA busy_timeout=5000;
- CREATE TABLE IF NOT EXISTS district(account TEXT PRIMARY KEY,data TEXT);
- CREATE TABLE IF NOT EXISTS wallets(account TEXT PRIMARY KEY,balance INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS deeds(property TEXT PRIMARY KEY,owner TEXT NOT NULL,sales INTEGER DEFAULT 0,wages INTEGER DEFAULT 0);
- CREATE TABLE IF NOT EXISTS receipts(account TEXT,nonce TEXT,PRIMARY KEY(account,nonce));`)
- db.exec('CREATE TABLE IF NOT EXISTS rewards(account TEXT PRIMARY KEY,property TEXT); CREATE TABLE IF NOT EXISTS resale(property TEXT PRIMARY KEY)')
+export const schema = [
+  "CREATE TABLE IF NOT EXISTS district(account TEXT PRIMARY KEY,data TEXT)",
+  "CREATE TABLE IF NOT EXISTS wallets(account TEXT PRIMARY KEY,balance INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS deeds(property TEXT PRIMARY KEY,owner TEXT NOT NULL,sales INTEGER DEFAULT 0,wages INTEGER DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS receipts(account TEXT,nonce TEXT,PRIMARY KEY(account,nonce))",
+  "CREATE TABLE IF NOT EXISTS rewards(account TEXT PRIMARY KEY,property TEXT)",
+  "CREATE TABLE IF NOT EXISTS resale(property TEXT PRIMARY KEY)"
+]
+
+export function economy(path,now=Date.now,journal=null){
+ const db=path instanceof DatabaseSync ? path : new DatabaseSync(path)
+ db.exec('PRAGMA busy_timeout=5000')
+ for(const sql of schema)db.exec(sql)
  const shifts=new Map(),agents=new Map(),brokers=new Map(),passes=new Map()
  const live=id=>agents.has(id)&&now()-agents.get(id).last<20000
  const broker=k=>live(brokers.get(k))?brokers.get(k):null
- const run=(sql,...args)=>db.prepare(sql).run(...args)
+ const run=(sql,...args)=>{journal?.push({sql,args});return db.prepare(sql).run(...args)}
  const get=(sql,...args)=>db.prepare(sql).get(...args)
  return function transact(q){
   if(typeof q.secret!=='string'||!/^[a-f0-9]{64}$/.test(q.secret))return {error:'Invalid account'}
@@ -160,6 +165,15 @@ export function economy(path,now=Date.now){
     a.inside=q.inside;a.time+=t-a.last;a.last=t
     if(a.time>=250000){a.time-=250000;add(me,40)}
    }
+   const progressConflict=!!(q.progress && life.progress && q.progressVersion!==life.progressVersion)
+   // Keep browser progress separate from authoritative balances and deeds.
+   if(action==='sync' && q.progress && typeof q.progress==='object' &&
+      Array.isArray(q.progress.completed) && Array.isArray(q.progress.visited) &&
+      q.progress.missions && typeof q.progress.missions==='object' &&
+      (!life.progress || q.progressVersion===life.progressVersion)){
+    life.progress=q.progress
+    life.progressVersion=(life.progressVersion||0)+1
+   }
    const stamp=now()
    if(life.last && stamp-life.last<15000)life.ms+=Math.max(0,stamp-life.last)
    life.last=stamp
@@ -172,7 +186,7 @@ export function economy(path,now=Date.now){
    const error=apply()
    run('INSERT OR REPLACE INTO district VALUES(?,?)',me,JSON.stringify(life))
    const deeds=Object.fromEntries(db.prepare('SELECT * FROM deeds').all().map(r=>[r.property,r.owner===me?{sales:r.sales,wages:r.wages}:'sold']))
-   const result={error,life,balance:balance(),deeds,gift:resultGift,agent:live(me),code:me.slice(0,10),
+   const result={error,progressConflict,life,balance:balance(),deeds,gift:resultGift,agent:live(me),code:me.slice(0,10),
     resale:db.prepare('SELECT property FROM resale').all().map(r=>r.property),
     reps:Object.fromEntries([...brokers].filter(([k])=>broker(k)).map(([k,a])=>[k,a===me?'You':'Agent'])),
     allowed:typeof q.inside==='string'?!!access(q.inside):true}

@@ -246,11 +246,38 @@ const secret=localStorage.getItem(accountKey)||Array.from(crypto.getRandomValues
 localStorage.setItem(accountKey,secret)
 const initial=money
 let estate={},inside='',registry={},queue=Promise.resolve()
+let progressVersion,saveTimer
+function scheduleProgress(){
+ if(!started)return
+ clearTimeout(saveTimer)
+ saveTimer=setTimeout(()=>bank('sync'),250)
+}
+function restoreProgress(p){
+ missionCompleted.clear()
+ for(const m of missions){
+  if(p.completed.includes(m.id))missionCompleted.add(m.id)
+  delete missionProgress[m.id]
+  const state=p.missions[m.id]
+  if(state && typeof state==='object')missionProgress[m.id]=state
+ }
+ activeMissionId=missions.some(m=>m.id===p.active&&!missionCompleted.has(m.id))?p.active:null
+ visited=new Set(p.visited.filter(x=>landmarks.some(l=>l.name===x)))
+ try{
+  localStorage.setItem(MISSION_SAVE_KEY,JSON.stringify({completed:[...missionCompleted],progress:missionProgress,active:activeMissionId}))
+  localStorage.setItem('perunna-v2-progress',JSON.stringify([...visited]))
+ }catch{}
+}
 function bank(action,params={}){
- const body=JSON.stringify({action,secret,initial,inside,firstDone:missionCompleted.has(missions[0].id),nonce:makePlayerId(),...params})
  const send=async()=>{
+ const progress=action==='sync'?{completed:[...missionCompleted],missions:missionProgress,active:activeMissionId,visited:[...visited]}:undefined
+ const body=JSON.stringify({progress,progressVersion,action,secret,initial,inside,firstDone:missionCompleted.has(missions[0].id),nonce:makePlayerId(),...params})
   const r=await net('/api/economy',{method:'POST',body})
   if(!r||!Number.isSafeInteger(r.balance))return {error:'Economy server unavailable'}
+  if(progress && r.life?.progress){
+   const version=r.life.progressVersion
+   if(progressVersion===undefined || version!==progressVersion+1 || r.progressConflict)restoreProgress(r.life.progress)
+   progressVersion=version
+  }
   estate=r
   if(r.gift)toast('Free home • '+r.gift+' • B → Estates → My properties')
   if(!r.allowed&&inside)shop.exit()
@@ -262,7 +289,7 @@ function bank(action,params={}){
 }
 setInterval(()=>{if(started)bank('sync')},4000)
 function addMoney(n){return bank('legacy',{amount:n}).then(r=>{if(r.error)toast(r.error);return !r.error})}
-function saveMissionState(){try{localStorage.setItem(MISSION_SAVE_KEY,JSON.stringify({completed:[...missionCompleted],progress:missionProgress,active:activeMissionId}));}catch{}}
+function saveMissionState(){scheduleProgress();try{localStorage.setItem(MISSION_SAVE_KEY,JSON.stringify({completed:[...missionCompleted],progress:missionProgress,active:activeMissionId}));}catch{}}
 function missionProgressFor(mission){let p=missionProgress[mission.id];if(!p||typeof p!=='object')p=missionProgress[mission.id]={landmarks:[],events:{}};if(!Array.isArray(p.landmarks))p.landmarks=[];if(!p.events||typeof p.events!=='object')p.events={};return p;}
 function activeMission(){return missions.find(m=>m.id===activeMissionId&&!missionCompleted.has(m.id))||null;}
 function nextMission(){return missions.find(m=>!missionCompleted.has(m.id))||null;}
@@ -351,7 +378,7 @@ function closeDialog(id){$('#'+id).close();syncPause();}
 for(const d of dialogs){d.addEventListener('close',syncPause);d.addEventListener('cancel',()=>setTimeout(syncPause));}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeDialog(b.dataset.close));
 $('#pauseButton').onclick=()=>openDialog('pause');$('#resume').onclick=()=>closeDialog('pause');$('#referenceButton').onclick=()=>openDialog('references');$('#leaderboardButton').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#messageButton').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sceneLeaderboard').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#sceneMessages').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sendMessage').onclick=async()=>{const to=$('#messageTo').value.trim(),text=$('#messageText').value.trim();if(!to||!text)return toast('Enter a player ID and message.');const r=await net('/api/message',{method:'POST',body:JSON.stringify({from:playerId,to,text})});if(r?.ok){$('#messageText').value='';toast('Private message sent.');}else toast('Player not found or offline.');};
-$('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,x:player.position.x,z:player.position.z,score:visited.size})});await bank('sync');startEnvironmentAudio();setEnvironmentAudioEnabled(true);started=true;document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
+$('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,x:player.position.x,z:player.position.z,score:visited.size})});if((await bank('sync')).error){alert('Could not load saved progress. Please retry.');return}startEnvironmentAudio();setEnvironmentAudioEnabled(true);started=true;document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
 $('#reset').onclick=()=>{shop.exit();combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
 const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
@@ -723,7 +750,7 @@ function updateMission(){
  $('#distance').textContent=waypoint?waypoint.name+' · '+Math.round(Math.hypot(p.x-waypoint.x,p.z-waypoint.z))+' m':'Free exploration';
  world.markers.forEach((g,i)=>{g.visible=p.distanceTo(g.position)<90;g.children[0].material.opacity=visited.has(landmarks[i].name)?.18:.6+Math.sin(elapsed*2)*.15;});
 }
-function saveProgress(){try{localStorage.setItem('perunna-v2-progress',JSON.stringify([...visited]));}catch{}}
+function saveProgress(){scheduleProgress();try{localStorage.setItem('perunna-v2-progress',JSON.stringify([...visited]));}catch{}}
 try{const saved=JSON.parse(localStorage.getItem('perunna-v2-progress')||'[]');if(Array.isArray(saved))visited=new Set(saved.filter(x=>landmarks.some(l=>l.name===x)));}catch{}
 function drawMap(canvas,large=false){
  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=activePosition(),cx=large?0:p.x,cz=large?0:p.z,radius=700,scale=large?Math.min(w/WORLD_WIDTH,h/WORLD_HEIGHT)*.96:Math.min(w/(radius*2),h/(radius*2));

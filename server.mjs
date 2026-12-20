@@ -1,6 +1,7 @@
 import {relay} from './voice.mjs';
 import {economy} from './economy.mjs'
-const bank=economy(process.env.KX_DATABASE || new URL('../Kurukkanmoola-X.sqlite',import.meta.url))
+import {openBank} from './storage.mjs'
+const bank=await openBank(()=>economy(process.env.KX_DATABASE || new URL('../Kurukkanmoola-X.sqlite',import.meta.url)))
 import { createServer } from 'node:http';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -126,8 +127,9 @@ const server = createServer(async (req, res) => {
     }
 
     if(url.pathname==='/api/economy' && req.method==='POST'){
-      if(!(Number(req.headers['content-length'])<=4096))return json(res,413,{})
-      return json(res,200,bank(await body(req)||{}))
+      if(!(Number(req.headers['content-length'])<=65536))return json(res,413,{})
+      try { return json(res,200,await bank(await body(req)||{})) }
+      catch { console.error('Progress storage unavailable'); return json(res,503,{error:'Save unavailable'}) }
     }
     if(url.pathname==='/api/voice' && req.method==='POST'){
       if(!(Number(req.headers['content-length'])<=4096))return json(res,413,{})
@@ -294,6 +296,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if(filePath.slice(root.length).split(sep).some(part=>part.startsWith('.')||part==='node_modules') || /\.(db|sqlite3?)(-.*)?$/i.test(filePath))return res.writeHead(403).end()
     const fileInfo = await stat(filePath);
 
     const finalPath = fileInfo.isDirectory()
