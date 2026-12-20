@@ -1,6 +1,21 @@
 import {relay} from './voice.mjs';
 import {economy} from './economy.mjs'
-const bank=economy(process.env.KX_DATABASE || new URL('../Kurukkanmoola-X.sqlite',import.meta.url))
+import {existsSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+
+function openEconomy(){
+  const configured=process.env.KX_DATABASE;
+  const original=new URL('../Kurukkanmoola-X.sqlite',import.meta.url);
+  if(configured) return economy(configured);
+  // Enzonic mounts code under /var/task. Never replace a configured or existing save.
+  if(import.meta.url.startsWith('file:///var/task/') && !existsSync(original)){
+    console.warn('Temporary SQLite storage: configure KX_DATABASE on persistent storage for durable saves.');
+    return economy(join(tmpdir(),'Kurukkanmoola-X.sqlite'));
+  }
+  return economy(original);
+}
+const bank=openEconomy()
 import { createServer } from 'node:http';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
