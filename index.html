@@ -57,7 +57,7 @@
 <audio id="gameMusic" src="assets/Background music.mp3" preload="auto" loop></audio>
 <dialog id="leaderboard"><button class="close" data-close="leaderboard" aria-label="Close">×</button><small>KURUKKANMOOLA X</small><h2>Live Leaderboard</h2><div id="leaderboardList"></div><p class="fine">Players are ranked by distance explored during the current server session.</p></dialog>
 <dialog id="messages"><button class="close" data-close="messages" aria-label="Close">×</button><small>PRIVATE MESSAGES</small><h2>Send a message</h2><label>Player <select id="messageTo"><option value="">Select an online player</option></select></label><label>Message <input id="messageText" maxlength="160" placeholder="Write a private message"></label><button id="sendMessage" class="primary">Send privately</button><div id="messageInbox" class="message-inbox"></div></dialog>
-<dialog id="conversation"><button class="close" data-close="conversation" aria-label="Close">×</button><small>PEOPLE OF PERUNNA</small><h2 id="npcName"></h2><p id="npcWords"></p><button data-close="conversation" class="primary">See you around</button></dialog>
+<dialog id="cityPanel"><button class="close" data-close="cityPanel" aria-label="Close">×</button><section></section></dialog><dialog id="conversation"><button class="close" data-close="conversation" aria-label="Close">×</button><small>PEOPLE OF PERUNNA</small><h2 id="npcName"></h2><p id="npcWords"></p><button data-close="conversation" class="primary">See you around</button></dialog>
 <dialog id="accountBox" aria-labelledby="accountTitle">
 <form id="credentials">
 <button class="close" type="button" aria-label="Close" id="closeAccount">×</button>
@@ -87,8 +87,8 @@
 <script type="module">
 const play=document.querySelector('#play'),notice=document.querySelector('#loadError')
 try{
- await import('./src/account.js?v=kx31')
- await import('./src/game.js?v=atlas32')
+ await import('./src/account.js?v=newcity33')
+ await import('./src/game.js?v=newcity33')
 }catch(error){
  console.error(error)
  const graphics=/WebGL|graphics context/i.test(error.message)

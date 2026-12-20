@@ -202,8 +202,8 @@ export class Vegetation {
     }
     this.groupList = [...this.groups.values()];
   }
-  update(px, pz, quality = 'medium') {
-    const q = quality === 'low' ? .5 : quality === 'high' ? 1.15 : .78;
+  update(px, pz, quality = 'medium', rangeScale = 1) {
+    const q = rangeScale * (quality === 'low' ? .5 : quality === 'high' ? 1.15 : .78);
     for (const g of this.groupList) {
       const [m0, m1] = g.meshes, [r0, r1, rf] = g.info.r, dx = g.cx - px, dz = g.cz - pz, half = g.info.cell * .55, d = Math.max(0, Math.hypot(dx, dz) - half);
       if (d > rf * q) { m0.visible = m1.visible = false; continue; }

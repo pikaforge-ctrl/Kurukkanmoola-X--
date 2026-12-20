@@ -1,3 +1,5 @@
+import {buildCity} from './new-city.js';
+import {reserved} from './new-plan.js';
 import {createParking} from './systems/metro-parking.js';
 import {createRailway} from './systems/railway.js';
 import * as THREE from 'three';
@@ -50,6 +52,7 @@ export function createWorld(scene,{assets,renderer}={}){
   const graph=buildRoadGraph(roadChains),hub=graph.nodes.find(n=>Math.hypot(n.x,n.z)<2);
   const field=new RoadField(roads,{minX:-6150,maxX:6150,minZ:-4300,maxZ:4300});lap('graph');
   const roadVis=buildRoads({B,K,graph,hub,field});lap('roads');
+  buildCity(K,collision);
   const roadside=buildRoadside({B,K,graph,roads:roadVis,buildings:bk,collision,M,field,lights});lap('roadside');
   const town=buildTown({B,K,bk,graph,roads:roadVis,roadside,collision,field,assets,W,lights});bLights.afterTown(town);K.lights=null;lap('town');
   const {PLAN,placeNear}=town;
@@ -149,7 +152,7 @@ export function createWorld(scene,{assets,renderer}={}){
   const veg=new Vegetation(scene,assets);
   const parking=createParking({railway,roads,scene,createVehicle,nearestRoad,terrainHeight,isWater,collision});
   const railClear=railway.excludesVegetation;
-  railway.excludesVegetation=(x,z)=>railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
+  railway.excludesVegetation=(x,z)=>reserved(x,z)||railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
   const vegStats=populateVegetation({exclude:railway.excludesVegetation,veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
   const waterSys=new WaterSystem(scene,assets,W);waterSys.buildBodies();lap('water');
   waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});veg.build();lap('vegetation');
@@ -215,12 +218,14 @@ export function createWorld(scene,{assets,renderer}={}){
   let lastT=0;
   function setNight(v){const k=Math.min(1,v/.35),e=k*k*(3-2*k);am.atlas.emissiveIntensity=e*1.25;am.sign.emissiveIntensity=e*.9;am.billboard.emissiveIntensity=e*.55;}   // lit windows, signs and hoardings glow up as dusk deepens
   function update(t,p,q,metroTime=Date.now()/1000){
-    parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q);
-    const k=q==='high'?1.25:q==='low'?.45:.72,sd=q==='high'?170:q==='low'?0:95;   // shadow-casting distance: the shadow pass re-draws everything inside it
+    // Reduce the far city detail progressively at street level, preserving aerial views.
+    const cityWeight=q==='high'?0:Math.max(0,Math.min(1,(550-Math.abs(p.x-2800))/280,(1740-Math.abs(p.z-850))/440,(160-p.y)/40))
+    parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q,1-cityWeight*.29);
+    const k=(q==='high'?1.25:q==='low'?.45:.72)*(1-cityWeight*.36),sd=q==='high'?170:q==='low'?0:95;   // shadow-casting distance: the shadow pass re-draws everything inside it
     for(const m of kitMeshes){const c=m.userData.center,d=Math.hypot(c.x-p.x,c.z-p.z);m.visible=d<CULL[m.userData.key]*k+260;m.castShadow=m.userData.canCast&&d<sd;}
     for(const w of roadside.wireMeshes)w.visible=Math.hypot(w.userData.center.x-p.x,w.userData.center.z-p.z)<(600*k+200);
-    for(const m of staticMeshes){const d=Math.hypot(m.userData.center.x-p.x,m.userData.center.z-p.z);m.visible=d<(q==='high'?5000:q==='low'?1800:3200);m.castShadow=d<sd;}
-    for(const v of parked){const d=v.mesh.position.distanceTo(p);v.mesh.visible=d<(q==='low'?450:1000);lodVehicle(v,d);}
+    for(const m of staticMeshes){const d=Math.hypot(m.userData.center.x-p.x,m.userData.center.z-p.z);m.visible=d<(q==='high'?5000:q==='low'?1800:3200)*(1-cityWeight*.38);m.castShadow=d<sd;}
+    for(const v of parked){const d=v.mesh.position.distanceTo(p);v.mesh.visible=d<(q==='low'?450:1000)*(1-cityWeight*.38);lodVehicle(v,d);}
     const pd=q==='high'?260:q==='low'?100:160;   // people are ~10 draw calls each: only draw those close enough to matter
     for(const n of npcs)n.mesh.visible=n.mesh.position.distanceTo(p)<pd;
   }

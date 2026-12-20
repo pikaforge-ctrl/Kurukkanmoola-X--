@@ -62,3 +62,9 @@
 .zoom button{font:bold 24px Arial;width:44px;height:44px;padding:0;color:white;background:transparent;border:0}
 .zoom button:hover{background:#ffcb57;color:#101621}
 .zoom output{color:#ffcb57;font:bold 12px monospace}
+#cityPanel{width:min(92vw,480px);max-height:82vh;overflow:auto;color:#f6efdc;background:#102f30;border:1px solid #a99063;border-radius:16px;padding:28px}
+#cityPanel small{color:#efc986;letter-spacing:.08em}
+#cityPanel h2{font:600 28px Georgia;margin:12px 0}
+#cityPanel p{line-height:1.55;color:#cedfd9}
+#cityPanel section button{display:block;padding:11px 16px;margin:6px 0;width:100%;text-align:left;border-radius:7px;background:#204947;color:white;border:1px solid #47716b}
+#cityPanel section button:hover,#cityPanel section button:focus-visible{background:#f2c87e;color:#122e30}

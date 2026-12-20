@@ -1,3 +1,4 @@
+import {places} from '../new-plan.js';
 import * as THREE from 'three';
 import {mulberry32, makeCanvas, TAU} from './util.js';
 
@@ -72,9 +73,9 @@ function paintSign(c, [id, en, ml, style, bg, fg, ac], x, y, w, h) {
 }
 
 export function buildSignAtlas(renderer) {
-  const W = 2048, H = 1664, cw = 512, ch = 128, canvas = makeCanvas(W, H), c = canvas.getContext('2d'), rects = {};
+  const W = 2048, H = 128*Math.ceil((SIGNS.length+places.length)/4), cw = 512, ch = 128, canvas = makeCanvas(W, H), c = canvas.getContext('2d'), rects = {};
   c.fillStyle = '#333'; c.fillRect(0, 0, W, H);
-  SIGNS.forEach((s, i) => { const col = i % 4, row = Math.floor(i / 4), x = col * cw, y = row * ch; paintSign(c, s, x, y, cw, ch); rects[s[0]] = [(x + 1) / W, 1 - (y + ch - 1) / H, (x + cw - 1) / W, 1 - (y + 1) / H]; });
+  [...SIGNS,...places.map(p=>['city'+p.i,p.name,p.ml,'dark','#123b3d','#fff4d4','#dfa853'])].forEach((s, i) => { const col = i % 4, row = Math.floor(i / 4), x = col * cw, y = row * ch; paintSign(c, s, x, y, cw, ch); rects[s[0]] = [(x + 1) / W, 1 - (y + ch - 1) / H, (x + cw - 1) / W, 1 - (y + 1) / H]; });
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = Math.min(8, renderer?.capabilities.getMaxAnisotropy?.() || 4);
   return {map, rects, canvas, ids: SIGNS.map(s => s[0])};
 }

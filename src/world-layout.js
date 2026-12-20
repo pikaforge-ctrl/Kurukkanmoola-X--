@@ -1,3 +1,4 @@
+import {places} from './new-plan.js';
 // Kurukkanmoola X master-world coordinates. 1 unit = 1 metre.
 import {townNetwork,outerLoopPoints} from './town-plan.js';
 export const WORLD_WIDTH=12000, WORLD_HEIGHT=8300;
@@ -59,7 +60,7 @@ function landBase(x,z){let h=85;const south=smooth(600,3450,-z),east=smooth(1400
  // A real bedrock waterfall lip, not a floating tower.
  if(Math.abs(x+5000)<125&&z>-3135&&z<-2940){const blend=1-smooth(70,125,Math.abs(x+5000));const level=z>-2990?292:z<-3010?205:mix(205,292,(z+3010)/20);h=mix(h,Math.min(h,level-9),blend);}
  if(z<-3020&&z>-3240&&Math.abs(x+5000)<200){const t=(1-smooth(80,200,Math.abs(x+5000)))*(1-smooth(180,220,-z-3020));h=mix(h,Math.min(h,208),t);}
- return clamp(h,-10,720);
+ h=mix(h,85,(1-smooth(100,245,Math.abs(x-2800)))*smooth(-540,-290,z)*(1-smooth(1970,2100,z))); return clamp(h,-10,720);
 }
 const list=[];let chainCounter=0;
 function road(points,width,name,type='primary',grade=.14){const chain=chainCounter++;
@@ -89,7 +90,11 @@ road([[-2200,-1350],[-2300,-1900],[-1700,-2080],[-1000,-2200],[-300,-2300],[800,
 road([[0,0],[0,700],[0,1450]],6,'North Town Road','secondary');
 // Organic town network (replaces the perfectly regular 260 m x 250 m lattice): a bazaar ring road, an outer loop and procedurally
 // grown curved streets that meet in T-junctions or end in lanes. Deterministic (seeded), see town-plan.js.
-export const townKeepClear=[{x:78,z:520,r:26},{x:0,z:0,r:64},{x:850,z:-145,r:62},{x:950,z:-130,r:62},{x:1030,z:80,r:78},{x:440,z:-120,r:30},{x:600,z:-150,r:30},{x:650,z:-815,r:50},{x:-850,z:-745,r:52},{x:-1050,z:580,r:46}];
+
+road([[2300,2110],[2600,2100],[2800,2020],[2800,1940],[2800,1380],[2800,820],[2800,260],[2800,-160],[2800,-350],[3000,-1700]],10,'New City Boulevard');
+for(const z of [1940,1380,820,260,-160])for(const x of [2650,2950])road([[2800,z],[x,z]],7,'New City Cross Road','secondary');
+landmarks.push(...places.filter(p=>p.grand||[0,12,22,30].includes(p.i)).map(p=>({...p,kind:'town',description:'New City Boulevard • '+p.ml})));
+export const townKeepClear=[...places.map(p=>({...p,r:46})),{x:78,z:520,r:26},{x:0,z:0,r:64},{x:850,z:-145,r:62},{x:950,z:-130,r:62},{x:1030,z:80,r:78},{x:440,z:-120,r:30},{x:600,z:-150,r:30},{x:650,z:-815,r:50},{x:-850,z:-745,r:52},{x:-1050,z:580,r:46}];
 const loopPts=outerLoopPoints((x,z)=>waterInfo(x,z).distance>40);
 for(const o of townNetwork({waterInfo,landBase,segs:list.slice(),keepClear:townKeepClear,outerLoop:loopPts,seed:4471}))road(o.points,o.width,o.name,o.type);
 // Branching residential lanes and farm/forest access tracks, rooted on the outer loop.
