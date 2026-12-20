@@ -1,3 +1,4 @@
+import {identity,setupAccount} from './account.js'
 import {district} from './district.js';
 import {retail} from './retail.js';
 import {createBirds} from './birds.js';
@@ -26,7 +27,7 @@ import {loadModelManifest,mountModel} from './assets.js';
 import {loadKitAssets} from './kit/assets.js';
 import {missions} from './missions.js';
 document.body.classList.add('intro-active');
-const MISSION_SAVE_KEY='kurukkanmoola-x-mission-jobs-v1';
+const MISSION_SAVE_KEY=identity.prefix+'kurukkanmoola-x-mission-jobs-v1';
 function readMissionState(){try{const s=JSON.parse(localStorage.getItem(MISSION_SAVE_KEY)||'{}');return s&&typeof s==='object'?s:{};}catch{return {};}}
 const savedMissionState=readMissionState();
 const missionCompleted=new Set(Array.isArray(savedMissionState.completed)?savedMissionState.completed.filter(id=>missions.some(m=>m.id===id)):[]);
@@ -44,9 +45,9 @@ const pmrem=new THREE.PMREMGenerator(renderer);const skyScene=new THREE.Scene();
 let time=16.33,atmosphere='sun',quality='medium',timeAdvances=true,started=false,paused=true,driving=null,drivingPlane=null,orbit=0,pitch=.26,camDistance=6.5,firstPerson=false,dragging=false,verticalSpeed=0,elapsed=0,walkPhase=0,waypoint=null,visited=new Set(),missionIndex=0,manualWaypoint=false,missionWaypointRef=null,missionStepKey='',missionBoard=null,frameCount=0,frameTime=0,toastUntil=0,manifest={},planeSpeed=0,planeThrottle=0,planePitch=0,planeRoll=0;
 // Kerala job economy: money earned by working a counter job (serve customers
 // on foot) or a vehicle job (drive a taxi/bus between a pickup and drop-off).
-let money=Number(localStorage.getItem('kurukkanmoola-x-money'))||0,job=null,customerWaiting=false,customerTimer=0,farePoint=null,fareStage='pickup';
+let money=identity.name?0:Number(localStorage.getItem('kurukkanmoola-x-money'))||0,job=null,customerWaiting=false,customerTimer=0,farePoint=null,fareStage='pickup';
 const makePlayerId=()=>{try{if(globalThis.crypto&&typeof globalThis.crypto.randomUUID==='function')return globalThis.crypto.randomUUID();}catch(e){}return 'kx-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+Math.random().toString(36).slice(2,10)};
-let playerId=sessionStorage.getItem('kurukkanmoola-x-player-id')||makePlayerId(),playerName=localStorage.getItem('kurukkanmoola-x-name')||'',playerGender=localStorage.getItem('kurukkanmoola-x-gender')||'male';
+let playerId=sessionStorage.getItem('kurukkanmoola-x-player-id')||makePlayerId(),playerName=identity.name||localStorage.getItem('kurukkanmoola-x-name')||'',playerGender=localStorage.getItem('kurukkanmoola-x-gender')||'male';
 const remotePlayers=new Map(); let lastNetwork=0,lastLeaderboard=0;
 import {engineURL} from './systems/jeep-audio.js';
 const jeepEngine=new Audio(engineURL);
@@ -248,8 +249,8 @@ const depot=terminal(scene,world,toast,spendMoney);
 // or drop-off point, shown only while the player is actively on that job.
 const fareMarker=(()=>{const g=new THREE.Group();const ring=new THREE.Mesh(new THREE.RingGeometry(2.6,3.3,32),new THREE.MeshBasicMaterial({color:'#ffce6b',transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;g.add(ring);g.visible=false;scene.add(g);return g;})();
 const accountKey='kx-account-secret'
-const secret=localStorage.getItem(accountKey)||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
-localStorage.setItem(accountKey,secret)
+const secret=identity.name?undefined:localStorage.getItem(accountKey)||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+if(secret)localStorage.setItem(accountKey,secret)
 const initial=money
 let estate={},inside='',registry={},queue=Promise.resolve()
 let progressVersion,saveTimer
@@ -270,13 +271,13 @@ function restoreProgress(p){
  visited=new Set(p.visited.filter(x=>landmarks.some(l=>l.name===x)))
  try{
   localStorage.setItem(MISSION_SAVE_KEY,JSON.stringify({completed:[...missionCompleted],progress:missionProgress,active:activeMissionId}))
-  localStorage.setItem('perunna-v2-progress',JSON.stringify([...visited]))
+  localStorage.setItem(identity.prefix+'perunna-v2-progress',JSON.stringify([...visited]))
  }catch{}
 }
 function bank(action,params={}){
  const send=async()=>{
  const progress=action==='sync'?{completed:[...missionCompleted],missions:missionProgress,active:activeMissionId,visited:[...visited]}:undefined
- const body=JSON.stringify({progress,progressVersion,action,secret,initial,inside,firstDone:missionCompleted.has(missions[0].id),nonce:makePlayerId(),...params})
+ const body=JSON.stringify({progress,progressVersion,action,username:identity.name,secret,initial,inside,firstDone:missionCompleted.has(missions[0].id),nonce:makePlayerId(),...params})
   const r=await net('/api/economy',{method:'POST',body})
   if(!r||!Number.isSafeInteger(r.balance))return {error:'Economy server unavailable'}
   if(progress && r.life?.progress){
@@ -758,8 +759,8 @@ function updateMission(){
  $('#distance').textContent=waypoint?waypoint.name+' · '+Math.round(Math.hypot(p.x-waypoint.x,p.z-waypoint.z))+' m':'Free exploration';
  world.markers.forEach((g,i)=>{g.visible=p.distanceTo(g.position)<90;g.children[0].material.opacity=visited.has(landmarks[i].name)?.18:.6+Math.sin(elapsed*2)*.15;});
 }
-function saveProgress(){scheduleProgress();try{localStorage.setItem('perunna-v2-progress',JSON.stringify([...visited]));}catch{}}
-try{const saved=JSON.parse(localStorage.getItem('perunna-v2-progress')||'[]');if(Array.isArray(saved))visited=new Set(saved.filter(x=>landmarks.some(l=>l.name===x)));}catch{}
+function saveProgress(){scheduleProgress();try{localStorage.setItem(identity.prefix+'perunna-v2-progress',JSON.stringify([...visited]));}catch{}}
+try{const saved=JSON.parse(localStorage.getItem(identity.prefix+'perunna-v2-progress')||'[]');if(Array.isArray(saved))visited=new Set(saved.filter(x=>landmarks.some(l=>l.name===x)));}catch{}
 function drawMap(canvas,large=false){
  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=activePosition(),cx=large?0:p.x,cz=large?0:p.z,radius=700,scale=large?Math.min(w/WORLD_WIDTH,h/WORLD_HEIGHT)*.96:Math.min(w/(radius*2),h/(radius*2));
  const point=(x,z)=>[(x-cx)*scale+w/2,-(z-cz)*scale+h/2];c.fillStyle='#20372c';c.fillRect(0,0,w,h);
@@ -838,7 +839,7 @@ document.addEventListener('pointerdown',()=>{if(!started)startMusic();},{passive
 startMusic();
 $('#playerName').value=playerName;
 $('#genderSelect').value=playerGender;
-$('#play').disabled=false;$('#play').textContent='Enter Kurukkanmoola X →';
+setupAccount(secret,()=>bank('sync'));$('#play').disabled=false;$('#play').textContent='Enter Kurukkanmoola X →';
 setInterval(()=>{if(started){syncOnline();}else{startMusic();}},1000);
 setInterval(()=>{if($('#leaderboard').open)refreshLeaderboard();},3000);
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;toast('Graphics context lost. Reload the page to restart.');});

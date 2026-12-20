@@ -1,7 +1,10 @@
 import {relay} from './voice.mjs';
 import {economy} from './economy.mjs'
 import {openBank} from './storage.mjs'
-const bank=await openBank(()=>economy(process.env.KX_DATABASE || new URL('../Kurukkanmoola-X.sqlite',import.meta.url)))
+import {accounts} from './accounts.mjs'
+const path=process.env.KX_DATABASE || new URL('../Kurukkanmoola-X.sqlite',import.meta.url)
+const bank=await openBank(()=>economy(path))
+const handleAccount=await accounts(path)
 import { createServer } from 'node:http';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -148,10 +151,11 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    if(url.pathname==='/api/economy' && req.method==='POST'){
-      if(!(Number(req.headers['content-length'])<=65536))return json(res,413,{})
-      try { return json(res,200,await bank(await body(req)||{})) }
-      catch { console.error('Progress storage unavailable'); return json(res,503,{error:'Save unavailable'}) }
+    const route=url.pathname.match(/^\/api\/(economy|register|login|logout|session)$/)?.[1]
+    if(route && req.method==='POST'){
+      if(!(Number(req.headers['content-length'])<=(route==='economy'?65536:2048)))return json(res,413,{})
+      try { return await handleAccount(req,res,route,await body(req)||{},bank,json) }
+      catch { return json(res,503,{error:'Account storage unavailable. Retry shortly.'}) }
     }
     if(url.pathname==='/api/voice' && req.method==='POST'){
       if(!(Number(req.headers['content-length'])<=4096))return json(res,413,{})
@@ -303,6 +307,7 @@ const server = createServer(async (req, res) => {
       });
     }
 
+    if(url.pathname.startsWith('/api/'))return json(res,404,{})
     // Serve game files
     const requestedPath = decodeURIComponent(url.pathname);
 

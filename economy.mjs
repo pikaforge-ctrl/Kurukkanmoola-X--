@@ -31,9 +31,9 @@ export function economy(path,now=Date.now,journal=null){
  const broker=k=>live(brokers.get(k))?brokers.get(k):null
  const run=(sql,...args)=>{journal?.push({sql,args});return db.prepare(sql).run(...args)}
  const get=(sql,...args)=>db.prepare(sql).get(...args)
- return function transact(q){
-  if(typeof q.secret!=='string'||!/^[a-f0-9]{64}$/.test(q.secret))return {error:'Invalid account'}
-  const me=createHash('sha256').update(q.secret).digest('hex')
+ return function transact(q,account){
+  if(!account && (typeof q.secret!=='string'||!/^[a-f0-9]{64}$/.test(q.secret)))return {error:'Invalid account'}
+  const me=account||createHash('sha256').update(q.secret).digest('hex')
   const {action,store,key,cart,nonce}=q,market=stores[store]
   const balance=()=>get('SELECT balance FROM wallets WHERE account=?',me).balance
   const add=(id,n)=>run('UPDATE wallets SET balance=balance+? WHERE account=?',n,id)

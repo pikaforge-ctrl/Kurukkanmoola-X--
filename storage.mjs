@@ -34,11 +34,11 @@ export async function persistentBank(client){
     bank=next
   }
   await restore()
-  async function save(request){
+  async function save(request,account){
     try{
       if(!bank)await restore()
       writes.length=0
-      const result=bank(request)
+      const result=bank(request,account)
       if(writes.length){
         // A stale version violates NOT NULL and rolls back the whole batch.
         await client.batch([{
@@ -57,8 +57,8 @@ export async function persistentBank(client){
     }
   }
   let tail=Promise.resolve()
-  return request=>{
-    const result=tail.then(()=>save(request))
+  return (request,account)=>{
+    const result=tail.then(()=>save(request,account))
     tail=result.catch(()=>{})
     return result
   }
