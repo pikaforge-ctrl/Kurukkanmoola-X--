@@ -18,7 +18,7 @@ export async function initializePeople(){
  const gltf=await new GLTFLoader().loadAsync('./assets/models/traveller-head.glb');gltf.scene.traverse(o=>{if(o.isMesh&&!headGeometry)headGeometry=o.geometry;});if(!headGeometry)throw new Error('Head model contains no mesh');
 
 }
-export function detailedHead(body,skin,hair,female,v,covered){
+export function detailedHead(body,skin,hair,female,v,covered,look={}){
  const id=(female?1:0)+(v>0&&v%5!==4&&!(female&&v===1)?2:0);
  const parent=new THREE.Group();body.add(parent);
  parent.scale.set(female?1.068:1.025,.88,.9);parent.position.set(0,.101,.018);
@@ -71,9 +71,22 @@ export function detailedHead(body,skin,hair,female,v,covered){
   uv.setXY(i,.5+x*4.5,Math.min(.99,Math.max(.01,(y-1.69)*3.85)));
  }
  cap.setAttribute('uv',uv);mesh(cap,hair,parent);
- if(female){
+ if(look.shades){
+  const lens=mat('#182129',.22);
+  for(const side of [-1,1]){
+   sphere(parent,.037*side,1.79,-.131,.036,.023,.008,lens).rotation.y=-side*.18;
+   beam(parent,[.069*side,1.798,-.126],[.088*side,1.79,0],.003,dark);
+  }
+  beam(parent,[-.015,1.795,-.136],[.015,1.795,-.136],.003,dark);
+ }
+ if(look.hair==='Waves')for(let i=-4;i<=4;i++)
+  sphere(parent,i*.018,1.893-.003*i*i,-.04,.026,.049,.078-.001*i*i,hair).rotation.z=.42;
+ if(look.hair==='Bun')sphere(parent,0,1.843,.114,.061,.062,.055,hair);
+ if(look.hair==='Ponytail'||(!look.hair&&female)){
   sphere(parent,0,1.792,.066,.083,.115,.058,hair);
   sphere(parent,0,1.698,.119,.052,v%3?.124:.058,.052,hair);
+ }
+ if(look.earrings??female){
   for(const side of [-1,1])sphere(parent,side*.091,1.738,-.002,.005,.008,.006,M.gold);
  }
 }

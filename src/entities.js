@@ -102,13 +102,16 @@ export function createVehicle(type='hatch',color){
  return {mesh:g,visual,wheels,lights,spec,speed:0,steer:0,radius:W*.57,length:L,kind:type};
 }
 let castIndex=0;
-export function createPerson(role='traveller',female=false){
+export function createPerson(role='traveller',female=false,look={}){
  const hero=role==='traveller',uniform=['police','driver'].includes(role),v=hero?Number(female):++castIndex;
  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
  const skin=mat(['#a96c49','#ba805a','#824c34','#985939','#c38c65','#75452f','#ac7553'][v%7],.68);
  const hair=mat(['#201915','#161416','#31241e','#191718','#493c33'][v%5],.88);
  const shirt=mat(({traveller:female?'#973e32':'#275453',police:'#b69d72',driver:'#a88e68',worker:'#cf6731',doctor:'#ebe9de',student:'#a0bec9',fisherman:'#ebe0c8',priest:'#fff4d9'})[role]||['#765042','#356378','#936038','#606d42','#813f52','#337876','#504b69','#c2ae89'][v%8]);
  const pants=mat(uniform?'#766246':['#283644','#333231','#484637','#273035'][v%4]);
+ const jacket=look.top==='Jacket',tee=look.top==='T-shirt',mundu=look.bottom==='Mundu';
+ if(look.color)shirt.color.set(look.color);
+ if(look.trousers)pants.color.set(look.trousers);
  fabric(shirt,0);fabric(pants,1);
  skin.color.set((v>0&&v%5!==4&&!(female&&v===1))?female?'#af7350':'#8d5539':female?'#cd8862':'#bd7d57');
  const trim=shirt.clone();trim.color.multiplyScalar(.61);
@@ -118,7 +121,9 @@ export function createPerson(role='traveller',female=false){
  garment(body,[[.924,.164,.111],[.944,.189,.13],[.958,.191,.132],[.967,.184,.126],[1.004,.189,.135],[1.04,.18,.126],[1.06,.185,.131],[1.145,waist,.119],[1.22,waist+.011,.129],[1.32,.209,female?.156:.142,-.007],[1.39,.225,.137],[1.442,.223,.12],[1.47,.179,.101],[1.51,.085,.077],[1.51,.052,.05]],shirt);
  sphere(body,0,.924,.008,.192,.116,.131,pants);
  garment(body,[[1.46,.111,.075],[1.505,.077,.068],[1.549,.059,.061],[1.615,.064,.068]],skin);
- detailedHead(body,skin,hair,female,v,uniform||role==='worker');
+ detailedHead(body,skin,hair,female,v,uniform||role==='worker',look);
+ if(tee)garment(body,[[1.49,.106,.091],[1.51,.085,.078],[1.515,.074,.07]],trim);
+ else{
  garment(body,[[1.484,.108,.093],[1.526,.088,.081],[1.538,.084,.078],[1.538,.061,.059]],trim);
  for(const side of [-1,1]){
   const x=side*.078;
@@ -129,9 +134,11 @@ export function createPerson(role='traveller',female=false){
  for(let i=1;i<seam.length;i++){
   const [y,d]=seam[i],[h,r]=seam[i-1];
   beam(body,[0,h,-r],[0,y,-d],hero?.005:.008,trim);
-  if(!hero)sphere(body,0,y,-d-.007,.005,.005,.003,M.cream);
+  if(jacket)beam(body,[0,h,-r-.006],[0,y,-d-.006],.003,M.steel);
+  if(!hero||look.top==='Shirt')sphere(body,0,y,-d-.007,.005,.005,.003,M.cream);
  }
- if(!hero)for(const x of uniform?[-.106,.106]:[.106]){
+ }
+ if(!hero||look.top==='Shirt'||jacket)for(const x of uniform||jacket?[-.106,.106]:[.106]){
   box(body,.087,.095,.012,x,1.34,-.129,shirt).rotation.y=-Math.sign(x)*.26;
   box(body,.092,.018,.016,x,1.383,-.128,trim).rotation.y=-Math.sign(x)*.26;
  }
@@ -144,7 +151,12 @@ export function createPerson(role='traveller',female=false){
  sphere(elbow,0,-.236,-.004,.029,.052,.043,skin);
  for(let f=0;f<4;f++)sphere(elbow,-side*.006,-.291+Math.abs(f-1)*.006,-.034+f*.019,.013,.041-Math.abs(f-1)*.004,.011,skin);
  sphere(elbow,-side*.022,-.251,-.039,.016,.037,.018,skin).rotation.z=-side*.38;
- if(side===-1&&hero){cylinder(elbow,.036,.035,.028,0,-.18,0,leather);box(elbow,.012,.033,.034,-.034,-.18,0,M.steel);}
+ if(jacket){
+  garment(arm,[[-.2,.071,.074],[-.29,.061,.062],[-.323,.055,.057]],shirt);
+  garment(elbow,[[.046,.052,.054],[0,.064,.066],[-.09,.062,.064],[-.168,.05,.053],[-.188,.041,.042]],shirt);
+  garment(elbow,[[-.165,.052,.054],[-.19,.045,.046],[-.193,.03,.031]],trim);
+ }
+ if(side===-1&&hero&&look.watch!==false){cylinder(elbow,.036,.035,.028,0,-.18,0,leather);box(elbow,.012,.033,.034,-.034,-.18,0,M.steel);}
  arms.push(arm);
   const leg=new THREE.Group();leg.position.set(side*.1,.93,0);body.add(leg);garment(leg,[[.039,.07,.082],[0,.098,.113],[-.094,.096,.111],[-.19,.088,.099],[-.32,.069,.08],[-.37,.073,.083],[-.39,.067,.075],[-.444,.064,.071]],pants);
  const knee=new THREE.Group();knees.push(knee);leg.add(knee);knee.position.y=-.43;
@@ -155,7 +167,7 @@ export function createPerson(role='traveller',female=false){
  for(let j=0;j<3;j++)beam(ankle,[-.031,-.048+j*.009,-.119+j*.024],[.031,-.048+j*.009,-.119+j*.024],.003,M.black);
  legs.push(leg);
  }
- if(role==='traveller'){
+ if(role==='traveller'&&look.pack!==false){
   const pack=mat(female?'#354347':'#67533d'),web=mat('#252623');
   fabric(pack,0);fabric(leather,3);
   rounded(body,.328,.414,.164,0,1.274,.193,pack,.064);
@@ -183,7 +195,24 @@ export function createPerson(role='traveller',female=false){
  if(role==='worker'){const helmet=mat("#e09b24",.54);sphere(body,0,1.794,0,.116,.06,.129,helmet);sphere(body,0,1.759,-.016,.126,.009,.15,helmet);for(const x of [-.12,.12])box(body,.035,.35,.013,x,1.25,-.135,M.white);}
  if(role==='priest'){const dhoti=cylinder(body,.2,.29,.75,0,.56,0,M.white,18);}
  if(role==='fisherman'){cylinder(body,.21,.24,.47,0,.71,0,mat('#557c8b'),16);}
- batchRigid(body,[...arms,...legs]);[...elbows,...knees,...ankles].forEach(j=>batchRigid(j,ankles.filter(a=>a.parent===j)));
+ let wrap;
+ if(mundu){
+  const cotton=fabric(mat('#e7dfca'),0),edge=look.border==='Gold'?M.gold:mat('#17483b');
+  wrap=new THREE.Group();body.add(wrap);
+  garment(wrap,[[.135,.235,.194],[.165,.238,.193],[.49,.224,.174],[.79,.215,.156],[.94,.207,.149],[.969,.203,.143],[.97,.18,.12]],cotton,36);
+  garment(wrap,[[.149,.241,.199],[.173,.242,.198]],edge,36);
+  for(const x of [.064,.082]){
+   const points=[[.14,-.19],[.49,-.17],[.79,-.152],[.96,-.141]];
+   for(let k=1;k<points.length;k++)beam(wrap,[x,...points[k-1]],[x,...points[k]],x<.07?.007:.003,edge);
+  }
+  for(const leg of legs)for(const o of leg.children)if(o.isMesh)o.visible=false;
+ }
+ batchRigid(body,[...arms,...legs,wrap]);[...elbows,...knees,...ankles].forEach(j=>batchRigid(j,ankles.filter(a=>a.parent===j)));
+ if(wrap){
+  for(const k of knees)for(const o of k.children)if(o.isMesh)o.visible=false;
+
+  wrap.name='mundu';
+ }
  // Legs bend at the knees when using a transit bench.
  const lap=new THREE.Group();lap.name='metro-lap';lap.visible=false;body.add(lap);
  for(const side of [-1,1]){
@@ -201,6 +230,7 @@ export function createPerson(role='traveller',female=false){
  const animate=(speed,time)=>{
    const effort=Math.min(1,speed/2.5),run=Math.min(1,Math.max(0,(speed-2.6)/2.5));
    const phase=time*8, swing=Math.sin(phase)*effort*(.4+.28*run);
+   if(wrap){wrap.visible=!lap.visible;wrap.scale.z=1+Math.abs(swing)*2.4;wrap.rotation.x=run*.145;}
    body.rotation.y=swing*.23;
    body.rotation.z=.032*effort*Math.cos(phase);
    // Tilt around hip height and compensate at the thighs to keep the stride grounded.

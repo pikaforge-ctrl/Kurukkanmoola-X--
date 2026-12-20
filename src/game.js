@@ -14,6 +14,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=city26';
 const worldBounds=WORLD_BOUNDS;
+import {wardrobe,outfit} from './wardrobe.js';
 import {createPerson,createVehicle,createAircraft} from './entities.js';
 import {createCombat} from './systems/combat.js';
 import {signalModels,headlamps} from './systems/street-lights.js';
@@ -235,7 +236,7 @@ async function refreshOnlinePlayers(){const data=await net('/api/players?self='+
 await Promise.all([loadPBR(renderer),initializePeople(),loadVehicles()]);
 const skyHDR=await new RGBELoader().loadAsync('./assets/textures/sky-hdri.hdr');skyHDR.mapping=THREE.EquirectangularReflectionMapping;const hdrPMREM=new THREE.PMREMGenerator(renderer);scene.environment.dispose();scene.environment=hdrPMREM.fromEquirectangular(skyHDR).texture;hdrPMREM.dispose();scene.environmentIntensity=.65;
 const kitAssets=await loadKitAssets(renderer);
-const world=createWorld(scene,{assets:kitAssets,renderer}),metro=createMetroInterior(scene,world.railway,createPerson),journey=createMetroJourney(world.railway),interiors=world.interiors,characters={male:createPerson('traveller'),female:createPerson('traveller',true)};
+const world=createWorld(scene,{assets:kitAssets,renderer}),metro=createMetroInterior(scene,world.railway,createPerson),journey=createMetroJourney(world.railway),interiors=world.interiors,characters={male:createPerson('traveller',false,outfit('male')),female:createPerson('traveller',true,outfit('female'))};
 const depot=terminal(scene,world,toast,spendMoney);
 // Fare marker for taxi/bus jobs: a floating gold ring over the current pickup
 // or drop-off point, shown only while the player is actively on that job.
@@ -585,6 +586,14 @@ function setQuality(q){quality=q;renderer.setPixelRatio(Math.min(devicePixelRati
 $('#quality').onchange=e=>setQuality(e.target.value);
 function setWeather(w){atmosphere=w;$('#weatherSelect').value=w;rain.visible=w==='rain';if(w==='night')time=21.5;else if(time>19||time<6)time=16.33;M.road.roughness=w==='rain'?.24:.92;M.road.metalness=w==='rain'?.18:0;world.roadMaterials.forEach(m=>{m.roughness=M.road.roughness;m.metalness=M.road.metalness;});$('#weather').textContent={sun:'Golden hour',cloud:'Overcast',rain:'Monsoon',night:'Night'}[w];$('#weatherIcon').textContent={sun:'☀',cloud:'☁',rain:'☂',night:'☾'}[w];}
 $('#weatherSelect').onchange=e=>setWeather(e.target.value);$('#timeToggle').onchange=e=>timeAdvances=e.target.checked;
+wardrobe(()=>character,(id,next)=>{
+ const old=characters[id],root=old.mesh;
+ next.mesh.visible=root.visible;
+ next.mesh.position.copy(root.position);next.mesh.quaternion.copy(root.quaternion);
+ if(seatedAvatar===root){poseRider(next.mesh,true);seatedAvatar=next.mesh}
+ root.removeFromParent();player.add(next.mesh);characters[id]=next;
+ root.traverse(o=>{if(o.isMesh)o.geometry.dispose()});
+});
 $('#characterSelect').onchange=e=>{characters[character].mesh.visible=false;character=e.target.value;characters[character].mesh.visible=!drivingPlane;};
 function updateLights(dt){
  if(!paused&&timeAdvances)time=(time+dt*.004)%24;
