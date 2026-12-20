@@ -331,6 +331,7 @@ function routePose(route,index,t,offset){
 function setupTrafficRoutes(){}
 setupTrafficRoutes();
 const SPAWN=PLAYER_SPAWN;const player=new THREE.Group();player.position.set(SPAWN.x,terrainHeight(SPAWN.x,SPAWN.z)+0.25,SPAWN.z);scene.add(player);for(const person of Object.values(characters)){player.add(person.mesh);person.mesh.visible=false;}let character='male';characters.male.mesh.visible=true;
+const stride=new THREE.Vector2();
 const externalCharacters={},externalVehicles=new Map(),externalNpcs=new Map();
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.10,.35,1.2);composer.addPass(bloom);composer.addPass(new OutputPass());
 const rainCount=1800,rainPositions=new Float32Array(rainCount*6);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n]=(Math.random()-.5)*90;rainPositions[n+1]=Math.random()*45;rainPositions[n+2]=(Math.random()-.5)*90;rainPositions[n+3]=rainPositions[n]+.12;rainPositions[n+4]=rainPositions[n+1]-.8;rainPositions[n+5]=rainPositions[n+2];}const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#c0d9de',transparent:true,opacity:.3,depthWrite:false}));scene.add(rain);rain.visible=false;
@@ -392,7 +393,7 @@ const signals = world.trafficSys?.signals?.heads
 const headlights = headlamps(scene);
 const canFight=()=>!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!journey.state.aboard&&!journey.state.lift;
 combat=createCombat({
- scene,world,player,person:()=>characters[character],createVehicle,createPerson,box,sign,height:driveHeight,toast,
+ scene,world,player,person:()=>characters[character],playerBlocked:blocked,createVehicle,createPerson,box,sign,height:driveHeight,toast,
  solid:(x,z,r)=>world.collision.circleHits(x,z,r)||isWater(x,z),
  respawn:()=>{player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y+.18,SAFE_SPAWN.z);verticalSpeed=0;keys.clear();}
 });
@@ -576,7 +577,7 @@ window.addEventListener('keydown',e=>{
  if(paused)return;keys.add(k);
  if((k==='KeyJ'||k==='KeyK')&&canFight())combat.attack(k==='KeyJ'?'punch':'kick');
  if(k==='KeyE')enterExit();if(k==='KeyB'&&!shop.active)shop.navigate();if(k==='KeyF'&&!shop.active)interact();if(k==='KeyM')openDialog('fullMap');if(k==='KeyV')openDialog('garage');if(k==='KeyH')document.body.classList.toggle('hide-hud');if(k==='KeyT'){const list=['sun','cloud','rain','night'];setWeather(list[(list.indexOf(atmosphere)+1)%4]);}if(k==='KeyC'){firstPerson=!firstPerson;toast(firstPerson?'First-person camera':'Third-person camera');}
- if(k==='Space'&&!driving&&!drivingPlane&&player.position.y<driveHeight(player.position.x,player.position.z)+.22)verticalSpeed=5;
+ if(k==='Space'&&!driving&&!drivingPlane&&verticalSpeed===0&&player.position.y<driveHeight(player.position.x,player.position.z)+.22)verticalSpeed=5;
 });window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();if(started&&!dialogs.some(d=>d.open))openDialog('pause');});document.addEventListener('visibilitychange',syncPause);
 renderer.domElement.addEventListener('pointerdown',e=>{if(paused)return;dragging=true;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||paused)return;orbit-=e.movementX*.004;pitch=clamp(pitch+e.movementY*.003,-.12,.85);});renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();camDistance=clamp(camDistance+e.deltaY*.008,3,24);},{passive:false});renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function setQuality(q){quality=q;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='high'?1.25:q==='medium'?.9:.75));renderer.shadowMap.enabled=q!=='low';const shadowSize=q==='high'?1536:q==='medium'?1024:512;sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=false;$('#quality').value=q;}
@@ -617,6 +618,7 @@ function updatePlayer(dt){
   }
   return;
  }
+ if(drivingPlane||driving)stride.set(0,0);
  if(drivingPlane){updatePlane(dt);return;}
  if(!driving){const py=player.position.y,pu=world.collision.pushOut(player.position.x,player.position.z,.3,py-.3,py+1.7);if(pu.hit){player.position.x=pu.x;player.position.z=pu.z;}}
  const forward=keys.has('KeyW')||keys.has('ArrowUp'),backward=keys.has('KeyS')||keys.has('ArrowDown'),left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');
@@ -632,10 +634,19 @@ function updatePlayer(dt){
   if(!dragging)orbit+=Math.atan2(Math.sin(v.mesh.rotation.y-orbit),Math.cos(v.mesh.rotation.y-orbit))*(1-Math.exp(-3*dt));externalVehicles.get(v)?.update(dt,'drive');
  }else{
   const x=(right?1:0)-(left?1:0),z=(backward?1:0)-(forward?1:0),len=Math.hypot(x,z),speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?5.6:2.6;
-  if(len){const dx=(Math.cos(orbit)*x+Math.sin(orbit)*z)/len,dz=(-Math.sin(orbit)*x+Math.cos(orbit)*z)/len;const before=player.position.clone();moveWithCollision(player.position,dx*speed*dt,dz*speed*dt,(a,b)=>blocked(a,b));currentSpeed=player.position.distanceTo(before)/dt;const target=Math.atan2(-dx,-dz);player.rotation.y+=Math.atan2(Math.sin(target-player.rotation.y),Math.cos(target-player.rotation.y))*(1-Math.exp(-14*dt));}else currentSpeed=0;
+  const pace=combat.state.attack?.kind==='kick'?.12:combat.state.attack?.55:1;
+  const goal=new THREE.Vector2(x,z).normalize().rotateAround({x:0,y:0},-orbit).multiplyScalar(speed*pace);
+  stride.add(goal.sub(stride).clampLength(0,dt*(len?19:28)));
+  const before=player.position.clone();
+  moveWithCollision(player.position,stride.x*dt,stride.y*dt,(a,b)=>blocked(a,b));
+  currentSpeed=player.position.distanceTo(before)/Math.max(.0001,dt);
+  if(len&&!combat.state.attack){
+    const target=Math.atan2(-stride.x,-stride.y);
+    player.rotation.y+=Math.atan2(Math.sin(target-player.rotation.y),Math.cos(target-player.rotation.y))*(1-Math.exp(-14*dt));
+  }
   const escalator=world.railway.escalatorAt(player.position);
   if(escalator)moveWithCollision(player.position,escalator.x*dt*.85,escalator.z*dt*.85,(a,b)=>blocked(a,b));
-  verticalSpeed-=12*dt;const groundY=metro.state.active?metro.floorY:interiors.active?interiors.floorY:Math.max(driveHeight(player.position.x,player.position.z),world.railway.floorAt(player.position.x,player.position.z,player.position.y));const targetGround=groundY+.18;player.position.y=Math.max(targetGround,player.position.y+verticalSpeed*dt);if(player.position.y<=targetGround+.001)verticalSpeed=0;walkPhase+=dt*(currentSpeed>3?1.5:1);characters[character].animate(currentSpeed,walkPhase);externalCharacters[character]?.update(dt,player.position.y>groundY+.3?'jump':currentSpeed>3?'run':currentSpeed>.1?'walk':'idle');
+  verticalSpeed-=12*dt;const groundY=metro.state.active?metro.floorY:interiors.active?interiors.floorY:Math.max(driveHeight(player.position.x,player.position.z),world.railway.floorAt(player.position.x,player.position.z,player.position.y));const targetGround=groundY+(canFight()?0:.18);player.position.y=Math.max(targetGround,player.position.y+verticalSpeed*dt);if(player.position.y<=targetGround+.001)verticalSpeed=0;walkPhase+=dt*(currentSpeed<.1?1:Math.min(1.55,currentSpeed*.43));characters[character].animate(currentSpeed,walkPhase);externalCharacters[character]?.update(dt,player.position.y>groundY+.3?'jump':currentSpeed>3?'run':currentSpeed>.1?'walk':'idle');
  }
 }
 function updateTraffic(dt){

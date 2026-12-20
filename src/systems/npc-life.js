@@ -66,7 +66,7 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
     const q = walkerPos(p, tmp), m = p.mesh.position, hx = q.x - m.x, hz = q.z - m.z, hl = Math.hypot(hx, hz);
     if (collision.circleHits(q.x, q.z, .28)) { p.dir = -p.dir; return; }   // never walk through a solid; turn around
     m.x = q.x; m.z = q.z; m.y = surfaceHeight(q.x, q.z); if (hl > .001) p.mesh.rotation.y += wrap(faceYaw(hx / hl, hz / hl) - p.mesh.rotation.y) * Math.min(1, dt * 6);
-    p.phase += dt * p.speed * 2.6; p.animate(p.speed, p.phase); if (R() < dt * .06) p.pause = R.range(2.5, 7);
+    p.phase += dt * p.speed * .48; p.animate(p.speed, p.phase); if (R() < dt * .06) p.pause = R.range(2.5, 7);
   }
 
   /* ---- pooled zebra-crossing pedestrians: wait for a gap, then cross ---- */
@@ -82,7 +82,7 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
   function stepCrosser(p, dt) {
     const c = p.c, m = p.mesh.position;
     if (p.state === 'wait') { p.wait += dt; p.animate(0, p.phase); if (gapClear(c) || p.wait > 14) p.state = 'cross'; return; }
-    p.t += p.speed * dt; const k = p.t - p.half, x = c.x + p.ax * k, z = c.z + p.az * k; m.x = x; m.z = z; m.y = surfaceHeight(x, z); p.phase += dt * p.speed * 2.6; p.animate(p.speed, p.phase);
+    p.t += p.speed * dt; const k = p.t - p.half, x = c.x + p.ax * k, z = c.z + p.az * k; m.x = x; m.z = z; m.y = surfaceHeight(x, z); p.phase += dt * p.speed * .48; p.animate(p.speed, p.phase);
     if (p.t > p.half * 2) { p.active = false; p.mesh.visible = false; m.set(0, -1000, 0); }
   }
 
@@ -99,7 +99,7 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
     p.life += dt; if (p.life > 24) { removeEjected(p); return; }
     const sp = p.life < 7 ? 3.7 : 1.3, m = p.mesh.position; let nx = m.x + p.dx * sp * dt, nz = m.z + p.dz * sp * dt;
     if (collision.circleHits(nx, nz, .3)) { const a = (R() < .5 ? 1 : -1) * 1.1, c = Math.cos(a), s = Math.sin(a), ox = p.dx; p.dx = ox * c - p.dz * s; p.dz = ox * s + p.dz * c; nx = m.x; nz = m.z; }
-    m.x = nx; m.z = nz; m.y = surfaceHeight(nx, nz); p.mesh.rotation.y += wrap(faceYaw(p.dx, p.dz) - p.mesh.rotation.y) * Math.min(1, dt * 8); p.phase += dt * sp * 2.6; p.animate(sp, p.phase);
+    m.x = nx; m.z = nz; m.y = surfaceHeight(nx, nz); p.mesh.rotation.y += wrap(faceYaw(p.dx, p.dz) - p.mesh.rotation.y) * Math.min(1, dt * 8); p.phase += dt * sp * .48; p.animate(sp, p.phase);
   }
 
   let spawnT = 0;

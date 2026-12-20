@@ -84,3 +84,29 @@ test('A responding officer stops an armed attacker',()=>{
   assert.ok(n.reaction.down>0);
   assert.equal(n.gun.visible,false);
 });
+test('A player can sidestep an NPC punch after windup starts',()=>{
+  const {combat,tick,n,player}=setup(()=>.6);
+  combat.attack('punch');
+  for(let i=0;i<40&&!n.reaction?.action;i++)tick(1);
+  assert.equal(n.reaction.action.kind,'punch');
+  player.position.x=2;
+  tick(9);
+  assert.equal(combat.state.health,100);
+});
+test('NPC follows a punch with a stronger kick and knockback',()=>{
+  const {combat,tick,n,player}=setup(()=>.6);
+  combat.attack('punch');
+  for(let i=0;i<70&&n.reaction?.action?.kind!=='kick';i++)tick(1);
+  assert.equal(n.reaction.action.kind,'kick');
+  assert.equal(combat.state.health,92);
+  const z=player.position.z;
+  tick(8);
+  assert.equal(combat.state.health,80);
+  assert.ok(player.position.z>z);
+});
+test('Moving away during player kick windup avoids contact',()=>{
+  const {combat,tick,n}=setup();
+  combat.attack('kick');tick(3);
+  n.mesh.position.z=-3;tick(12);
+  assert.ok(!n.reaction);
+});

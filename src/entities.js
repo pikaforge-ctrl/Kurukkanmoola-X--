@@ -107,10 +107,22 @@ export function createVehicle(type='hatch',color){
 export function createPerson(role='traveller',female=false){
  const root=new THREE.Group(),body=new THREE.Group();root.add(body);const skin=mat('#a57653',.78),hair=mat('#191d19',.92),shirt=mat(female?'#833e32':role==='traveller'?'#4a5641':role==='police'||role==='driver'?'#a79a71':role==='worker'?'#cf7138':role==='doctor'?'#e2e1d8':role==='student'?'#bdc5b8':role==='fisherman'?'#ddd7c1':'#637e77'),pants=mat(role==='police'?'#8d8262':role==='priest'?'#ded9c9':'#303b38');
  garment(body,[[.96,.17,.115],[1.02,.182,.13],[1.14,.19,.132],[1.3,.218,.137],[1.41,.232,.13],[1.47,.19,.115],[1.505,.078,.067]],shirt);sphere(body,0,.95,0,.185,.14,.125,pants);cylinder(body,.054,.065,.09,0,1.54,0,skin);detailedHead(body,skin,hair,female);
- const arms=[],legs=[];
+ 
+ const arms=[],legs=[],elbows=[],knees=[],ankles=[];
+ const style=role==='worker'?1.12:role==='student'?.9:female?.94:1;
+ body.scale.x=style;
+ if(role==='resident'||role==='pedestrian'||role==='walker')shirt.color.set(['#416477','#834e39','#667748','#87495e'][root.id%4]);
+ 
  for(const side of [-1,1]){
-  const arm=new THREE.Group();arm.position.set(side*.24,1.44,0);body.add(arm);garment(arm,[[-.035,.061,.067],[-.1,.075,.07],[-.2,.062,.061],[-.31,.05,.052]],shirt);sphere(arm,side*.035,-.4,0,.055,.12,.058,skin);sphere(arm,side*.035,-.53,-.01,.046,.073,.038,skin);arms.push(arm);
-  const leg=new THREE.Group();leg.position.set(side*.105,.93,0);body.add(leg);garment(leg,[[0,.087,.086],[-.15,.085,.087],[-.35,.068,.072],[-.45,.061,.065],[-.6,.063,.067],[-.79,.046,.053]],pants);rounded(leg,.15,.105,.29,0,-.855,-.058,M.white,.04);box(leg,.154,.03,.29,0,-.9,-.059,M.black);for(let j=0;j<4;j++)beam(leg,[-.046,-.799,-.13+j*.035],[.046,-.799,-.13+j*.035],.004,M.black);legs.push(leg);
+  const arm=new THREE.Group();arm.position.set(side*.24,1.44,0);body.add(arm);garment(arm,[[-.035,.061,.067],[-.1,.075,.07],[-.2,.062,.061],[-.31,.05,.052]],shirt);const elbow=new THREE.Group();arm.add(elbow);elbows.push(elbow);elbow.position.y=-.295;
+ sphere(elbow,0,-.105,0,.055,.15,.058,skin);
+ sphere(elbow,0,-.263,-.01,.052,.076,.05,skin);
+ sphere(elbow,-side*.039,-.25,-.035,.025,.046,.025,skin);arms.push(arm);
+  const leg=new THREE.Group();leg.position.set(side*.105,.93,0);body.add(leg);garment(leg,[[0,.087,.086],[-.15,.085,.087],[-.35,.068,.072],[-.45,.061,.065]],pants);
+ const knee=new THREE.Group();knees.push(knee);leg.add(knee);knee.position.y=-.43;
+ sphere(knee,0,0,0,.063,.068,.068,pants);
+ garment(knee,[[0,.061,.065],[-.17,.063,.067],[-.36,.046,.053]],pants);const ankle=new THREE.Group();ankles.push(ankle);knee.add(ankle);ankle.position.y=-.37;
+ rounded(ankle,.15,.105,.29,0,-.055,-.058,M.white,.04);box(ankle,.154,.03,.29,0,-.10,-.059,M.black);for(let j=0;j<4;j++)beam(ankle,[-.046,.001,-.13+j*.035],[.046,.001,-.13+j*.035],.004,M.black);legs.push(leg);
  }
  if(role==='traveller'){
   // White inner tee, jacket opening, canvas backpack, shoulder straps and pockets.
@@ -122,7 +134,7 @@ export function createPerson(role='traveller',female=false){
  if(role==='worker'){sphere(body,0,1.83,0,.151,.071,.145,M.gold);for(const x of [-.12,.12])box(body,.035,.35,.013,x,1.25,-.135,M.white);}
  if(role==='priest'){const dhoti=cylinder(body,.2,.29,.75,0,.56,0,M.white,18);}
  if(role==='fisherman'){cylinder(body,.21,.24,.47,0,.71,0,mat('#557c8b'),16);}
- batchRigid(body,[...arms,...legs]);arms.forEach(a=>batchRigid(a));legs.forEach(l=>batchRigid(l));
+ batchRigid(body,[...arms,...legs]);[...elbows,...knees,...ankles].forEach(j=>batchRigid(j,ankles.filter(a=>a.parent===j)));
  // Legs bend at the knees when using a transit bench.
  const lap=new THREE.Group();lap.name='metro-lap';lap.visible=false;body.add(lap);
  for(const side of [-1,1]){
@@ -136,8 +148,25 @@ export function createPerson(role='traveller',female=false){
  batchRigid(lap);
  arms.forEach((a,i)=>a.name='metro-arm'+i);
  legs.forEach((l,i)=>l.name='metro-leg'+i);
- const animate=(speed,time)=>{const amplitude=Math.min(speed/4,1)*.6;legs[0].rotation.x=Math.sin(time*8)*amplitude;legs[1].rotation.x=-legs[0].rotation.x;arms[0].rotation.x=-legs[0].rotation.x*.75;arms[1].rotation.x=-legs[1].rotation.x*.75;body.position.y=Math.abs(Math.sin(time*8))*amplitude*.035;};
- return {mesh:root,visual:body,arms,legs,animate,role};
+
+ const animate=(speed,time)=>{
+   const effort=Math.min(1,speed/2.5),run=Math.min(1,Math.max(0,(speed-2.6)/2.5));
+   const phase=time*8, swing=Math.sin(phase)*effort*(.4+.28*run);
+   body.rotation.y=swing*.23;
+   body.rotation.z=.032*effort*Math.cos(phase);
+   body.position.z=-run*.085;
+   body.position.y=-.014+.003*Math.sin(time*2.4)-.39*swing*swing+.055*run;
+   for(let i=0;i<2;i++){
+     const side=i?1:-1, lift=Math.max(0,-side*Math.cos(phase))*effort;
+     const bend=.07*effort+lift*(.56+.67*run);
+     legs[i].rotation.set(-side*swing+bend*.48,0,0);
+     knees[i].rotation.x=-bend;
+     ankles[i].rotation.x=side*swing+bend*.52-lift*(.35+.35*run);
+     arms[i].rotation.set(side*swing*.81-.13-.36*run,0,side*.065);
+     elbows[i].rotation.x=.24+effort*.23+run*.8;
+   }
+ };
+ return {mesh:root,visual:body,arms,legs,knees,elbows,ankles,animate,role};
 }
 function aircraftLabelTexture(text){
  const c=document.createElement('canvas'); c.width=512; c.height=96; const ctx=c.getContext('2d');
