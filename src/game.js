@@ -1,4 +1,4 @@
-import {identity,setupAccount} from './account.js'
+import {identity,secret} from './account.js'
 import {district} from './district.js';
 import {retail} from './retail.js';
 import {createBirds} from './birds.js';
@@ -34,7 +34,18 @@ const missionCompleted=new Set(Array.isArray(savedMissionState.completed)?savedM
 const missionProgress=savedMissionState.progress&&typeof savedMissionState.progress==='object'?savedMissionState.progress:{};
 let activeMissionId=missions.some(m=>m.id===savedMissionState.active&&!missionCompleted.has(m.id))?savedMissionState.active:null;
 const $=s=>document.querySelector(s),scene=new THREE.Scene();scene.background=new THREE.Color('#b5c5bc');scene.fog=new THREE.FogExp2('#b5c5bc',.000012);
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',stencil:false,depth:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;$('#world').appendChild(renderer.domElement);
+function startGraphics(){
+ for(const powerPreference of ['default','low-power','high-performance']){
+  const canvas=document.createElement('canvas')
+  const options={antialias:false,powerPreference,stencil:false,depth:true,alpha:false}
+  try{
+   const context=canvas.getContext('webgl2',options)
+   if(context && !context.isContextLost())return new THREE.WebGLRenderer({...options,canvas,context})
+  }catch(error){console.warn('Graphics initialization failed',error)}
+ }
+ throw Error('WebGL 2 unavailable')
+}
+const renderer=startGraphics();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;$('#world').appendChild(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(53,innerWidth/innerHeight,.15,16000);camera.position.set(35,90,-24);
 const sky=new Sky();sky.scale.setScalar(4000);scene.add(sky);sky.material.uniforms.turbidity.value=3.5;sky.material.uniforms.rayleigh.value=2.5;sky.material.uniforms.mieCoefficient.value=.004;sky.material.uniforms.mieDirectionalG.value=.83;
 const sun=new THREE.DirectionalLight('#ffe0b0',3.2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-120,right:120,top:120,bottom:-120,near:1,far:900});sun.shadow.bias=-.00035;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
@@ -248,9 +259,7 @@ const depot=terminal(scene,world,toast,spendMoney);
 // Fare marker for taxi/bus jobs: a floating gold ring over the current pickup
 // or drop-off point, shown only while the player is actively on that job.
 const fareMarker=(()=>{const g=new THREE.Group();const ring=new THREE.Mesh(new THREE.RingGeometry(2.6,3.3,32),new THREE.MeshBasicMaterial({color:'#ffce6b',transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;g.add(ring);g.visible=false;scene.add(g);return g;})();
-const accountKey='kx-account-secret'
-const secret=identity.name?undefined:localStorage.getItem(accountKey)||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
-if(secret)localStorage.setItem(accountKey,secret)
+
 const initial=money
 let estate={},inside='',registry={},queue=Promise.resolve()
 let progressVersion,saveTimer
@@ -816,7 +825,7 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  if(performance.now()>toastUntil)$('#toast').hidden=true;
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);}window.addEventListener('resize',resize);
-setQuality('medium');setWeather('sun');
+const preset=renderer.getContext().getContextAttributes()?.powerPreference==='low-power'?'low':'medium';$('#quality').value=preset;setQuality(preset);setWeather('sun');
 // Load authored GLBs only when supplied in the manifest; failures leave playable fallbacks.
 loadModelManifest().then(async m=>{manifest=m;for(const key of ['male','female'])try{externalCharacters[key]=await mountModel(m.characters?.[key],characters[key].mesh,characters[key].visual,1.93);}catch(e){console.warn('Character fallback retained:',e);toast('A custom character could not load; the built-in model is active.');}
  for(const v of world.parked)if(m.vehicles?.[v.kind])try{const model=await mountModel(m.vehicles[v.kind],v.mesh,v.visual,Math.max(1.6,v.kind.includes('bus')?3:1.6));externalVehicles.set(v,model);}catch(e){console.warn('Vehicle fallback retained:',v.kind,e);}
@@ -839,7 +848,7 @@ document.addEventListener('pointerdown',()=>{if(!started)startMusic();},{passive
 startMusic();
 $('#playerName').value=playerName;
 $('#genderSelect').value=playerGender;
-setupAccount(secret,()=>bank('sync'));$('#play').disabled=false;$('#play').textContent='Enter Kurukkanmoola X →';
+$('#play').disabled=false;$('#play').textContent='Enter Kurukkanmoola X →';
 setInterval(()=>{if(started){syncOnline();}else{startMusic();}},1000);
 setInterval(()=>{if($('#leaderboard').open)refreshLeaderboard();},3000);
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;toast('Graphics context lost. Reload the page to restart.');});

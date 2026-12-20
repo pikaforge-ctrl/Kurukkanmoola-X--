@@ -68,8 +68,27 @@
 #accountError{color:#ffb59d}
 #submitAccount{width:100%}
 #start{overflow-y:auto}
+#start .intro h2{font-size:min(6.3vw,86px);white-space:nowrap;letter-spacing:-.045em}
+#start #loadError:not([hidden]){position:static;max-width:620px;margin:12px 0;padding:12px;line-height:1.45}
+#start:has(#loadError:not([hidden])){display:flex;flex-direction:column;align-items:flex-start;justify-content:safe center}
+#start:has(#loadError:not([hidden])) .intro-bottom{display:none}
 </style>
 <script type="module">
-import('./src/game.js?v=accounts27').catch(error=>{console.error(error);document.querySelector('#loadError').hidden=false;document.querySelector('#loadError').textContent='The game could not start: '+error.message+'. Start the game with START-WINDOWS.bat (or START-LAN.bat for another device on the same Wi-Fi).';document.querySelector('#play').textContent='Unable to start';});
+const play=document.querySelector('#play'),notice=document.querySelector('#loadError')
+try{
+ await import('./src/account.js')
+ await import('./src/game.js?v=graphics28')
+}catch(error){
+ console.error(error)
+ const graphics=/WebGL|graphics context/i.test(error.message)
+ if(document.querySelector('#who').textContent.includes('Checking'))document.querySelector('#who').textContent='Account check failed'
+ notice.hidden=false
+ notice.textContent=graphics
+  ? 'WebGL 2 is unavailable. Close other game tabs, enable graphics acceleration in your browser settings, then restart the browser. You can still register or sign in here.'
+  : 'Startup failed. Check your connection and try again. '+error.message
+ play.disabled=false
+ play.textContent=graphics?'Retry graphics':'Retry startup'
+ play.onclick=()=>location.reload()
+}
 </script>
 <button hidden id="phoneKey">P · Phone</button><dialog id="mobile"></dialog><dialog id="districtPanel"></dialog><button id="districtKey" hidden>L · District</button></body></html>

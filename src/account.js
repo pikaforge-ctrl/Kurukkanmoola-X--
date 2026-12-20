@@ -57,3 +57,15 @@ export function setupAccount(secret,sync){
     finally{el('submitAccount').disabled=false}
   }
 }
+
+const accountKey='kx-account-secret'
+export const secret=identity.name?undefined:localStorage.getItem(accountKey)||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+if(secret)localStorage.setItem(accountKey,secret)
+
+// Link the guest even when the 3D renderer cannot start. Existing cloud state wins.
+setupAccount(secret,async()=>{
+ const saved=JSON.parse(localStorage.getItem('kurukkanmoola-x-mission-jobs-v1')||'{}')||{}
+ const visited=JSON.parse(localStorage.getItem('perunna-v2-progress')||'[]')
+ return api('economy',{action:'sync',secret,initial:Number(localStorage.getItem('kurukkanmoola-x-money'))||0,
+  progress:{completed:saved.completed||[],missions:saved.progress||{},active:saved.active||null,visited}})
+})
