@@ -326,5 +326,5 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
     if(!state.health){reset();respawn();toast("Recovered in town · Health restored")}
     else toast("Attacked by a "+kind+" · −"+damage+" HP");
   }
-  return {state,attack,update,reset,wildlifeHit,officers,get patrol(){return patrol;}};
+  return {report(){if(!state.wanted)dispatch();state.wanted=Math.min(105,state.wanted+35)},state,attack,update,reset,wildlifeHit,officers,get patrol(){return patrol;}};
 }

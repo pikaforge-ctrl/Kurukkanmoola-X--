@@ -211,7 +211,7 @@ const server = createServer(async (req, res) => {
         players: [...players.values()]
           .filter(p => p.id !== self),
 
-        messages: messages.get(self) || []
+        serverTime: Date.now(),messages: messages.get(self) || []
       });
     }
 
@@ -246,11 +246,13 @@ const server = createServer(async (req, res) => {
         });
       }
 
+      const signal=['ring','end'].includes(m.signal)&&/^[0-9a-f]{32}$/.test(m.team)?m.signal:null
+      if(!signal&&!String(m.text||'').trim())return json(res,400,{ok:false})
       const arr = messages.get(m.to) || [];
 
       arr.push({
         from: m.from,
-        text: String(m.text || '').slice(0, 160),
+        ...(signal?{signal,team:m.team}:{text:String(m.text).slice(0,160)}),
         fromName: players.get(m.from)?.name || 'Player',
         time: Date.now()
       });

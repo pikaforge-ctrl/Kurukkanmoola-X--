@@ -16,6 +16,7 @@ const starters=[...prices.keys()].filter(k=>k.startsWith('House ')&&prices.get(k
 export function economy(path,now=Date.now){
  const db=new DatabaseSync(path)
  db.exec(`PRAGMA busy_timeout=5000;
+ CREATE TABLE IF NOT EXISTS district(account TEXT PRIMARY KEY,data TEXT);
  CREATE TABLE IF NOT EXISTS wallets(account TEXT PRIMARY KEY,balance INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS deeds(property TEXT PRIMARY KEY,owner TEXT NOT NULL,sales INTEGER DEFAULT 0,wages INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS receipts(account TEXT,nonce TEXT,PRIMARY KEY(account,nonce));`)
@@ -35,6 +36,7 @@ export function economy(path,now=Date.now){
   const ownerOf=k=>get('SELECT owner FROM deeds WHERE property=?',k)?.owner
   const listed=k=>prices.has(k)&&(!ownerOf(k)||!!get('SELECT property FROM resale WHERE property=?',k))
   const access=k=>k?.startsWith('House ')&&prices.has(k)&&(ownerOf(k)===me||listed(k)&&(live(me)||passes.get(k)?.get(me)>now()&&!!broker(k)&&agents.get(broker(k)).inside===k))
+  const life=JSON.parse(get('SELECT data FROM district WHERE account=?',me)?.data||'null')||{cash:0,debt:0,due:0,shops:[0,0],day:1,ms:0,last:0,rank:0,fine:0}
   function apply(){
    if(action==='sync'){
     if(q.firstDone&&!get('SELECT account FROM rewards WHERE account=?',me)){
@@ -49,6 +51,25 @@ export function economy(path,now=Date.now){
    }
    if(typeof nonce!=='string'||nonce.length>100)return 'Missing receipt'
    if(!run('INSERT OR IGNORE INTO receipts VALUES(?,?)',me,nonce).changes)return 'Already processed'
+   if(action==='district'){
+    const {op,i}=q
+    const pay=(n,f)=>{if(balance()<n)return 'Insufficient funds';add(me,-n);f()}
+    if(op==='fit'&&typeof q.model==='string'&&/^[a-z0-9_-]{1,32}$/i.test(q.model)&&Number.isInteger(i)&&i>=0&&i<5){
+     const garage=life.garage??={}
+     const id='vehicle-'+q.model
+     if(garage[id]?.includes(i))return 'Already installed'
+     return pay(25,()=>{(garage[id]??=[]).push(i)})
+    }
+    if(op==='loan'&&!life.debt){life.debt=550;add(me,500);return}
+    if(op==='emi'&&life.debt)return pay(110,()=>{life.debt-=110;life.due=Math.max(0,life.due-110)})
+    if(op==='withdraw')return pay(50,()=>life.cash+=50)
+    if(op==='deposit'&&life.cash>=50){life.cash-=50;add(me,50);return}
+    if(op==='ticket'){life.fine+=60;return}
+    if(op==='fine'&&life.fine)return pay(life.fine,()=>life.fine=0)
+    if(op==='patrol'&&!life.fine){add(me,Math.min(300,120+life.rank*20));life.rank++;return}
+    if(op==='shop'&&(i===0||i===1)&&life.shops[i]<2)return pay(life.shops[i]?150:350,()=>life.shops[i]++)
+    return 'Service unavailable'
+   }
    if(action==='agent'){
     if(shifts.has(me))return 'Finish your market shift'
     agents.set(me,{last:now(),time:0});return
@@ -139,9 +160,19 @@ export function economy(path,now=Date.now){
     a.inside=q.inside;a.time+=t-a.last;a.last=t
     if(a.time>=250000){a.time-=250000;add(me,40)}
    }
+   const stamp=now()
+   if(life.last && stamp-life.last<15000)life.ms+=Math.max(0,stamp-life.last)
+   life.last=stamp
+   if(life.ms>=600000){
+    life.ms-=600000;life.day++
+    add(me,life.shops.reduce((a,b)=>a+[0,65,145][b],0))
+    life.due=Math.min(life.debt,life.due+110)
+    if(life.due&&balance()>=110){add(me,-110);life.due-=110;life.debt-=110}
+   }
    const error=apply()
+   run('INSERT OR REPLACE INTO district VALUES(?,?)',me,JSON.stringify(life))
    const deeds=Object.fromEntries(db.prepare('SELECT * FROM deeds').all().map(r=>[r.property,r.owner===me?{sales:r.sales,wages:r.wages}:'sold']))
-   const result={error,balance:balance(),deeds,gift:resultGift,agent:live(me),code:me.slice(0,10),
+   const result={error,life,balance:balance(),deeds,gift:resultGift,agent:live(me),code:me.slice(0,10),
     resale:db.prepare('SELECT property FROM resale').all().map(r=>r.property),
     reps:Object.fromEntries([...brokers].filter(([k])=>broker(k)).map(([k,a])=>[k,a===me?'You':'Agent'])),
     allowed:typeof q.inside==='string'?!!access(q.inside):true}

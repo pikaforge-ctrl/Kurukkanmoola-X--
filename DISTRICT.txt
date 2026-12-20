@@ -1,0 +1,21 @@
+KURUKKANMOOLA X  /  DISTRICT
+Use Node 24 and START-WINDOWS.bat. Keep the server running.
+To keep existing accounts use the same server database (default one directory above the game), browser and localhost port. Back up your database before upgrading.
+
+L opens District. Stop at the marked destination and use L again for each action. Choose Show route to restore a shift marker. V locates vehicles. E enters or exits. T cycles weather.
+Police posts enforce 40 km/h. Pay tickets in Bank & shops. Promotions at 3 and 6 patrols.
+Use a KSRTC ordinary or Swift for either line. Choose boarding counts at each stop and finish in the same bus. Fares pay at the terminus.
+A Traveller van becomes an ambulance during a medical shift. Stop by the hospital for treatment. Approach food pickups and doorsteps within 6 m.
+Rain floods the marked rescue road. Observe the elephant for five seconds from 9–38 m before filing your report.
+Business days run for ten connected minutes independent of sunlight. The wallet funds simulated UPI purchases. ATM cash is a separate reserve. Shop income is net of staffing. Loans collect one instalment each business day when funds allow.
+The account saves district finances and patrols. Garage parts are permanently saved per account and vehicle model, including replacement vehicles. Previous session-only modifications did not have a saved record. Shifts, weather and crossing events are local to this session. Garage changes are cosmetic and appearance varies by model. Farming, patient transport and passenger handling use waypoint actions. Intended for trusted players like the original client-reported job payouts.
+
+P opens your phone. Change handset selects Manga MPhone 18 Pro, Kili Max or Chakka. Your browser remembers your choice.
+Calls sends a voice invitation to a selected online player. Both players choose Join voice and allow microphone access on localhost or HTTPS. Hold B to speak. Use Voice and Disconnect to hang up. Invitations expire after 45 seconds. Messages uses the private multiplayer inbox.
+GPS marks landmarks. Jobs books shifts. Banking opens the district ledger. Garage opens upgrades and hospital care.
+
+VOICE AND MESSAGES UPDATE
+Run the updated server and reload both clients. Use the same server for both players. For microphone access, use localhost or HTTPS. Plain HTTP on another device's LAN address may block the microphone.
+Open P, Calls and select an online player. Choose Join voice. The recipient opens P, answers and chooses Join voice. Allow microphone access. Close menus and hold B to speak. Use the voice status button and Disconnect to end both sides. Keep both games visible. Hidden tabs disconnect voice.
+Messages are temporary. The game is intended for trusted players. Separate tabs have separate multiplayer player IDs, while your saved district wallet remains tied to the browser account.
+The two-player browser check used synthetic tones instead of physical microphone and speaker hardware. English and Malayalam messages, ringing, answering, audio in each direction, disconnect and a subsequent message passed.

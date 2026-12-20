@@ -145,6 +145,7 @@ export function forestLife({clear,collision,field,oval,pose}){
    if(dt>0)hunt(a,dt,t,p);
    drawPredator(a);
   }
+  if(player.crossing && Math.hypot(player.crossing.x-p.x,player.crossing.z-p.z)<150)drawElephant(player.crossing,t);
   for(const a of elephants){
    if(dt>0)visit(a,dt);
    if(Math.hypot(a.x-p.x,a.z-p.z)<230)drawElephant(a,t);

@@ -34,3 +34,19 @@
 #alertState:not(:empty){color:#ffad95;font-size:11px;letter-spacing:1px;font-weight:700;margin-bottom:10px}
 #damage{pointer-events:none;position:fixed;inset:0;opacity:0;box-shadow:inset 0 0 120px 32px #ff2929}
 @media(max-width:1150px){#keys{gap:8px;flex-wrap:wrap}}
+#districtKey{position:fixed;top:16%;left:50%;transform:translateX(-50%);z-index:6;background:#0a292be8;color:#ffe5a3;border:1px solid #ffffff44;font-size:13px;padding:8px 15px;border-radius:20px}
+#districtPanel{width:min(470px,90vw);max-height:80vh;overflow:auto;background:#0b2326;color:#faefd8;padding:22px;border:1px solid #617574;border-radius:18px}
+#districtPanel p{font-size:14px;color:#e9cb8b;line-height:1.6}
+#districtPanel button:not(.close){display:block;width:100%;text-align:left;margin:5px 0;background:#17383b;color:white;border:1px solid #ffffff22;padding:11px;border-radius:8px}
+#districtPanel button:is(.tab,.selected){display:inline-block;width:auto;font-size:12px}
+#districtPanel button.selected,#districtPanel button:hover:enabled{background:#267c67}
+#districtPanel button:disabled{opacity:.5}
+#phoneKey{position:fixed;right:18px;top:22%;z-index:7;color:white;background:#102e38;border:1px solid #ffffff45;border-radius:22px;padding:10px 16px}
+#mobile{width:min(344px,92vw);height:min(625px,88vh);box-sizing:border-box;overflow:auto;padding:22px 17px;border:7px solid #10171c;border-radius:37px;color:#fff;background:radial-gradient(ellipse at 100% 6%,#ffffff30,transparent 47%),linear-gradient(155deg,var(--shell),#101f29);box-shadow:0 20px 60px #0009}
+#mobile p{color:white;margin:12px 0;font-size:14px}
+#mobile .carrier{font-size:12px;letter-spacing:1px}
+#mobile .model{font:bold 26px system-ui;margin-top:28px}
+#mobile section{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:28px 0}
+#mobile button:not(.close){white-space:pre-line;background:#ffffff19;color:white;border:1px solid #ffffff29;font-size:14px;line-height:1.6;border-radius:16px;width:100%;margin:4px 0;padding:11px}
+#mobile section button:not(.close){height:76px;margin:0}
+#mobile button:hover{background:#ffffff38}

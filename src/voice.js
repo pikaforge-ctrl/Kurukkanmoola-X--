@@ -11,10 +11,11 @@ export function setupVoice(identity){
  const [channel,mode]=panel.querySelectorAll('select')
  const [close,join,leave]=panel.querySelectorAll('button')
  const code=panel.querySelector('input'),status=panel.lastElementChild
- let session,held=false
- function stop(message=''){
+ let session,held=false,onHangup=null
+ function stop(message='',keepCall=false){
+   if(!keepCall&&onHangup){const done=onHangup;onHangup=null;done()}
    const s=session
-   session=null
+   session=null;delete document.body.dataset.voice
    held=false
    s?.stream?.getTracks().forEach(t=>t.stop())
    s?.ctx?.close()
@@ -33,10 +34,12 @@ export function setupVoice(identity){
    button.style.color=live?'#ffba81':''
  }
  button.onclick=()=>{held=false;panel.showModal();update()}
- close.onclick=()=>panel.close()
+ close.onclick=()=>{if(!session)stop();panel.close()}
+ panel.oncancel=()=>{if(!session)stop()}
  panel.onclose=update
  leave.onclick=()=>{stop();panel.close()}
- for(const el of [channel,mode,code])el.oninput=()=>stop('Join to apply changes.')
+ mode.oninput=()=>stop('Join to apply changes.',true)
+ for(const el of [channel,code])el.oninput=()=>stop('Join to apply changes.')
  window.addEventListener('keydown',e=>{
    if(e.code==='KeyB'&&!e.repeat&&!document.querySelector('dialog[open]')&&!e.target.matches?.('input,textarea,select')){held=true;update()}
  })
@@ -45,7 +48,7 @@ export function setupVoice(identity){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
  window.addEventListener('pagehide',()=>stop())
  join.onclick=async()=>{
-   stop()
+   stop('',true)
    const team=code.value.trim(),near=!channel.selectedIndex
    if(!near&&!team)return stop('Enter a shared team code.')
    if(!navigator.mediaDevices?.getUserMedia)return stop('Use HTTPS or localhost for microphone access.')
@@ -59,7 +62,7 @@ export function setupVoice(identity){
      if(session!==s)return
      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
      if(session!==s)return stream.getTracks().forEach(t=>t.stop())
-     s.stream=stream
+     document.body.dataset.voice="on";s.stream=stream
      s.track=stream.getAudioTracks()[0]
      s.track.onended=()=>{if(session===s)stop('Microphone disconnected')}
      update()
@@ -95,4 +98,11 @@ export function setupVoice(identity){
      }
    }catch(e){if(session===s){stop(e.message);if(!panel.open)button.textContent='Voice offline'}}
  }
+ const dial=(team,done)=>{
+  stop();onHangup=done;channel.selectedIndex=1;mode.selectedIndex=0;code.value=team
+  button.onclick()
+  status.textContent='Phone call · Choose Join voice to connect. Hold B to talk. Disconnect to hang up.'
+ }
+ dial.hangup=()=>{onHangup=null;stop();if(panel.open)panel.close()}
+ return dial
 }
