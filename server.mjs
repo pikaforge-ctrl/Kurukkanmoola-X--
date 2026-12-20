@@ -211,6 +211,7 @@ const server = createServer(async (req, res) => {
         id: String(p.id),
         name: String(p.name).slice(0, 18),
         gender: p.gender || 'other',
+        riding:p.riding===true,
         traveller: ['male','female'].includes(p.traveller) ? p.traveller : null,
         outfit: sanitizeOutfit(p.outfit),
 

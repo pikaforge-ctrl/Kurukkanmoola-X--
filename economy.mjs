@@ -1,3 +1,4 @@
+import {multiplayer} from './multiplayer.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -14,6 +15,8 @@ for(const [type,loc] of plots){
 for(let i=1;i<=16;i++)prices.set('Land '+(i*50)+', -600',100000+i*5000)
 const starters=[...prices.keys()].filter(k=>k.startsWith('House ')&&prices.get(k)===297000)
 export const schema = [
+  "CREATE TABLE IF NOT EXISTS partners(property TEXT PRIMARY KEY,member TEXT NOT NULL,accepted INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS cars(id TEXT PRIMARY KEY,model TEXT NOT NULL,owner TEXT NOT NULL,price INTEGER NOT NULL,buyer TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS district(account TEXT PRIMARY KEY,data TEXT)",
   "CREATE TABLE IF NOT EXISTS wallets(account TEXT PRIMARY KEY,balance INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS deeds(property TEXT PRIMARY KEY,owner TEXT NOT NULL,sales INTEGER DEFAULT 0,wages INTEGER DEFAULT 0)",
@@ -26,6 +29,7 @@ export function economy(path,now=Date.now,journal=null){
  const db=path instanceof DatabaseSync ? path : new DatabaseSync(path)
  db.exec('PRAGMA busy_timeout=5000')
  for(const sql of schema)db.exec(sql)
+ const channel=multiplayer(now)
  const shifts=new Map(),agents=new Map(),brokers=new Map(),passes=new Map()
  const live=id=>agents.has(id)&&now()-agents.get(id).last<20000
  const broker=k=>live(brokers.get(k))?brokers.get(k):null
@@ -39,8 +43,9 @@ export function economy(path,now=Date.now,journal=null){
   const add=(id,n)=>run('UPDATE wallets SET balance=balance+? WHERE account=?',n,id)
   let resultGift
   const ownerOf=k=>get('SELECT owner FROM deeds WHERE property=?',k)?.owner
+  const mp=channel({q,me,run,get,all:(sql,...args)=>db.prepare(sql).all(...args),balance,add,ownerOf})
   const listed=k=>prices.has(k)&&(!ownerOf(k)||!!get('SELECT property FROM resale WHERE property=?',k))
-  const access=k=>k?.startsWith('House ')&&prices.has(k)&&(ownerOf(k)===me||listed(k)&&(live(me)||passes.get(k)?.get(me)>now()&&!!broker(k)&&agents.get(broker(k)).inside===k))
+  const access=k=>k?.startsWith('House ')&&prices.has(k)&&(ownerOf(k)===me||mp.partner(k)===me||listed(k)&&(live(me)||passes.get(k)?.get(me)>now()&&!!broker(k)&&agents.get(broker(k)).inside===k))
   const life=JSON.parse(get('SELECT data FROM district WHERE account=?',me)?.data||'null')||{cash:0,debt:0,due:0,shops:[0,0],day:1,ms:0,last:0,rank:0,fine:0}
   function apply(){
    if(action==='sync'){
@@ -56,6 +61,7 @@ export function economy(path,now=Date.now,journal=null){
    }
    if(typeof nonce!=='string'||nonce.length>100)return 'Missing receipt'
    if(!run('INSERT OR IGNORE INTO receipts VALUES(?,?)',me,nonce).changes)return 'Already processed'
+   if(action==='multi')return mp.action()
    if(action==='district'){
     const {op,i}=q
     const pay=(n,f)=>{if(balance()<n)return 'Insufficient funds';add(me,-n);f()}
@@ -112,6 +118,7 @@ export function economy(path,now=Date.now,journal=null){
     const fee=prices.get(key)*45/100
     if(a)add(a,fee)
     if(seller)add(seller,prices.get(key)-fee)
+    run('DELETE FROM partners WHERE property=?',key)
     run('DELETE FROM resale WHERE property=?',key)
     brokers.delete(key);passes.delete(key)
     run('INSERT OR REPLACE INTO deeds(property,owner) VALUES(?,?)',key,me)
@@ -126,7 +133,7 @@ export function economy(path,now=Date.now,journal=null){
    const owner=get('SELECT owner FROM deeds WHERE property=?',market)?.owner
    function revenue(n){
     if(!owner)return
-    add(owner,n);run('UPDATE deeds SET sales=sales+? WHERE property=?',n,market)
+    mp.split(market,owner,n);run('UPDATE deeds SET sales=sales+? WHERE property=?',n,market)
    }
    if(action==='checkout'){
     if(!Array.isArray(cart)||cart.length!==goods.length||!cart.every(n=>Number.isInteger(n)&&n>=0&&n<=99))return 'Invalid basket'
@@ -148,7 +155,7 @@ export function economy(path,now=Date.now,journal=null){
    if(action==='wage'){
     if(now()-shift.start+500<(shift.hours+1)*250000)return 'Hour not completed'
     if(owner){
-     add(owner,-50);run('UPDATE deeds SET wages=wages+50 WHERE property=?',market)
+     mp.split(market,owner,-50);run('UPDATE deeds SET wages=wages+50 WHERE property=?',market)
     }
     add(me,50)
     if(++shift.hours%8===0)shift.role=shift.role==='Billing'?'Sales':'Billing'
@@ -186,7 +193,9 @@ export function economy(path,now=Date.now,journal=null){
    const error=apply()
    run('INSERT OR REPLACE INTO district VALUES(?,?)',me,JSON.stringify(life))
    const deeds=Object.fromEntries(db.prepare('SELECT * FROM deeds').all().map(r=>[r.property,r.owner===me?{sales:r.sales,wages:r.wages}:'sold']))
-   const result={error,progressConflict,life,balance:balance(),deeds,gift:resultGift,agent:live(me),code:me.slice(0,10),
+   const multi=mp.view()
+   for(const item of multi.shares)if(!item.mine&&item.accepted)deeds[item.key]={shared:true,...get('SELECT sales,wages FROM deeds WHERE property=?',item.key)}
+   const result={multi,error,progressConflict,life,balance:balance(),deeds,gift:resultGift,agent:live(me),code:me.slice(0,10),
     resale:db.prepare('SELECT property FROM resale').all().map(r=>r.property),
     reps:Object.fromEntries([...brokers].filter(([k])=>broker(k)).map(([k,a])=>[k,a===me?'You':'Agent'])),
     allowed:typeof q.inside==='string'?!!access(q.inside):true}

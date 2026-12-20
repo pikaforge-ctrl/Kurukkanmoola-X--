@@ -1,6 +1,6 @@
-import {identity,secret} from './account.js?v=kx30'
+import {identity,secret} from './account.js?v=kx31'
 import {district} from './district.js';
-import {retail} from './retail.js';
+import {retail} from './retail.js?v=kx31';
 import {createBirds} from './birds.js';
 import {terminal} from "./systems/terminal.js";
 import {loadVehicles,rollFromMotion} from './systems/imported-vehicles.js';
@@ -143,7 +143,7 @@ function sendPlayerState(){
  if(!started||!playerName)return;
  const p=activePosition();
  const vehicle=driving?{kind:driving.kind,x:p.x,y:p.y,z:p.z,yaw:driving.mesh.rotation.y,steer:driving.steer}:drivingPlane?{kind:'plane',x:p.x,y:p.y,z:p.z,yaw:startupPlane.rotation.y}:null;
- net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:p.x,y:p.y,z:p.z,score:visited.size,vehicle})});
+ net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:p.x,y:p.y,z:p.z,score:visited.size,riding:!!passenger,vehicle})});
 }
 function disposeRemotePlayer(g){
  if(!g)return;
@@ -213,7 +213,7 @@ function renderRemotePlayers(list){
     if(remote.initialized)rollFromMotion(remote,oldX,oldZ,Number(vehicleState.steer)||0);
     remote.initialized=true;
    }
-  }else g.visible=true;
+  }else g.visible=!p.riding;
   g.userData.name=p.name;
  }
  for(const [id,g] of remotePlayers){
@@ -283,10 +283,61 @@ function restoreProgress(p){
   localStorage.setItem(identity.prefix+'perunna-v2-progress',JSON.stringify([...visited]))
  }catch{}
 }
+import {crewMenu} from './crew.js?v=kx31'
+const ownedCars=new Map()
+let passenger=null
+function summon(v){
+ if(driving||drivingPlane||passenger||inside||metro.state.active||interiors.active){toast('Go outside on foot first');return}
+ const car=ownedCars.get(v.id)||createVehicle(v.model)
+ const p=player.position
+ for(let r=4;r<=12;r+=4)for(let i=0;i<8;i++){
+  const x=p.x+Math.cos(i*Math.PI/4)*r,z=p.z+Math.sin(i*Math.PI/4)*r
+  if(vehicleBlocked(x,z,car)||Math.abs(driveHeight(x,z)-p.y)>2)continue
+  if(!ownedCars.has(v.id)){scene.add(car.mesh);world.parked.push(car);ownedCars.set(v.id,car)}
+  car.mesh.position.set(x,driveHeight(x,z)+.08,z)
+  waypoint={name:car.spec.name,x,z};manualWaypoint=true
+  closeDialog('crew');toast('Vehicle ready · E to drive');return
+ }
+ closeDialog('crew');toast('Find a clear road to bring your car')
+}
+const crew=crewMenu({bank,toast,open:openDialog,close:closeDialog,spawn:summon,
+ canOffer:v=>!driving||ownedCars.get(v.id)!==driving,
+ route:p=>{waypoint=p;manualWaypoint=true}})
+function crewState(r){
+ if(!r.multi)return
+ crew.update(r)
+ for(const [id,v] of ownedCars){
+  if(r.multi.cars.some(c=>c.id===id&&c.mine&&!c.price))continue
+  if(v===driving){driving=null;player.visible=true;syncJeepEngine()}
+  scene.remove(v.mesh);ownedCars.delete(id)
+  const index=world.parked.indexOf(v);if(index>=0)world.parked.splice(index,1)
+ }
+ const a=r.multi.activity
+ const next=a?.riding&&a.first?a.other:null
+ if(passenger&&!next){
+  player.visible=true
+  for(const side of [2.8,-2.8,5,-5]){
+   const x=player.position.x+side,z=player.position.z
+   if(!blocked(x,z)){player.position.set(x,driveHeight(x,z)+.22,z);break}
+  }
+ }
+ passenger=next
+}
+function followDriver(){
+ const remote=remotePlayers.get(passenger.id)?.userData.vehicleObject
+ const target=(remote?.mesh||remote)?.position||passenger
+ player.position.set(target.x,target.y,target.z)
+ player.visible=false
+}
+function presence(){
+ const {x,y,z}=activePosition()
+ return {x,y,z,id:playerId,name:playerName,vehicle:driving?.kind||'',free:!driving&&!drivingPlane&&!inside&&!metro.state.active&&!interiors.active&&!journey.state.aboard}
+}
+
 function bank(action,params={}){
  const send=async()=>{
  const progress=action==='sync'?{completed:[...missionCompleted],missions:missionProgress,active:activeMissionId,visited:[...visited]}:undefined
- const body=JSON.stringify({progress,progressVersion,action,username:identity.name,secret,initial,inside,firstDone:missionCompleted.has(missions[0].id),nonce:makePlayerId(),...params})
+ const body=JSON.stringify({presence:presence(),progress,progressVersion,action,username:identity.name,secret,initial,inside,firstDone:missionCompleted.has(missions[0].id),nonce:makePlayerId(),...params})
   const r=await net('/api/economy',{method:'POST',body})
   if(!r||!Number.isSafeInteger(r.balance))return {error:'Economy server unavailable'}
   if(progress && r.life?.progress){
@@ -294,7 +345,7 @@ function bank(action,params={}){
    if(progressVersion===undefined || version!==progressVersion+1 || r.progressConflict)restoreProgress(r.life.progress)
    progressVersion=version
   }
-  estate=r
+  estate=r;crewState(r)
   if(r.gift)toast('Free home • '+r.gift+' • B → Estates → My properties')
   if(!r.allowed&&inside)shop.exit()
   registry=r.deeds;money=r.balance
@@ -619,7 +670,9 @@ function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.mesh.posit
 window.addEventListener('keydown',e=>{
  const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(k)&&!paused)e.preventDefault();if(e.repeat)return;
  if(k==='Escape'){if(!dialogs.some(d=>d.open)&&started){e.preventDefault();openDialog('pause');}return;}
- if(paused)return;if(k==='KeyP'){phone.open();return}if(k==='KeyL'){localLife.open();return}keys.add(k);
+ if(paused)return;if(k==='KeyU'){crew.toggle();return}
+ if(passenger){if(k==='KeyE')bank('multi',{op:'leave'});return}
+ if(k==='KeyP'){phone.open();return}if(k==='KeyL'){localLife.open();return}keys.add(k);
  if((k==='KeyJ'||k==='KeyK')&&canFight())combat.attack(k==='KeyJ'?'punch':'kick');
  if(k==='KeyE')enterExit();if(k==='KeyB'&&!shop.active&&!document.body.dataset.voice)shop.navigate();if(k==='KeyF'&&!shop.active)interact();if(k==='KeyM')openDialog('fullMap');if(k==='KeyV')openDialog('garage');if(k==='KeyH')document.body.classList.toggle('hide-hud');if(k==='KeyT'){const list=['sun','cloud','rain','night'];setWeather(list[(list.indexOf(atmosphere)+1)%4]);}if(k==='KeyC'){firstPerson=!firstPerson;toast(firstPerson?'First-person camera':'Third-person camera');}
  if(k==='Space'&&!driving&&!drivingPlane&&verticalSpeed===0&&player.position.y<driveHeight(player.position.x,player.position.z)+.22)verticalSpeed=5;
@@ -839,7 +892,7 @@ const localLife=district({scene,world,box,sign,combat,toast,bank,addMoney,openDi
 import {smartphone} from './phone.js'
 const phone=smartphone({net,dial,id:()=>playerId,openDialog,closeDialog,localLife,landmarks,route:p=>{waypoint={...p};manualWaypoint=true},toast})
 function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){renderer.render(scene,camera);return;}const rawDt=previous===null?0:Math.max(0,(now-previous)/1000),dt=Math.min(rawDt,.05);previous=now;elapsed+=paused&&started?0:dt;
- if(started)phone.show();if(!paused){updatePlayer(dt);localLife.tick(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);if(quality==='high')composer.render(dt);else renderer.render(scene,camera);
+ if(started){phone.show();crew.show()}if(passenger)followDriver();if(!paused){if(!passenger)updatePlayer(dt);localLife.tick(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);if(quality==='high')composer.render(dt);else renderer.render(scene,camera);
  syncJeepEngine();
  frameCount++;frameTime+=rawDt;if(frameTime>1){$('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+quality.toUpperCase();frameCount=0;frameTime=0;}
 }

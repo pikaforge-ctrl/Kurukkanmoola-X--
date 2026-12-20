@@ -121,11 +121,11 @@ export function retail({status=()=>({agent:false,resale:[],reps:{},code:""}),tra
    const title=deeds()[key],mine=title&&title!=='sold'
    const sale=status().resale.includes(key),rep=status().reps[key]
    if(type==='Owned'?!mine:type==='Resales'?!sale:type==='Tours'?!rep:l.name!==type)continue
-   btn(key+(l.sq?' · '+l.style+' '+l.sq+' ft²':'')+' · '+(mine?'Owned':title&&!sale?'Sold':'₹'+l.price.toLocaleString('en-IN')),()=>{
+   btn(key+(l.sq?' · '+l.style+' '+l.sq+' ft²':'')+' · '+(mine?(title.shared?'Shared':'Owned'):title&&!sale?'Sold':'₹'+l.price.toLocaleString('en-IN')),()=>{
     page(key,mine&&l.name==='Supermarket'?'Sales ₹'+title.sales+' · Payroll ₹'+title.wages:'')
     if(l.sq)d.append(document.createElement('p'),l.style+' · '+l.sq+' sq ft × ₹300')
     d.append(document.createElement('br'),'Price ₹'+l.price+' · '+(rep?'Agent assigned: '+rep:'No agent'))
-    if(mine)btn(sale?'Withdraw listing':'List with agent · receive ₹'+l.price*55/100,()=>act(sale?'cancel':'list',key))
+    if(mine&&!title.shared)btn(sale?'Withdraw listing':'List with agent · receive ₹'+l.price*55/100,()=>act(sale?'cancel':'list',key))
     if(!mine&&(!title||sale)&&status().agent&&!rep)btn('Represent · earn ₹'+l.price*45/100,()=>act('represent',key))
     if(rep==='You'&&l.sq)d.append(' · Press E inside to invite a guest')
     btn('Mark on map',()=>{route({...l.point,name:key});close(d.id)})

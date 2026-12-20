@@ -10,7 +10,7 @@ export async function openBank(local,env=process.env){
   return persistentBank(createClient({url:url.replace(/^libsql:/i,'https:'),authToken}))
 }
 
-const tables=['district','wallets','deeds','receipts','rewards','resale']
+const tables=['partners','cars','district','wallets','deeds','receipts','rewards','resale']
 export async function persistentBank(client){
   await client.batch([...schema,
     'CREATE TABLE IF NOT EXISTS kx_revision(id INTEGER PRIMARY KEY, version INTEGER NOT NULL)',
