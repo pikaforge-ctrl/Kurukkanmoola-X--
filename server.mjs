@@ -21,6 +21,28 @@ const mime = {
   '.mp3': 'audio/mpeg'
 };
 
+// Keep only wardrobe fields that the character renderer supports.
+function sanitizeOutfit(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const look = {};
+  const choices = {
+    top: ['Shirt', 'T-shirt', 'Jacket'],
+    bottom: ['Pants', 'Mundu'],
+    border: ['Gold', 'Green'],
+    hair: ['Short', 'Waves', 'Bun', 'Ponytail']
+  };
+  for (const [key, values] of Object.entries(choices)) {
+    if (values.includes(raw[key])) look[key] = raw[key];
+  }
+  for (const key of ['color', 'trousers']) {
+    if (typeof raw[key] === 'string' && /^#[0-9a-f]{6}$/i.test(raw[key])) look[key] = raw[key];
+  }
+  for (const key of ['pack', 'watch', 'shades', 'earrings']) {
+    if (typeof raw[key] === 'boolean') look[key] = raw[key];
+  }
+  return look;
+}
+
 const players = new Map();
 const messages = new Map();
 const bills=new Map();
@@ -183,6 +205,8 @@ const server = createServer(async (req, res) => {
         id: String(p.id),
         name: String(p.name).slice(0, 18),
         gender: p.gender || 'other',
+        traveller: ['male','female'].includes(p.traveller) ? p.traveller : null,
+        outfit: sanitizeOutfit(p.outfit),
 
         x: safeNumber(p.x),
         y: safeNumber(p.y),

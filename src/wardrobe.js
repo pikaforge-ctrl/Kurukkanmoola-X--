@@ -42,7 +42,7 @@ export function wardrobe(current,apply){
  <label>Border<select name="border"><option>Gold</option><option>Green</option></select></label>
  <label>Hair<select name="hair"><option>Short</option><option>Waves</option><option>Bun</option><option>Ponytail</option></select></label>
  <div class="pair"><label>Backpack<input name="pack" type="checkbox"></label><label>Watch<input name="watch" type="checkbox"></label><label>Sunglasses<input name="shades" type="checkbox"></label><label>Earrings<input name="earrings" type="checkbox"></label></div>
- <small>Saved on this device for this traveller.</small>
+ <small>Saved on this device. Other players can see your outfit.</small>
  <div class="pair"><button type="button">Cancel</button><button class="primary" type="submit">Wear outfit</button></div></form></div>`;
  document.body.append(d);
  const form=d.querySelector('form'),turn=d.querySelector('.turn'),scene=new T.Scene(),camera=new T.OrthographicCamera(-.68,.68,1.04,-1.04,.1,15);

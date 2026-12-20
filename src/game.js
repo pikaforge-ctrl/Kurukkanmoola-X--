@@ -131,7 +131,7 @@ function sendPlayerState(){
  if(!started||!playerName)return;
  const p=activePosition();
  const vehicle=driving?{kind:driving.kind,x:p.x,y:p.y,z:p.z,yaw:driving.mesh.rotation.y,steer:driving.steer}:drivingPlane?{kind:'plane',x:p.x,y:p.y,z:p.z,yaw:startupPlane.rotation.y}:null;
- net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,x:p.x,y:p.y,z:p.z,score:visited.size,vehicle})});
+ net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:p.x,y:p.y,z:p.z,score:visited.size,vehicle})});
 }
 function disposeRemotePlayer(g){
  if(!g)return;
@@ -141,9 +141,9 @@ function disposeRemotePlayer(g){
   if(o.isSprite&&o.material?.map)o.material.map.dispose?.();
  });
 }
-function buildRemoteCharacter(gender){
+function buildRemoteCharacter(gender,look){
  // Use the same full 3D traveller used by the local player instead of a network capsule.
- const person=createPerson('traveller',gender==='female');
+ const person=createPerson('traveller',gender==='female',look);
  person.mesh.visible=true;
  return person;
 }
@@ -153,9 +153,12 @@ function renderRemotePlayers(list){
   if(p.id===playerId)continue; seen.add(p.id);
   let g=remotePlayers.get(p.id);
   const normalizedGender=['male','female','other'].includes(p.gender)?p.gender:'other';
+  const traveller=['male','female'].includes(p.traveller)?p.traveller:normalizedGender;
+  const look=p.outfit??{};
+  const appearanceKey=JSON.stringify([traveller,look]);
   if(!g){
    g=new THREE.Group();
-   const character=buildRemoteCharacter(normalizedGender);
+   const character=buildRemoteCharacter(traveller,look);
    g.add(character.mesh);
    g.add(makePlayerLabel(p.name,normalizedGender));
    g.userData.target=new THREE.Vector3(Number(p.x)||0,terrainHeight(Number(p.x)||0,Number(p.z)||0),Number(p.z)||0);
@@ -165,15 +168,16 @@ function renderRemotePlayers(list){
    g.userData.walkPhase=Math.random()*Math.PI*2;
    g.userData.speed=0;
    scene.add(g); remotePlayers.set(p.id,g);
-  }else if(g.userData.gender!==normalizedGender){
-   // If a player changes gender, replace only the character mesh while keeping network state and label.
+  }else if(g.userData.appearanceKey!==appearanceKey){
+   // When the outfit or traveller changes, replace only the character mesh while keeping network state and label.
    const oldCharacter=g.userData.character;
    if(oldCharacter?.mesh){g.remove(oldCharacter.mesh);oldCharacter.mesh.traverse(o=>{if(o.isMesh){o.geometry?.dispose?.();o.material?.dispose?.();}});}
-   const character=buildRemoteCharacter(normalizedGender);
+   const character=buildRemoteCharacter(traveller,look);
    g.add(character.mesh);
    g.userData.character=character;
    g.userData.gender=normalizedGender;
   }
+  g.userData.appearanceKey=appearanceKey;
   const x=Number(p.x)||0,z=Number(p.z)||0;
   g.userData.target.set(x,Number.isFinite(Number(p.y))?Number(p.y):terrainHeight(x,z),z);
   const vehicleState=p.vehicle&&typeof p.vehicle==='object'&&typeof p.vehicle.kind==='string'?p.vehicle:null;
@@ -236,7 +240,9 @@ async function refreshOnlinePlayers(){const data=await net('/api/players?self='+
 await Promise.all([loadPBR(renderer),initializePeople(),loadVehicles()]);
 const skyHDR=await new RGBELoader().loadAsync('./assets/textures/sky-hdri.hdr');skyHDR.mapping=THREE.EquirectangularReflectionMapping;const hdrPMREM=new THREE.PMREMGenerator(renderer);scene.environment.dispose();scene.environment=hdrPMREM.fromEquirectangular(skyHDR).texture;hdrPMREM.dispose();scene.environmentIntensity=.65;
 const kitAssets=await loadKitAssets(renderer);
-const world=createWorld(scene,{assets:kitAssets,renderer}),metro=createMetroInterior(scene,world.railway,createPerson),journey=createMetroJourney(world.railway),interiors=world.interiors,characters={male:createPerson('traveller',false,outfit('male')),female:createPerson('traveller',true,outfit('female'))};
+const travellerLooks={male:outfit('male'),female:outfit('female')};
+function appearance(){return {traveller:character,outfit:travellerLooks[character]}}
+const world=createWorld(scene,{assets:kitAssets,renderer}),metro=createMetroInterior(scene,world.railway,createPerson),journey=createMetroJourney(world.railway),interiors=world.interiors,characters={male:createPerson('traveller',false,travellerLooks.male),female:createPerson('traveller',true,travellerLooks.female)};
 const depot=terminal(scene,world,toast,spendMoney);
 // Fare marker for taxi/bus jobs: a floating gold ring over the current pickup
 // or drop-off point, shown only while the player is actively on that job.
@@ -351,7 +357,7 @@ function closeDialog(id){$('#'+id).close();syncPause();}
 for(const d of dialogs){d.addEventListener('close',syncPause);d.addEventListener('cancel',()=>setTimeout(syncPause));}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeDialog(b.dataset.close));
 $('#pauseButton').onclick=()=>openDialog('pause');$('#resume').onclick=()=>closeDialog('pause');$('#referenceButton').onclick=()=>openDialog('references');$('#leaderboardButton').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#messageButton').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sceneLeaderboard').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#sceneMessages').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sendMessage').onclick=async()=>{const to=$('#messageTo').value.trim(),text=$('#messageText').value.trim();if(!to||!text)return toast('Enter a player ID and message.');const r=await net('/api/message',{method:'POST',body:JSON.stringify({from:playerId,to,text})});if(r?.ok){$('#messageText').value='';toast('Private message sent.');}else toast('Player not found or offline.');};
-$('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,x:player.position.x,z:player.position.z,score:visited.size})});await bank('sync');startEnvironmentAudio();setEnvironmentAudioEnabled(true);started=true;document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
+$('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:player.position.x,z:player.position.z,score:visited.size})});await bank('sync');startEnvironmentAudio();setEnvironmentAudioEnabled(true);started=true;document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
 $('#reset').onclick=()=>{shop.exit();combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
 const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
@@ -592,9 +598,11 @@ wardrobe(()=>character,(id,next)=>{
  next.mesh.position.copy(root.position);next.mesh.quaternion.copy(root.quaternion);
  if(seatedAvatar===root){poseRider(next.mesh,true);seatedAvatar=next.mesh}
  root.removeFromParent();player.add(next.mesh);characters[id]=next;
+ travellerLooks[id]=outfit(id);
+ sendPlayerState();
  root.traverse(o=>{if(o.isMesh)o.geometry.dispose()});
 });
-$('#characterSelect').onchange=e=>{characters[character].mesh.visible=false;character=e.target.value;characters[character].mesh.visible=!drivingPlane;};
+$('#characterSelect').onchange=e=>{characters[character].mesh.visible=false;character=e.target.value;characters[character].mesh.visible=!drivingPlane;sendPlayerState();};
 function updateLights(dt){
  if(!paused&&timeAdvances)time=(time+dt*.004)%24;
  const angle=(time-6)/12*Math.PI,day=Math.max(0,Math.sin(angle)),night=day<.05,weatherFactor=atmosphere==='rain'?.35:atmosphere==='cloud'?.58:1;
