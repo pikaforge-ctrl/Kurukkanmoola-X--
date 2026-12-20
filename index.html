@@ -31,7 +31,7 @@
    <label>Gender <select id="genderSelect"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label>
   </div>
   <div id="profile"><span id="who">Checking account…</span> <button id="signin" hidden>Sign in</button> <button id="signup" hidden>Register</button> <button id="signout" hidden>Sign out</button></div>
-  <div class="intro-actions"><button id="play" class="primary" disabled>Loading Kurukkanmoola X…</button><button id="referenceButton">View references</button></div>
+  <div class="intro-actions"><button id="play" class="primary" disabled>Loading Kurukkanmoola X…</button></div>
   <div class="intro-actions"><button id="leaderboardButton">Leaderboard</button><button id="messageButton">Private messages</button></div>
   <div class="intro-note">Online multiplayer · Live player names · Private messages · Live leaderboard · Keyboard & mouse</div></div>
  <div class="intro-bottom"><span>09.44° N / 76.55° E <small>ARTISTIC INTERPRETATION</small></span><span>WALK · DRIVE · DISCOVER</span></div>
@@ -76,8 +76,8 @@
 <script type="module">
 const play=document.querySelector('#play'),notice=document.querySelector('#loadError')
 try{
- await import('./src/account.js?v=kx29')
- await import('./src/game.js?v=kx29')
+ await import('./src/account.js?v=kx30')
+ await import('./src/game.js?v=kx30')
 }catch(error){
  console.error(error)
  const graphics=/WebGL|graphics context/i.test(error.message)
