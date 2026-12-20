@@ -94,7 +94,12 @@ const loopPts=outerLoopPoints((x,z)=>waterInfo(x,z).distance>40);
 for(const o of townNetwork({waterInfo,landBase,segs:list.slice(),keepClear:townKeepClear,outerLoop:loopPts,seed:4471}))road(o.points,o.width,o.name,o.type);
 // Branching residential lanes and farm/forest access tracks, rooted on the outer loop.
 for(let i=0;i<16;i++){const a=i/16*Math.PI*2,c=Math.cos(a),s=Math.sin(a);road([loopPts[i],[c*1550+80,s*1250],[c*2150,s*1700]],4.6,'Village Lane','residential');}
-// Reconcile shared junctions, then propagate grade constraints through the graph.
+// Regional circuits share endpoints with existing roads.
+road([[2750,2700],[3160,2490],[3510,2070],[3700,1490],[3620,920],[3700,-650],[3680,-1850]],11,'Eastern Bypass','highway');
+road([[5600,400],[5660,180],[5660,-260],[5600,-500]],8,'Harbour Link');
+road([[-3400,600],[-3630,340],[-3850,100],[-4000,-320],[-4200,-1000],[-4050,-1620],[-3800,-2200]],7,'Plantation Drive','secondary');
+road([[-2800,1800],[-2230,2130],[-1510,2240],[-720,2020],[0,1450],[800,1350]],9,'North Ridge Parkway');
+ // Reconcile shared junctions, then propagate grade constraints through the graph.
 const nodes=new Map();function node(p,h){const key=p.map(v=>v.toFixed(4)).join(':');if(!nodes.has(key))nodes.set(key,{height:h,edges:[]});const n=nodes.get(key);n.height=Math.max(n.height,h);return n;}
 for(const r of list){r.na=node(r.a,r.ya);r.nb=node(r.b,r.yb);const drop=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1])*r.grade;r.na.edges.push([r.nb,drop]);r.nb.edges.push([r.na,drop]);}
 const queue=[...nodes.values()];for(let i=0;i<queue.length;i++){const n=queue[i];for(const [other,drop] of n.edges)if(other.height<n.height-drop-.000001){other.height=n.height-drop;queue.push(other);}}

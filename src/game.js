@@ -1,3 +1,6 @@
+import {makeNavigator} from './systems/navigation.js';
+import {roadChains as gpsChains} from './world-layout.js';
+let navigateRoads;
 import {identity,secret} from './account.js?v=kx31'
 import {district} from './district.js';
 import {retail} from './retail.js?v=kx31';
@@ -13,7 +16,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=city26';
+import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=atlas32';
 const worldBounds=WORLD_BOUNDS;
 import {wardrobe,outfit} from './wardrobe.js';
 import {createPerson,createVehicle,createAircraft} from './entities.js';
@@ -449,7 +452,7 @@ $('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';
 $('#reset').onclick=()=>{shop.exit();combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
 const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
- [...landmarks,...elephantBanks,...world.parking.lots.map(l=>({name:'P · '+l.s.name,x:l.center.x,z:l.center.z})),...world.railway.stations.filter(s=>s.entrance).map(s=>({name:'Rail · '+s.name,x:s.entrance.x,z:s.entrance.z}))].forEach(l=>{const b=document.createElement('button');b.textContent='◇ '+l.name;b.onclick=()=>{waypoint=l;manualWaypoint=true;closeDialog('fullMap');toast('Waypoint set: '+l.name);};$('#landmarkList').appendChild(b);});
+const places=[...landmarks,...elephantBanks,...world.parking.lots.map(l=>({name:'P · '+l.s.name,x:l.center.x,z:l.center.z})),...world.railway.stations.filter(s=>s.entrance).map(s=>({name:'Rail · '+s.name,x:s.entrance.x,z:s.entrance.z}))];
 if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoolx Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
 function driveHeight(x,z){return Math.max(terrainHeight(x,z),world.parking.bridgeHeight(x,z));}
@@ -799,7 +802,7 @@ function updateMission(){
   const objective=mission.objectives.find(o=>!objectiveComplete(mission,o));
   const objectiveIndex=mission.objectives.indexOf(objective),key=mission.id+':'+objectiveIndex;
   if(key!==missionStepKey){const target=waypointForObjective(objective,p),followMission=!manualWaypoint||waypoint===missionWaypointRef;if(followMission){waypoint=target;manualWaypoint=false;}missionWaypointRef=target;missionStepKey=key;}
-  if(manualWaypoint&&waypoint&&landmarks.includes(waypoint)&&visited.has(waypoint.name)){manualWaypoint=false;waypoint=missionWaypointRef;}
+  if(manualWaypoint&&waypoint&&landmarks.includes(waypoint)&&Math.hypot(waypoint.x-p.x,waypoint.z-p.z)<15){manualWaypoint=false;waypoint=missionWaypointRef;}
   const done=mission.objectives.filter(o=>objectiveComplete(mission,o)).length,progress=objectiveProgress(mission,objective),needed=objective.kind==='landmark'?1:objective.count;
   $('#mission small').textContent='MISSION JOB · '+(missionIndex+1)+' / '+missions.length;
   $('#missionTitle').textContent=mission.title;
@@ -807,7 +810,7 @@ function updateMission(){
  }else if(nextMission()){
   const next=nextMission();missionIndex=missions.indexOf(next);missionWaypointRef=missionBoard;missionStepKey='board';
   if(!manualWaypoint)waypoint=missionBoard;
-  if(manualWaypoint&&waypoint&&landmarks.includes(waypoint)&&visited.has(waypoint.name)){manualWaypoint=false;waypoint=missionBoard;}
+  if(manualWaypoint&&waypoint&&landmarks.includes(waypoint)&&Math.hypot(waypoint.x-p.x,waypoint.z-p.z)<15){manualWaypoint=false;waypoint=missionBoard;}
   $('#mission small').textContent='MISSIONS · '+missionCompleted.size+' / '+missions.length+' COMPLETE';
   $('#missionTitle').textContent=next.title;
   $('#missionText').textContent='Go to the Mission Board and press F to accept this contract. Reward: ₹'+next.reward+'.';
@@ -823,13 +826,108 @@ function updateMission(){
 }
 function saveProgress(){scheduleProgress();try{localStorage.setItem(identity.prefix+'perunna-v2-progress',JSON.stringify([...visited]));}catch{}}
 try{const saved=JSON.parse(localStorage.getItem(identity.prefix+'perunna-v2-progress')||'[]');if(Array.isArray(saved))visited=new Set(saved.filter(x=>landmarks.some(l=>l.name===x)));}catch{}
+const atlas=$('#largeMap'),view={x:0,z:0,zoom:1};
+const unit=()=>Math.min(atlas.width/WORLD_WIDTH,atlas.height/WORLD_HEIGHT)*.96*view.zoom;
+function locate(e){
+ const r=atlas.getBoundingClientRect();
+ return [(e.clientX-r.left)*atlas.width/r.width-atlas.width/2,(e.clientY-r.top)*atlas.height/r.height-atlas.height/2];
+}
+const labels=[];
+function zoomBy(mult){
+ view.zoom=Math.min(12,Math.max(1,view.zoom*mult));redraw();
+}
+$('#plusMap').onclick=()=>zoomBy(1.5);
+$('#minusMap').onclick=()=>zoomBy(1/1.5);
+function redraw(){
+ $('#factor').textContent=Number(view.zoom.toFixed(1))+'×';
+ const k=1-1/view.zoom;
+ view.x=Math.max(-6000*k,Math.min(6000*k,view.x));
+ view.z=Math.max(-4150*k,Math.min(4150*k,view.z));
+ drawMap(atlas,true);
+}
+atlas.onwheel=e=>{
+ e.preventDefault();const [x,y]=locate(e),old=unit();
+ view.zoom=Math.min(12,Math.max(1,view.zoom*(e.deltaY<0?1.3:1/1.3)));
+ view.x+=x*(1/old-1/unit());view.z-=y*(1/old-1/unit());redraw();
+};
+let grip=null;
+atlas.onpointerdown=e=>{
+ atlas.setPointerCapture(e.pointerId);grip={at:locate(e),...view};
+};
+atlas.onpointermove=e=>{
+ if(!grip)return;
+ const [x,y]=locate(e);
+ view.x=grip.x+(grip.at[0]-x)/unit();view.z=grip.z+(y-grip.at[1])/unit();redraw();
+};
+atlas.onpointercancel=()=>grip=null;
+atlas.onpointerup=e=>{
+ if(!grip)return;
+ const [a,b]=locate(e),d=Math.hypot(a-grip.at[0],b-grip.at[1]);grip=null;
+ if(d>5)return;
+ const x=view.x+a/unit(),z=view.z-b/unit();
+ if(Math.abs(x)>6000||Math.abs(z)>4150)return;
+ const hit=labels.find(([left,right,y])=>a+atlas.width/2>=left&&a+atlas.width/2<=right&&Math.abs(b+atlas.height/2-y)<9);
+ waypoint=hit?.[3]||places.filter(l=>Math.hypot(l.x-x,l.z-z)*unit()<10).sort((i,j)=>Math.hypot(i.x-x,i.z-z)-Math.hypot(j.x-x,j.z-z))[0]||{x,z,name:'Custom pin'};
+ manualWaypoint=true;redraw();
+};
+$('#atlasReset').onclick=()=>{Object.assign(view,{zoom:1,x:0,z:0});redraw()};
+$('#atlasClear').onclick=()=>{manualWaypoint=false;waypoint=missionWaypointRef;redraw()};
 function drawMap(canvas,large=false){
- const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=activePosition(),cx=large?0:p.x,cz=large?0:p.z,radius=700,scale=large?Math.min(w/WORLD_WIDTH,h/WORLD_HEIGHT)*.96:Math.min(w/(radius*2),h/(radius*2));
- const point=(x,z)=>[(x-cx)*scale+w/2,-(z-cz)*scale+h/2];c.fillStyle='#20372c';c.fillRect(0,0,w,h);
- const [left,top]=point(-6000,4150);c.drawImage(world.mapCanvas,left,top,WORLD_WIDTH*scale,WORLD_HEIGHT*scale);
- for(const l of landmarks){const [x,y]=point(l.x,l.z);if(x<-30||x>w+30||y<-20||y>h+20)continue;c.fillStyle=visited.has(l.name)?'#8baa7b':'#e8ca8f';c.beginPath();c.arc(x,y,large?5:3,0,Math.PI*2);c.fill();if(large){c.font='12px Arial';c.fillStyle='#edf0d9';c.fillText(l.name,x+9,y-7);}}
- if(waypoint){const [x,y]=point(waypoint.x,waypoint.z);if(x>-20&&x<w+20&&y>-20&&y<h+20){c.strokeStyle='#efd091';c.lineWidth=1.5;c.beginPath();c.arc(x,y,large?12:9,0,Math.PI*2);c.stroke();const [px,py]=point(p.x,p.z);c.setLineDash([3,5]);c.beginPath();c.moveTo(px,py);c.lineTo(x,y);c.globalAlpha=.4;c.stroke();c.globalAlpha=1;c.setLineDash([]);}}
- const [x,y]=point(p.x,p.z);c.save();c.translate(x,y);c.rotate(Math.PI+(drivingPlane?startupPlane.rotation.y:driving?driving.mesh.rotation.y:player.rotation.y));c.fillStyle='#f6edd0';c.strokeStyle='#172b24';c.lineWidth=2;c.beginPath();c.moveTo(0,-9);c.lineTo(-6,6);c.lineTo(0,3);c.lineTo(6,6);c.closePath();c.fill();c.stroke();c.restore();
+ const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=activePosition(),cx=large?view.x:p.x,cz=large?view.z:p.z,scale=large?unit():h/(driving?1050:650);
+ // Vehicle forward is (-sin(yaw), -cos(yaw)). Undo that bearing on the radar.
+ const heading=Math.PI+(drivingPlane?startupPlane.rotation.y:driving?driving.mesh.rotation.y:player.rotation.y);
+ const rotation=!large&&driving?-heading:0;
+ const cos=Math.cos(rotation),sin=Math.sin(rotation);
+ const point=(x,z)=>{
+  const dx=(x-cx)*scale,dy=(cz-z)*scale;
+  return [w/2+dx*cos-dy*sin,h/2+dx*sin+dy*cos];
+ };
+ if(!large)$('#radarNorth').style.transform='rotate('+rotation+'rad)';
+ c.fillStyle='#10161d';c.fillRect(0,0,w,h);
+ c.save();c.translate(w/2,h/2);c.rotate(rotation);
+ c.drawImage(world.mapCanvas,(-6000-cx)*scale,(cz-4150)*scale,WORLD_WIDTH*scale,WORLD_HEIGHT*scale);
+ c.restore();
+ c.lineCap='round';
+ const paths=[new Path2D(),new Path2D(),new Path2D()];
+ for(const r of world.roads){
+  const [x,y]=point(...r.a);
+  if(x<-40||x>w+40||y<-40||y>h+40)continue;
+  const path=paths[r.type==='highway'?2:r.width>=7?1:0];
+  path.moveTo(x,y);path.lineTo(...point(...r.b));
+ }
+ for(const edge of [true,false])paths.forEach((path,i)=>{
+  c.strokeStyle=edge?'#131820':['#879299','#e8eceb','#ffcb57'][i];
+  c.lineWidth=(large?Math.sqrt(view.zoom):2)*[.8,1.6,2.4][i]+(edge?1.7:0);c.stroke(path);
+ });
+ let route=null;
+ if(waypoint){
+  navigateRoads??=makeNavigator(gpsChains);
+  route=navigateRoads(p,waypoint);
+  if(route){
+   c.save();c.lineJoin='round';c.beginPath();
+   for(const [rx,rz] of route.points)c.lineTo(...point(rx,rz));
+   c.strokeStyle='#281238';c.lineWidth=large?8:7;c.stroke();
+   c.strokeStyle='#c366ff';c.lineWidth=large?5:4;c.stroke();
+   c.restore();
+  }
+ }
+ const boxes=large?labels:[];boxes.length=0;c.font='bold 13px Arial';
+ for(const l of (large?places:landmarks)){
+  const [x,y]=point(l.x,l.z);if(x<0||x>w||y<0||y>h)continue;
+  c.strokeStyle='#10151c';c.lineWidth=3;c.fillStyle=visited.has(l.name)?'#51e2c2':'#fff';
+  c.beginPath();c.arc(x,y,large?4:3,0,7);c.stroke();c.fill();
+  if(!large)continue;
+  const len=c.measureText(l.name).width,X=x+len+10>w?x-len-9:x+9;
+  if(boxes.some(([a,b,t])=>X<b+6&&X+len>a-6&&Math.abs(y-t)<18))continue;
+  boxes.push([X,X+len,y,l]);c.strokeText(l.name,X,y+4);c.fillText(l.name,X,y+4);
+ }
+ if(waypoint){
+  const [x,y]=point(waypoint.x,waypoint.z),[u,v]=point(p.x,p.z);
+  const k=large?1:Math.min(1,(w/2-12)/Math.max(.01,Math.abs(x-u)),(h/2-12)/Math.max(.01,Math.abs(y-v)));
+  c.beginPath();c.arc(u+(x-u)*k,v+(y-v)*k,8,0,7);c.fillStyle='#541a88';c.fill();c.stroke();
+  if(!large){c.fillStyle='#131620';c.fillRect(6,h-28,84,23);c.fillStyle='#fff';c.fillText(route?(route.distance/1000).toFixed(2)+' km':'No road',14,h-12);}
+ }
+ const [x,y]=point(p.x,p.z);c.save();c.translate(x,y);c.rotate(heading+rotation);c.fillStyle='#f6edd0';c.strokeStyle='#172b24';c.lineWidth=2;c.beginPath();c.moveTo(0,-9);c.lineTo(-6,6);c.lineTo(0,3);c.lineTo(6,6);c.closePath();c.fill();c.stroke();c.restore();
 }
 const ray=new THREE.Raycaster(),look=new THREE.Vector3(),desired=new THREE.Vector3();
 function updateCamera(dt){
