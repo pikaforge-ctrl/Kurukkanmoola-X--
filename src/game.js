@@ -481,7 +481,7 @@ function blocked(x,z,r=.32,ignoreVehicle=null){
  for(const v of [...depot?.fleet||[],...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol]){if(!v?.mesh.visible||v===ignoreVehicle)continue;const dx=x-v.mesh.position.x,dz=z-v.mesh.position.z,a=-v.mesh.rotation.y;const lx=Math.cos(a)*dx+Math.sin(a)*dz,lz=-Math.sin(a)*dx+Math.cos(a)*dz;if(circleBox(lx,lz,r,{minX:-v.spec.width/2,maxX:v.spec.width/2,minZ:-v.length/2,maxZ:v.length/2}))return true;}
  return false;
 }
-function structureBlocksVehicle(x,z,r=.7){ return !!world.collision.circleHits(x,z,r); }
+function structureBlocksVehicle(x,z,r=.7){ if(Math.abs(x-2750)<19+r&&Math.abs(z-1340)<16+r)return true; return !!world.collision.circleHits(x,z,r); }
 function findSafeSpawn(){
   // Start on the verge beside the starter car, never on the carriageway.
   const s=world.spawnSpot;
@@ -739,7 +739,7 @@ function updateLights(dt){
  sun.intensity=night?.12:weatherFactor*(1.3+day*2.3);sun.color.set(night?'#89b3df':day<.3?'#ffb673':'#ffdfac');ambient.intensity=night?.3:.35+weatherFactor*.4;renderer.toneMappingExposure=night?.9:1.0;
  scene.environmentIntensity=night?.12:weatherFactor*.65;
  const pos=activePosition();sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
- world.update(elapsed,pos,quality,journey.now());newCity.update(pos,elapsed,quality,time);metro.update(elapsed);
+ world.update(elapsed,pos,quality,journey.now());newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
  depot?.draw(elapsed,pos,night,rain.visible);
  world.atmosphere.update(.016,elapsed,activePosition(),day,atmosphere);world.setNight(world.atmosphere.night);M.lamp.emissiveIntensity=night?2:.5;
  cityView(camera,scene.fog,pos,quality,!started||drivingPlane||metro.state.active||interiors.active);
