@@ -28,10 +28,13 @@ export function buildTownHeadless() {
   return {B, K, bk, graph, field, roadVis, roadside, town, collision, L, lights};
 }
 
+import {createMahadeva} from '../../src/mahadeva.js'
+import {Scene} from 'three'
 const {collision}=buildTownHeadless()
+createMahadeva(new Scene(),collision)
 for(const p of places){
  let hits=[]
- for(let j=0;j<=43;j++){
+ for(let j=p.i===8?7:0;j<=43;j++){
   const x=p.x+(p.x<2800?j:-j)
   if(collision.circleHits(x,p.z,.45))hits.push(j)
  }
@@ -42,6 +45,7 @@ console.log('checked',places.length)
 
 import {gallery,halls} from '../../src/new-plan.js'
 for(const s of halls){
+ if(s.i===8){assert.equal(gallery(s.x,s.z+8,85),-Infinity);continue}
  let y=85
  const d=s.x<2800?1:-1
  for(const dir of [1,-1])for(let j=0;j<=160;j++){

@@ -14,6 +14,7 @@ export function buildCity(K,collision){
    if(solid)hit(a,c,u,v,h)
   }
   function cyl(a,b,c,r,R,h,color,n=12){w.cyl(a,b,c,r,R,h,n,K.r('wall'),rgb(color))}
+  if(i===8){buildTowers(K,{i},w,box,cyl,hit);continue}
   const A=grand?16:9,D=grand?19:8,H=grand?11:4.6,temple=i===8,church=i===4,mosque=i===7
   const trim=temple?wood:mosque?teal:church?'#b78647':[teal,red,wood][i%3]
   box(0,-.13,0,2*A+9,.3,2*D+10,'#c6b59b','stone')

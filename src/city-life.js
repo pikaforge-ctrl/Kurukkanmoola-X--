@@ -66,7 +66,7 @@ export function cityLife({scene,open,close,toast,pay,balance,audio,lift}){
   }
   if(grand){
    const [a,b]=local(position,site)
-   note(position.y>89.7&&b>=10?'Gallery • Return down the side stairs.':'Walk inside, turn left and follow the stairs up to the gallery. Use C for first-person view.')
+   note(i===8?"Enter through the east gate and follow the granite path clockwise around the shrine.":position.y>89.7&&b>=10?'Gallery • Return down the side stairs.':'Walk inside, turn left and follow the stairs up to the gallery. Use C for first-person view.')
    button(save.lights[i]?'Dim the lamps':'Light the lamps',()=>{save.lights[i]=!save.lights[i];finish('Hall lighting changed')})
    if(i===4)button('Ring the bells',()=>sound([392,523,659,523]))
    if(i===8)button('Play a festival rhythm',()=>sound([97,146,97,97,196,146,97]))
@@ -112,12 +112,13 @@ export function cityLife({scene,open,close,toast,pay,balance,audio,lift}){
   use(p){activeTower=towerAt(p);site=activeTower?.site||atSite(p);if(!site)return false
    position=p;if(!save.stamps.includes(site.i)){save.stamps.push(site.i);store()}
    show();open('cityPanel');return true},
-  update(p,t,q,clock=16.33){
+  update(p,t,q,clock=16.33,wet=false){
    hour=clock;slot=scheduled(hour)
    for(const i of [4,7,8]){
     events[i]=save.events[i]||(slot?.[2]===i?slot[3]:'')
     lights[i]=save.lights[i]??!!events[i]
    }
+   scene.userData.mahadeva?.(p,t,q,hour,wet,save.lights[8],events[8],audio)
    decor(p,t,q,events,lights);crowd(p,t,q,events)
   }
  }

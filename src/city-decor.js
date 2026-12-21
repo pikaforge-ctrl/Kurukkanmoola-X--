@@ -101,7 +101,7 @@ export function cityDecor(scene){
  return (p,t,q,event,light)=>{
   if(Math.abs(p.x-2800)>180||p.z<1200||p.z>1800){root.visible=false;return}
   let site,nearest=(q==='low'?72:115)**2
-  for(const h of halls){const dist=(p.x-h.x)**2+(p.z-h.z)**2;if(dist<nearest){site=h;nearest=dist}}
+  for(const h of halls){if(h.i===8)continue;const dist=(p.x-h.x)**2+(p.z-h.z)**2;if(dist<nearest){site=h;nearest=dist}}
   root.visible=!!site;if(!site)return
   if(current!==site){
    current=site;root.position.set(site.x,85,site.z);root.rotation.y=site.x<2800?Math.PI/2:-Math.PI/2;paint(site.i);active=null
