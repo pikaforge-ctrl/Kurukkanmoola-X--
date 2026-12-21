@@ -134,7 +134,7 @@ export function buildTown(ctx) {
       if (posters > 0) posterWall((ax + bx) / 2, ya + .08, (az + bz) / 2, nxOut, nzOut, pl - .5, height - .1, posters);
     }
     flush(n);
-    if (!sideOnly) { const g = AS.at(x1, th(x1, z1) - .2, z1, Math.atan2(dx, dz)); g.box(0, (height + .45) / 2, 0, .42, height + .45, .42, conc, [.93, .92, .9], 'px nx pz nz'); }
+    if (!sideOnly && field.clearance(x1, z1) > .9) { const g = AS.at(x1, th(x1, z1) - .2, z1, Math.atan2(dx, dz)); g.box(0, (height + .45) / 2, 0, .42, height + .45, .42, conc, [.93, .92, .9], 'px nx pz nz'); }
   }
   function compound(rec, {front, side, back}) {
     const {x, z, rot, hw, hd, zc} = rec, style = pickWallStyle(), tint = rgb(R.pick(WALL_PALETTE)), P = (lx, lz) => here(x, z, rot, lx, lz);
@@ -142,6 +142,11 @@ export function buildTown(ctx) {
     wallRun(...P(-lw, zf), ...P(-gate, zf), {style, tint, posters: poster, outerN: [fx, fz]}); wallRun(...P(gate, zf), ...P(lw, zf), {style, tint, posters: poster, outerN: [fx, fz]});
     wallRun(...P(-lw, zb), ...P(-lw, zf), {style, tint, outerN: [-rx, -rz], sideOnly: true, posters: .12}); wallRun(...P(lw, zf), ...P(lw, zb), {style, tint, outerN: [rx, rz], sideOnly: true, posters: .12});
     wallRun(...P(lw, zb), ...P(-lw, zb), {style, tint, outerN: [-fx, -fz], sideOnly: true, posters: .08});
+    // Reserve the entire entrance including the open leaves and footpath.
+    for (const dx of [-1.8, 0, 1.8]) {
+      for (let dz = zf; dz >= Math.min(zf - 2, zc + hd); dz -= .5)
+        if (field.clearance(...P(dx, dz)) < 1.25) return;
+    }
     for (const s of [-1, 1]) {   // gate pillars with lamps and swung-open iron gate leaves
       const [gx, gz] = P(s * (gate + .1), zf), gy = th(gx, gz), g = AS.at(gx, gy - .2, gz, rot);
       g.box(0, 1.2, 0, .5, 2.4, .5, conc, [.96, .95, .92], 'px nx pz nz py'); g.box(0, 2.45, 0, .64, .12, .64, conc, [.92, .92, .9], 'px nx pz nz py');

@@ -26,3 +26,15 @@ test('all two-wheelers have finite rider geometry and a solo player',()=>{
  assert.ok(rider(false,0).array.every(Number.isFinite));
  }
 });
+import {reachable} from '../src/systems/road-graph.js';
+import {nearestRoad} from '../src/world-layout.js';
+test('district roads form one connected network',()=>{
+ const g=buildRoadGraph(roadChains);
+ assert.equal(reachable(g,0).size,g.nodes.length);
+});
+test('college field clears the highway',()=>{
+ for(let x=997;x<=1063;x++)for(let z=62;z<=168;z++){
+  const r=nearestRoad(x,z);
+  assert.ok(r.distance>r.road.width/2+3);
+ }
+});

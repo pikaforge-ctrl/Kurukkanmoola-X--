@@ -95,7 +95,7 @@ export function createWorld(scene,{assets,renderer}={}){
  function stripMesh(pos,uv,material){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();const m=new THREE.Mesh(g,material);m.receiveShadow=true;scene.add(m);return m;}
  function jetty(x,z,rot=0){const g=new THREE.Group();g.position.set(x,waterLevelAt(x,z)+.02,z);g.rotation.y=rot;staticRoot.add(g);box(g,8,.25,28,0,.1,0,M.wood);for(let zz=-12;zz<=12;zz+=4)for(const side of [-1,1])cylinder(g,.11,.14,2.2,side*3.2,1.1,zz,M.wood,8);sign(g,'JETTY',3.2,.5,0,1.8,-12.8,'#1f5149','#f2e6c9');}
   const hillTea=(x,z)=>placeNear('teaShop',PLAN.teaShop(),x,z,{search:40,step:8,o:{opts:{signName:'Hill View Chaya'}}});
- {const g=new THREE.Group();g.position.set(1030,terrainHeight(1030,80)+.12,80);staticRoot.add(g);box(g,65,.15,105,0,0,0,M.leafLight);for(const x of [-31,31])box(g,.12,.025,100,x,.1,0,M.mark);for(const z of [-50,0,50])box(g,62,.025,.12,0,.1,z,M.mark);}
+ {const g=new THREE.Group();g.position.set(1030,terrainHeight(1030,115)+.12,115);staticRoot.add(g);box(g,65,.15,105,0,0,0,M.leafLight);for(const x of [-31,31])box(g,.12,.025,100,x,.1,0,M.mark);for(const z of [-50,0,50])box(g,62,.025,.12,0,.1,z,M.mark);}
  function viewpoint(x,z,name){
    const g=new THREE.Group();g.position.set(x,surfaceHeight(x,z)+.2,z);staticRoot.add(g);
    box(g,22,.4,14,0,0,10,M.wood);

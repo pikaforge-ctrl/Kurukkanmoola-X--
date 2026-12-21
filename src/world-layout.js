@@ -92,9 +92,9 @@ road([[0,0],[0,700],[0,1450]],6,'North Town Road','secondary');
 // grown curved streets that meet in T-junctions or end in lanes. Deterministic (seeded), see town-plan.js.
 
 road([[2300,2110],[2600,2100],[2800,2020],[2800,1940],[2800,1380],[2800,820],[2800,260],[2800,-160],[2800,-350],[3000,-1700]],10,'New City Boulevard');
-for(const z of [1940,1380,820,260,-160])for(const x of [2650,2950])road([[2800,z],[x,z]],7,'New City Cross Road','secondary');
+// Boulevard serves the campus directly.
 landmarks.push(...places.filter(p=>p.grand||[0,12,22,30].includes(p.i)).map(p=>({...p,kind:'town',description:'New City Boulevard • '+p.ml})));
-export const townKeepClear=[...places.map(p=>({...p,r:46})),{x:78,z:520,r:26},{x:0,z:0,r:64},{x:850,z:-145,r:62},{x:950,z:-130,r:62},{x:1030,z:80,r:78},{x:440,z:-120,r:30},{x:600,z:-150,r:30},{x:650,z:-815,r:50},{x:-850,z:-745,r:52},{x:-1050,z:580,r:46}];
+export const townKeepClear=[...places.map(p=>({...p,r:46})),{x:78,z:520,r:26},{x:0,z:0,r:64},{x:850,z:-145,r:62},{x:950,z:-130,r:62},{x:1030,z:115,r:78},{x:440,z:-120,r:30},{x:600,z:-150,r:30},{x:650,z:-815,r:50},{x:-850,z:-745,r:52},{x:-1050,z:580,r:46}];
 const loopPts=outerLoopPoints((x,z)=>waterInfo(x,z).distance>40);
 for(const o of townNetwork({waterInfo,landBase,segs:list.slice(),keepClear:townKeepClear,outerLoop:loopPts,seed:4471}))road(o.points,o.width,o.name,o.type);
 // Branching residential lanes and farm/forest access tracks, rooted on the outer loop.

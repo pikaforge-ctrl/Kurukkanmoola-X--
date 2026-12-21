@@ -7,7 +7,7 @@ const segHit = (a, b, c, d) => {
   const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
   if (Math.abs(den) < 1e-9) return null;
   const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
-  return t > 1e-4 && t < 1 - 1e-4 && u > 1e-4 && u < 1 - 1e-4 ? {t, u} : null;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? {t, u} : null;
 };
 const distToSeg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)); return {d: Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t), t}; };
 
@@ -30,7 +30,7 @@ export function buildRoadGraph(chains, {minWidth = 2.5} = {}) {
   for (const c of chains) for (const pi of [0, c.pts.length - 1]) {   // T-junctions: a chain end lying on another chain's segment
     const p = c.pts[pi], cx = Math.floor(p[0] / CELL), cz = Math.floor(p[1] / CELL); let best = null;
     for (const s of grid.get(cx + ':' + cz) || []) { if (s.c === c) continue; const q = distToSeg(p, s.a, s.b); if (q.d < EPS_END && (!best || q.d < best.d)) best = {...q, s}; }
-    if (best && best.t > .001 && best.t < .999) addCut(best.s.c, best.s.i, best.t, p[0], p[1]);
+    if (best) addCut(best.s.c, best.s.i, best.t, p[0], p[1]);
   }
   const nodes = [], nodeGrid = new Map();
   const nodeAt = (x, z, y = 0) => {
