@@ -67,7 +67,7 @@ export function createVehicle(type='hatch',color){
  if(type==='bike'){mountEmber(visual,wheels);}else if(two){
   const r=type==='bicycle'?.34:.29;wheels.push(wheel(visual,0,-L*.36,r,.1),wheel(visual,0,L*.36,r,.13));
   beam(visual,[0,.34,-L*.36],[0,.93,-L*.2],.035,M.steel);beam(visual,[0,.34,L*.36],[0,.68,0],.035,paint);beam(visual,[0,.68,0],[0,.34,-L*.36],.035,paint);beam(visual,[0,.68,0],[0,.85,L*.12],.035,paint);beam(visual,[0,.85,L*.12],[0,.34,L*.36],.03,M.steel);
-  rounded(visual,.36,.11,.65,0,.88,L*.12,M.rubber,.04);beam(visual,[0,.92,-L*.2],[0,1.1,-L*.24],.03,M.steel);beam(visual,[-.34,1.1,-L*.24],[.34,1.1,-L*.24],.025,M.black);
+  box(visual,.66,.04,.08,0,.285,.02,M.black);rounded(visual,.36,.11,type==="bike"?.88:.65,0,.88,L*.12+(type==="bike"?.10:0),M.rubber,.04);beam(visual,[0,.92,-L*.2],[0,1.1,-L*.24],.03,M.steel);beam(visual,[-.34,1.1,-L*.24],[.34,1.1,-L*.24],.025,M.black);
   if(type!=='bicycle'){sphere(visual,0,.71,-.16,.24,.2,.33,paint);rounded(visual,.3,.32,.34,0,.4,.04,M.steel,.03);beam(visual,[.22,.32,.02],[.22,.29,.7],.06,M.steel);sphere(visual,0,.96,-.53,.11,.11,.04,M.lamp);}
   if(type==='sport'||type==='scooter')rounded(visual,.4,.5,.36,0,.6,-.48,paint,.12);
   if(type==='moped'||type==='bicycle')box(visual,.35,.22,.27,0,.99,-.52,M.black);

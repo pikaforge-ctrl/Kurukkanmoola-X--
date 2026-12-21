@@ -61,28 +61,34 @@ function seatedFigure(b, c, skin, shirt, pants, hair) {
   }
 }
 
-function motorRider(b, kind, spec, r, pick, skin, shirt, pants, helmet) {
-  const L = spec.length, sport = kind === 'sport', scooter = kind === 'scooter' || kind === 'moped', seatZ = L * (scooter ? .14 : .12), hipY = scooter ? .92 : .98, lean = sport ? .38 : scooter ? .1 : .22;
+function motorRider(b, kind, spec, r, pick, skin, shirt, pants, helmet, player) {
+  const L = spec.length, sport = kind === 'sport', scooter = kind === 'scooter' || kind === 'moped', seatZ = L * .12, hipY = 1.005, lean = sport ? .38 : scooter ? .1 : .22;
   const hip = [0, hipY, seatZ], sh = [0, hipY + .5 * Math.cos(lean), seatZ - .5 * Math.sin(lean) - .02];
   b.limb(hip, sh, .36, .22, shirt);                                                                   // torso
+  b.box(sh[0], sh[1]+.05, sh[2], .12,.18,.12,skin);
   b.ball(sh[0], sh[1] + .2, sh[2] - .05, .1, .115, .105, skin);                                       // head
   b.ball(sh[0], sh[1] + .225, sh[2] - .045, .15, .14, .165, helmet); b.box(sh[0], sh[1] + .19, sh[2] - .175, .21, .06, .05, '#14181a');   // helmet + visor
   for (const s of [-1, 1]) {
-    b.limb([s * .18, sh[1] - .04, sh[2] + .02], [s * .3, 1.08, -L * .24], .09, .09, shirt);          // arms to the handlebar
-    const knee = [s * (scooter ? .17 : .2), hipY - .14, seatZ - (scooter ? .34 : .4)], foot = [s * .19, scooter ? .3 : .36, seatZ - (scooter ? .4 : .2)];
-    b.limb([s * .12, hipY, seatZ], knee, .16, .16, pants); b.limb(knee, foot, .13, .13, pants); b.box(foot[0], foot[1] - .04, foot[2] - .05, .12, .07, .24, '#1b1b1d');
+    const elbow=[s*.28,sh[1]-.26,(sh[2]-L*.24)/2+.05];
+    const grip=[s*.3,1.1,-L*.24];
+    b.limb([s*.18,sh[1]-.04,sh[2]],elbow,.108,.108,shirt);
+    b.ball(...elbow,.067,.067,.067,shirt);
+    b.limb(elbow,grip,.085,.085,skin);
+    b.ball(...grip,.058,.06,.065,skin);
+    const knee = [s * .30, hipY - .14, seatZ - (scooter ? .34 : .4)], foot = [s * .29, .37, .02];
+    b.limb([s * .12, hipY, seatZ], knee, .16, .16, pants); b.ball(...knee,.095,.093,.095,pants); b.limb(knee, foot, .13, .13, pants); b.box(foot[0], foot[1] - .04, foot[2] - .05, .12, .07, .24, '#1b1b1d');
   }
-  if (!sport && r() < .3) {                                                                             // pillion passenger, often in a sari
-    const z2 = seatZ + .5, hip2 = [0, hipY + .02, z2], sh2 = [0, hipY + .52, z2 + .03], cloth = pick(SARI), skin2 = pick(SKIN);
+  if (!player && kind === "bike" && r() < .3) {                                                                             // pillion passenger, often in a sari
+    const z2 = seatZ + .37, hip2 = [0, hipY + .02, z2], sh2 = [0, hipY + .52, z2 + .03], cloth = pick(SARI), skin2 = pick(SKIN);
     b.limb(hip2, sh2, .34, .2, cloth); b.ball(sh2[0], sh2[1] + .17, sh2[2], .095, .115, .1, skin2); b.ball(sh2[0], sh2[1] + .22, sh2[2] + .02, .1, .08, .105, '#15110e');
     for (const s of [-1, 1]) { b.limb([s * .17, sh2[1] - .05, sh2[2]], [s * .2, hipY + .38, seatZ + .08], .08, .08, cloth); b.limb([s * .2, hipY, z2], [s * .24, hipY - .2, z2 - .14], .15, .15, cloth); b.limb([s * .24, hipY - .2, z2 - .14], [s * .24, .4, z2 - .1], .12, .12, skin2); }
   }
 }
 
 /** A seated driver/rider for a vehicle, as one mesh in the vehicle's local frame. `rnd` = a seeded random function (optional). */
-export function createRider(kind, spec, rnd = Math.random) {
+export function createRider(kind, spec, rnd = Math.random, player = false) {
   const pick = a => a[Math.floor(rnd() * a.length) % a.length], skin = pick(SKIN), pants = pick(PANTS), b = new Builder();
-  if (TWO_WHEELERS.includes(kind)) motorRider(b, kind, spec, rnd, pick, skin, pick(SHIRT), pants, pick(HELMET));
+  if (TWO_WHEELERS.includes(kind)) motorRider(b, kind, spec, rnd, pick, skin, pick(SHIRT), pants, pick(HELMET), player);
   else { const c = seat(kind, spec); seatedFigure(b, c, skin, c.shirt || pick(SHIRT), pants, rnd() < .15 ? '#8a8a86' : '#15110e'); }
   return b.mesh();
 }

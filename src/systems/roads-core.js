@@ -131,8 +131,19 @@ export function buildRoads({B, K, graph, hub, field = null}) {
     // ---- bridges: concrete deck, parapets with rails and piers -----------------------------------------------------
     for (const i of ed.wet) {
       const a = S[i], b = S[i + 1], mx2 = (a.x + b.x) / 2, mz2 = (a.z + b.z) / 2, len = Math.hypot(b.x - a.x, b.z - a.z), h = (a.y + b.y) / 2, ang = Math.atan2(b.x - a.x, b.z - a.z), g = A.at(mx2, h, mz2, ang, 'atlas');
-      K.boxT(g, 0, -.55, 0, w + .6, 1.0, len + .15, 'concrete', [.72, .72, .7], 'px nx pz nz ny py', 3);
-      for (const side of [-1, 1]) { const ox = side * (w / 2 + .18); g.box(ox, .25, 0, .32, .55, len + .1, conc, [.88, .88, .86], 'px nx py pz nz'); g.box(ox, 1.0, 0, .12, .1, len + .1, conc, [.9, .9, .88], 'px nx py'); for (let z = -len / 2; z <= len / 2 + .01; z += 3) g.box(ox, .65, z, .16, .9, .16, conc, [.92, .92, .9], 'px nx pz nz py'); }
+      // Follow the ribbon's miter and grade. No horizontal slab across the lane.
+      for(const side of [-1,1]){
+        const edge=side*(w/2+.16);
+        const panel=(lo,hi,offset)=>{
+          const points=[P3(a,offset,lo),P3(b,offset,lo),P3(b,offset,hi),P3(a,offset,hi)];
+          A.use('atlas').quad(...points,conc,[.8,.81,.8]);
+          A.use('atlas').quad(...points.reverse(),conc,[.8,.81,.8]);
+        };
+        panel(-1,.55,edge);
+        panel(.99,1.1,edge);
+        const [x,y,z]=P3(a,edge,.8);
+        A.at(x,y,z,ang,'atlas').box(0,0,0,.14,.6,.14,conc,[.9,.9,.9]);
+      }
       if (bridgeDecks.length % 3 === 0) for (const side of [-1, 1]) { const dh = Math.max(2, h - waterLevelAt(mx2, mz2) + 5); g.box(side * (w / 2 - 1), -dh / 2 - .3, 0, .8, dh, 1.8, K.r('plinth'), [.7, .72, .76], 'px nx pz nz'); }
       bridgeDecks.push({x: mx2, z: mz2, y: h});
     }

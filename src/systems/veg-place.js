@@ -14,11 +14,11 @@ export function populateVegetation(ctx) {
   const slopeAt = (x, z) => { const h = th(x, z); return Math.max(Math.abs(th(x + 6, z) - h), Math.abs(th(x, z + 6) - h)) / 6; };
   const free = (x, z, r, minClear = 1.5) => field.clearance(x, z) > minClear && !collision.circleHits(x, z, r, -Infinity, Infinity, ['wall']);
   const addTree = (name, x, z, {scale = R.range(.85, 1.25), variant = R.int(0, 3), tint = null, collide = true} = {}) => {
-    if(ctx.exclude?.(x,z))return;
+    if(ctx.exclude?.(x,z)||field.clearance(x,z)<2.5)return;
     const y = th(x, z) - .1; veg.add(name, x, y, z, {rot: R() * TAU, scale, sy: scale * R.range(.92, 1.1), variant, tint}); bump(name);
     if (collide && TREE_R[name] >= .3 && field.clearance(x, z) < 9) collision.add({x, z, w: TREE_R[name] * 2 * scale, d: TREE_R[name] * 2 * scale, baseY: y, height: (TALL[name] || 8) * scale, kind: 'tree'});
   };
-  const small = (name, x, z, {scale = R.range(.8, 1.3), variant = R.int(0, 3)} = {}) => { if(ctx.exclude?.(x,z))return; veg.add(name, x, th(x, z) - .05, z, {rot: R() * TAU, scale, sy: scale * R.range(.85, 1.2), variant}); bump(name); };
+  const small = (name, x, z, {scale = R.range(.8, 1.3), variant = R.int(0, 3)} = {}) => { if(ctx.exclude?.(x,z)||field.clearance(x,z)<2.5)return; veg.add(name, x, th(x, z) - .05, z, {rot: R() * TAU, scale, sy: scale * R.range(.85, 1.2), variant}); bump(name); };
   const tint = () => { const t = R.range(.85, 1.1); return [t, t * R.range(.95, 1.05), t * R.range(.9, 1.05)]; };
 
   /* ---- A. compound gardens ---- */
@@ -74,7 +74,7 @@ export function populateVegetation(ctx) {
   }
 
   /* ---- D. water edges: reeds, palms, rocks ---- */
-  const rockAt = (x, z, big) => { if(ctx.exclude?.(x,z))return; veg.add(big ? 'rockBig' : 'rock', x, th(x, z) - .15, z, {rot: R() * TAU, scale: big ? R.range(1.6, 3.2) : R.range(.5, 1.4), sy: R.range(.7, 1.2), variant: R.int(0, 2)}); bump('rock'); };
+  const rockAt = (x, z, big) => { if(ctx.exclude?.(x,z)||field.clearance(x,z)<2.5)return; veg.add(big ? 'rockBig' : 'rock', x, th(x, z) - .15, z, {rot: R() * TAU, scale: big ? R.range(1.6, 3.2) : R.range(.5, 1.4), sy: R.range(.7, 1.2), variant: R.int(0, 2)}); bump('rock'); };
   const bankPlant = (x, z, d) => {
     if (field.clearance(x, z) < 2.5 || collision.circleHits(x, z, 1.5, -Infinity, Infinity, ['wall'])) return;
     if (d < 5) { if (R() < .55) small('reed', x, z, {scale: R.range(.8, 1.5)}); else if (R() < .5) rockAt(x, z, false); }

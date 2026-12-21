@@ -30,6 +30,7 @@ export function createBuildings(K) {
     }, col: f => (f === 0 ? shopTint : wall)});
     for (const [s, exposed] of [['right', o.exposedR !== false], ['left', o.exposedL !== false]]) if (exposed)
       K.facade(w, fp, s, {floors, tile: (f, i) => (f === 0 ? (i % 2 ? K.win('winC') : 'wallDirt') : (R.chance(.18) ? 'blankAC' : K.win(i % 2 ? 'winA' : 'winF'))), col: () => wall, bayW: 3.6});
+    else K.facade(w, fp, s, {floors, tile: () => 'wall', col: () => wall, bayW: 3.6});
     K.facade(w, fp, 'back', {floors, tile: (f, i) => (f === 0 ? 'wallDirt' : R.pick(['wall', 'winF', 'blankAC', 'winA'])), col: () => wall});
     for (let f = 1; f <= floors; f++) K.band(w, fp, f * FH - .14, .28, .09, 'cornice', lighten(wall, .5), 'front' + (o.exposedR !== false ? ' right' : '') + (o.exposedL !== false ? ' left' : ''));
     const top = floors * FH, tiled = o.roof === 'tile' || (o.roof !== 'flat' && floors === 1 && R.chance(.7));

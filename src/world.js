@@ -50,7 +50,7 @@ export function createWorld(scene,{assets,renderer}={}){
 
   /* ---- roads, roadside furniture, town ---- */
   const graph=buildRoadGraph(roadChains),hub=graph.nodes.find(n=>Math.hypot(n.x,n.z)<2);
-  const field=new RoadField(roads,{minX:-6150,maxX:6150,minZ:-4300,maxZ:4300});lap('graph');
+  const field=new RoadField(roads,{minX:-6150,maxX:6150,minZ:-4300,maxZ:4300});field.hub=hub;lap('graph');
   const roadVis=buildRoads({B,K,graph,hub,field});lap('roads');
   buildCity(K,collision);
   const roadside=buildRoadside({B,K,graph,roads:roadVis,buildings:bk,collision,M,field,lights});lap('roadside');
@@ -129,11 +129,11 @@ export function createWorld(scene,{assets,renderer}={}){
    }
  }
  viewpoint(800,-1900,'SUNSET VIEW POINT');viewpoint(-4400,2850,'CHURULI VIEW POINT');viewpoint(-4890,-2900,'KURINJI FALLS');
- {const g=new THREE.Group();g.position.set(1600,80,2240);staticRoot.add(g);box(g,650,44.7,24,0,22.35,0,M.stone);for(let x=-260;x<=260;x+=65){box(g,10,38,30,x,19,0,M.plaster);box(g,42,18,.5,x+24,28,-12.5,M.steel);}for(const side of [-1,1])box(g,650,1.1,.4,0,45.5,side*12,M.white);box(g,24,7,15,-260,49,25,M.plaster);sign(g,'KANNADIKAL DAM',28,1.6,0,39,-12.6).rotation.y=Math.PI;}
+ {const g=new THREE.Group();g.position.set(1600,80,2240);staticRoot.add(g);box(g,540,44.7,16,0,22.35,0,M.stone);for(let x=-260;x<=260;x+=65){box(g,10,38,30,x,19,0,M.plaster);box(g,42,18,.5,x+24,28,-12.5,M.steel);}for(const side of [-1,1])box(g,540,1.1,.4,0,45.5,side*7.8,M.white);sign(g,'KANNADIKAL DAM',28,1.6,0,39,-12.6).rotation.y=Math.PI;}
  const cropMat=mat('#879844'),paddyPos=[],paddyUv=[];for(let patch=0;patch<35;patch++){const cx=-2800+(patch%7)*300,cz=-2550+Math.floor(patch/7)*310;for(let row=0;row<20;row++){const z=cz+row*5;for(let col=0;col<30;col++){const x=cx+col*4;if(isWater(x,z)||nearestRoad(x,z,true).distance<12)continue;for(const [dx,dz] of [[0,0],[0,3],[4,0],[4,0],[0,3],[4,3]]){paddyPos.push(x+dx,terrainHeight(x+dx,z+dz)+.25,z+dz);paddyUv.push(dx/4,dz/3);}}}}stripMesh(paddyPos,paddyUv,cropMat);
  const jettyPoints=[[2820,-1660],[3670,-2070],[4450,-2250],[3000,-2890],[5140,-2760],[2450,-2110],[5200,-550],[2050,-3480]];
  jettyPoints.forEach(([x,z],i)=>{jetty(x,z,i%2?Math.PI/2:0);const b=createBoat();b.position.set(x+18,waterLevelAt(x,z)+.3,z+22);b.rotation.y=i*.8;scene.add(b);boats.push({mesh:b,x:x+18,z:z+22,baseY:b.position.y});});
- let busDistance=0;for(const r of roads){if(!['Mountain Road','Dam Road','South Backwater Road'].includes(r.name))continue;busDistance+=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1]);if(busDistance<550)continue;busDistance=0;const x=r.b[0]+r.width/2+4,z=r.b[1];if(isWater(x,z))continue;const g=new THREE.Group();g.position.set(x,terrainHeight(x,z),z);staticRoot.add(g);box(g,5,.15,2.6,0,2.8,0,M.roof);for(const side of [-1,1])cylinder(g,.065,.065,2.8,side*2.1,1.4,0,M.steel,6);box(g,3.5,.2,.5,0,.65,0,M.wood);sign(g,'KSRTC • BUS STOP',4.7,.45,0,2.45,1.3);}
+ let busDistance=0;for(const r of roads){if(!['Mountain Road','Dam Road','South Backwater Road'].includes(r.name))continue;busDistance+=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1]);if(busDistance<550)continue;busDistance=0;const x=r.b[0]+r.width/2+4,z=r.b[1];if(isWater(x,z)||field.clearance(x,z)<3.2)continue;const g=new THREE.Group();g.position.set(x,terrainHeight(x,z),z);staticRoot.add(g);box(g,5,.15,2.6,0,2.8,0,M.roof);for(const side of [-1,1])cylinder(g,.065,.065,2.8,side*2.1,1.4,0,M.steel,6);box(g,3.5,.2,.5,0,.65,0,M.wood);sign(g,'KSRTC • BUS STOP',4.7,.45,0,2.45,1.3);}
 
   /* ---- regional buildings placed with the same footprint validation as the town ---- */
   const cluster=(count,type,plan,zone,o={})=>{let done=0;for(let n=0;n<count*30&&done<count;n++){const [x,z]=zone(),rec=placeNear(type,plan(),x,z,{search:40,step:10,o});if(rec)done++;}counts[type+'Regional']=(counts[type+'Regional']||0)+done;};

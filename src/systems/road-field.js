@@ -17,9 +17,10 @@ export class RoadField {
     }
   }
   clearance(x, z) {
+    const ring = this.hub ? Math.max(0,Math.abs(Math.hypot(x-this.hub.x,z-this.hub.z)-39)-6) : CAP;
     const fx = (x - this.x0) / CELL, fz = (z - this.z0) / CELL;
     if (fx < 0 || fz < 0 || fx >= this.nx - 1 || fz >= this.nz - 1) return CAP;
     const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, d = this.data, o = j * this.nx + i, a = d[o], b = d[o + 1], c = d[o + this.nx], e = d[o + this.nx + 1];
-    return ((a + (b - a) * tx) * (1 - tz) + (c + (e - c) * tx) * tz) / SCALE;
+    return Math.min(ring, ((a + (b - a) * tx) * (1 - tz) + (c + (e - c) * tx) * tz) / SCALE);
   }
 }
