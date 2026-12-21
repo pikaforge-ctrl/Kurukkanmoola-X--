@@ -1,3 +1,4 @@
+import {createMahadeva} from './mahadeva.js';
 import {buildCity} from './new-city.js';
 import {reserved} from './new-plan.js';
 import {createParking} from './systems/metro-parking.js';
@@ -53,6 +54,7 @@ export function createWorld(scene,{assets,renderer}={}){
   const field=new RoadField(roads,{minX:-6150,maxX:6150,minZ:-4300,maxZ:4300});field.hub=hub;lap('graph');
   const roadVis=buildRoads({B,K,graph,hub,field});lap('roads');
   buildCity(K,collision);
+  scene.userData.mahadeva=createMahadeva(scene,collision);
   const roadside=buildRoadside({B,K,graph,roads:roadVis,buildings:bk,collision,M,field,lights});lap('roadside');
   const town=buildTown({B,K,bk,graph,roads:roadVis,roadside,collision,field,assets,W,lights});bLights.afterTown(town);K.lights=null;lap('town');
   const {PLAN,placeNear}=town;
