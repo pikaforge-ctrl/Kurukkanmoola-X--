@@ -604,7 +604,7 @@ function exitTeaShop(){fadeThen(()=>{const t=teaReturn||interiors.state.shop;int
 function openTeaMenu(){
  const box=$('#teaItems');box.innerHTML='';
  interiors.menu.forEach((it,i)=>{const b=document.createElement('button');b.innerHTML='<span><kbd>'+(i+1)+'</kbd>'+it.name+'</span><b>₹'+it.price+'</b>';b.disabled=money<it.price;b.onclick=()=>buyItem(it);box.appendChild(b);});
- $('#teaMoney').textContent='₹'+money;openDialog('teaMenu');
+ $('#teaMoney').textContent='₹'+money;openDialog('teaMenu');playMalayalamVoice('tea_shop_greeting');
 }
 async function buyItem(it){
  if(!await spendMoney(it.price)){toast('Not enough money — '+it.name+' costs ₹'+it.price+'.');return;}
@@ -680,7 +680,26 @@ function enterExit(){
    toast(hijacked?'You hijacked the '+v.spec.name+'! The driver bails out.':v.spec.name+' · W/S accelerate & reverse · Space brakes');
  }
 }
-function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.mesh.position.distanceTo(p)<3.5);if(!npc||driving){toast('Walk closer to someone to talk.');return;}$('#npcName').textContent=npc.name;$('#npcWords').textContent=npc.words;openDialog('conversation');}
+
+// Malayalam voice pack: local assets only; original dialogue remains available if audio is absent.
+let npcVoice=null;
+function playMalayalamVoice(file){
+ if(npcVoice){npcVoice.pause();npcVoice=null;}
+ const audio=new Audio(new URL('../assets/voices/'+file+'.mp3',import.meta.url));
+ npcVoice=audio;
+ audio.volume=0.8;
+ audio.play().catch(()=>{if(npcVoice===audio)npcVoice=null;});
+}
+const malayalamRoles={
+ police:['police_stop','വണ്ടി ഒതുക്കിക്കേ! ലൈസൻസ് കാണിക്കൂ.'],
+ priest:['priest','തൊഴുതിട്ട് പ്രസാദം വാങ്ങാൻ മറക്കല്ലേ.'],
+ doctor:['doctor','പേടിക്കേണ്ട. ഞങ്ങൾ നോക്കിക്കോളാം. ഇവിടെ ഇരിക്കൂ.'],
+ driver:['bus_driver','എല്ലാവരും കയറിയോ? ബെല്ലടിച്ചോ!'],
+ villager:['villager_directions','മോനേ, നേരെ പോയാൽ കവലയിലെത്തും.'],
+ shopkeeper:['shopkeeper_greeting','എന്താ വേണ്ടത് മോനേ? എല്ലാം ഇവിടെയുണ്ട്.']
+};
+
+function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.mesh.position.distanceTo(p)<3.5);if(!npc||driving){toast('Walk closer to someone to talk.');return;}$('#npcName').textContent=npc.name;$('#npcWords').textContent=npc.words;openDialog('conversation');const line=malayalamRoles[npc.role];if(line){playMalayalamVoice(line[0]);}}
 window.addEventListener('keydown',e=>{
  const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(k)&&!paused)e.preventDefault();if(e.repeat)return;
  if(k==='Escape'){if(!dialogs.some(d=>d.open)&&started){e.preventDefault();openDialog('pause');}return;}
