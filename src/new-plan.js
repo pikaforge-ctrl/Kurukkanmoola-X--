@@ -33,7 +33,7 @@ export function atSite(p){
 export function gallery(x,z,y){
  if(x<2728||x>2872||z<1319||z>1361&&z<1459||z>1501&&z<1599||z>1641)return -Infinity
  const s=atSite({x,z})
- if(!s?.grand)return -Infinity
+ if(!s?.grand||s.i===8)return -Infinity
  const [a,b]=local({x,z},s)
  if(a>=-9.36&&a<=-7.12&&b>=-3&&b<10)return 85.08+(b+3)*5.2/13
  if(y>89.7&&a>=-9.36&&a<=9.36&&b>=9.96&&b<=18.65)return 90.28
