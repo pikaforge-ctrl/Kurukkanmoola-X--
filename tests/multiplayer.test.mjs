@@ -87,3 +87,14 @@ test('libSQL reload preserves garage and shared deeds',async()=>{
   assert.ok((await run(reload,'b')).deeds[key].shared)
  }finally{db.close()}
 })
+
+test('auto fare settles once, ride requires proximity and disconnect releases passenger',()=>{
+ const {a,b,position,pair,advance}=fixture()
+ position.b.vehicle='auto';pair('Auto')
+ position.b.x=80;b();assert.ok(a('board').error)
+ position.b.x=0;b();assert.ok(a('board').multi.activity.riding)
+ position.b.z=0;assert.equal(b().balance,500040);assert.equal(a().balance,499960)
+ assert.equal(b().balance,500040)
+ position.a.z=0;pair('Ride');assert.ok(a('board').multi.activity.riding)
+ advance(21000);assert.equal(a().multi.activity,null)
+})

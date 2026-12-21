@@ -449,7 +449,7 @@ const shop=retail({say:event=>say(event==='counter'?(time>=12&&time<16?'lunch':'
 }});
 const keys=new Set();const dialogs=[...document.querySelectorAll('dialog')];
 const newCity=cityLife({scene,lift:(t,h)=>{verticalSpeed=0;stride.set(0,0);player.position.set(t.x,85.09+h,t.z);firstPerson=true},open:openDialog,close:closeDialog,toast,pay:spendMoney,balance:()=>money,audio:()=>[ambienceCtx,ambienceMaster]});
-function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;toastUntil=performance.now()+4300;}
+function toast(text){$('#toast').classList.toggle('contract',/^(Accepted mission|Mission complete)/.test(text));$('#toast').textContent=text;$('#toast').hidden=false;toastUntil=performance.now()+4300;}
 function activePosition(){return drivingPlane?startupPlane.position:driving?driving.mesh.position:player.position;}
 function syncPause(){paused=!started||dialogs.some(d=>d.open)||document.hidden;keys.clear();}
 function openDialog(id){const d=$('#'+id);if(!d.open)d.showModal();syncPause();}
@@ -457,7 +457,7 @@ function closeDialog(id){$('#'+id).close();syncPause();}
 for(const d of dialogs){d.addEventListener('close',syncPause);d.addEventListener('cancel',()=>setTimeout(syncPause));}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeDialog(b.dataset.close));
 $('#pauseButton').onclick=()=>openDialog('pause');$('#resume').onclick=()=>closeDialog('pause');$('#leaderboardButton').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#messageButton').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sceneLeaderboard').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#sceneMessages').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sendMessage').onclick=async()=>{const to=$('#messageTo').value.trim(),text=$('#messageText').value.trim();if(!to||!text)return toast('Enter a player ID and message.');const r=await net('/api/message',{method:'POST',body:JSON.stringify({from:playerId,to,text})});if(r?.ok){$('#messageText').value='';toast('Private message sent.');}else toast('Player not found or offline.');};
-$('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:player.position.x,z:player.position.z,score:visited.size})});if((await bank('sync')).error){alert('Could not load saved progress. Please retry.');return}startEnvironmentAudio();setEnvironmentAudioEnabled(true);started=true;say(character+'Start');document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
+$('#play').onclick=async()=>{playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;chooseBody();localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:player.position.x,z:player.position.z,score:visited.size})});if((await bank('sync')).error){alert('Could not load saved progress. Please retry.');return}startEnvironmentAudio();setEnvironmentAudioEnabled(true);started=true;say(character+'Start');document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
 $('#reset').onclick=()=>{shop.exit();combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){const v=driving;if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
 const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
@@ -613,7 +613,7 @@ function openTeaMenu(){
 async function buyItem(it){
  if(!await spendMoney(it.price)){toast('Not enough money — '+it.name+' costs ₹'+it.price+'.');return;}
  toast('Bought '+it.name+' · −₹'+it.price+(it.kind==='drink'?' · Ahh, that hits the spot.':' · Hot and crispy!'));
- interiors.flourish(it);$('#teaMoney').textContent='₹'+money;$('#jobMoney').textContent='₹'+money;
+ act(it.kind==='drink'?'Drink tea':'Eat');interiors.flourish(it);$('#teaMoney').textContent='₹'+money;$('#jobMoney').textContent='₹'+money;
  [...$('#teaItems').children].forEach((b,i)=>{b.disabled=money<interiors.menu[i].price;});
 }
 document.addEventListener('keydown',e=>{const d=$('#teaMenu');if(!d||!d.open)return;const n=+e.key;if(n>=1&&n<=interiors.menu.length){e.preventDefault();buyItem(interiors.menu[n-1]);}});
@@ -666,7 +666,7 @@ function enterExit(){
  if(driving){
  const parkingArea=world.parking.area(driving.mesh.position.x,driving.mesh.position.z);
  if(parkingArea&&parkingArea.u>=0&&parkingArea.v>0){toast('Gold bays are reserved for KMMR. Use a teal bay.');return;}
- if(Math.abs(driving.speed)>1.2){toast('Brake to a stop before getting out.');return;}const v=driving;let exit=null;for(const side of [1,-1])for(const back of [0,v.length*.65,-v.length*.65]){const ox=side*(v.spec.width/2+.85),a=v.mesh.rotation.y,x=v.mesh.position.x+Math.cos(a)*ox+Math.sin(a)*back,z=v.mesh.position.z-Math.sin(a)*ox+Math.cos(a)*back;if(!blocked(x,z,.32,v)){exit={x,z};break;}}if(!exit){toast('No clear exit here. Move the vehicle a little.');return;}if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}player.position.set(exit.x,driveHeight(exit.x,exit.z),exit.z);player.rotation.y=v.mesh.rotation.y;player.visible=true;v.speed=0;driving=null;firstPerson=false;camDistance=6.5;
+ if(Math.abs(driving.speed)>1.2){toast('Brake to a stop before getting out.');return;}const v=driving;let exit=null;for(const side of [1,-1])for(const back of [0,v.length*.65,-v.length*.65]){const ox=side*(v.spec.width/2+.85),a=v.mesh.rotation.y,x=v.mesh.position.x+Math.cos(a)*ox+Math.sin(a)*back,z=v.mesh.position.z-Math.sin(a)*ox+Math.cos(a)*back;if(!blocked(x,z,.32,v)){exit={x,z};break;}}if(!exit){toast('No clear exit here. Move the vehicle a little.');return;}if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}player.position.set(exit.x,driveHeight(exit.x,exit.z),exit.z);player.rotation.y=v.mesh.rotation.y;player.visible=true;act('Exit',.5);v.speed=0;driving=null;firstPerson=false;camDistance=6.5;
  const parkedAt=world.parking.spot(v);
  toast(parkedAt?'Parked at '+parkedAt.name+' · Entrance B':'Back on foot.');
  }else{
@@ -682,7 +682,7 @@ function enterExit(){
    if(hijacked)say('hijack');
    else if(v.kind==='auto')say('auto');
    else if(busKind(v.kind))say('bus');
-   driving=v;syncJeepEngine();player.visible=false;v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
+   driving=v;syncJeepEngine();act('Enter',.42);player.visible=false;v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
    if(!player.visible&&!v.driver&&v.visual){v.driver=world.createRider(v.kind,v.spec,Math.random,true);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
    toast(hijacked?'You hijacked the '+v.spec.name+'! The driver bails out.':v.spec.name+' · W/S accelerate & reverse · Space brakes');
  }
@@ -701,6 +701,9 @@ window.addEventListener('keydown',e=>{
  if(k==='Escape'){if(!dialogs.some(d=>d.open)&&started){e.preventDefault();openDialog('pause');}return;}
  if(paused)return;if(k==='KeyU'){crew.toggle();return}
  if(passenger){if(k==='KeyE')bank('multi',{op:'leave'});return}
+ if(k==='KeyI'){shop.inventory();return}
+ if(k==='KeyG'&&!driving&&!drivingPlane){openDialog('gestures');return}
+ if(k==='KeyR'&&driving&&Math.abs(driving.speed)<1){driving.fuel=100;toast('Tank filled');return}
  if(k==='KeyP'){phone.open();say('phone');return}if(k==='KeyL'){localLife.open();return}keys.add(k);
  if((k==='KeyJ'||k==='KeyK')&&canFight()&&!atSite(player.position)?.grand)combat.attack(k==='KeyJ'?'punch':'kick');
  if(k==='KeyE')enterExit();if(k==='KeyB'&&!shop.active&&!document.body.dataset.voice)shop.navigate();if(k==='KeyF'&&!shop.active)interact();if(k==='KeyM')openDialog('fullMap');if(k==='KeyV')openDialog('garage');if(k==='KeyH')document.body.classList.toggle('hide-hud');if(k==='KeyT'){const list=['sun','cloud','rain','night'];setWeather(list[(list.indexOf(atmosphere)+1)%4]);}if(k==='KeyC'){firstPerson=!firstPerson;toast(firstPerson?'First-person camera':'Third-person camera');}
@@ -748,6 +751,22 @@ function updateLights(dt){
  if(metro.state.active){scene.background=new THREE.Color('#9bbfcf');scene.fog.density=0;}
  if(interiors.active){sun.intensity=0;ambient.intensity=1.5;scene.environmentIntensity=.35;scene.background=new THREE.Color('#2a211a');scene.fog.density=0;}
 }
+import {actions,pose} from './actions.js'
+let stamina=100,tired=false,gesture='',since=0,span=0
+function act(name,duration=3){gesture=name;since=elapsed;span=duration}
+for(const name of actions){
+ const btn=document.createElement('button');btn.textContent=name
+ btn.onclick=()=>{closeDialog('gestures');act(name,name==='Dodge'?.55:4)}
+ $('#gestures section').append(btn)
+}
+$('#directions').onclick=()=>{closeDialog('conversation');shop.navigate()}
+$('#workTalk').onclick=()=>{closeDialog('conversation');localLife.open(0)}
+$('#createLook').disabled=false
+function chooseBody(){
+ const id=$('#genderSelect').value
+ if(characters[id]&&id!==character){$('#characterSelect').value=id;$('#characterSelect').onchange({target:{value:id}})}
+}
+$('#createLook').onclick=()=>{chooseBody();$('#customize').click()}
 let currentSpeed=0;
 let seatedAvatar=null;
 function updatePlayer(dt){
@@ -766,7 +785,22 @@ function updatePlayer(dt){
  if(drivingPlane){updatePlane(dt);return;}
  if(!driving){const py=player.position.y,pu=world.collision.pushOut(player.position.x,player.position.z,.3,py-.3,py+1.7);if(pu.hit){player.position.x=pu.x;player.position.z=pu.z;}}
  const forward=keys.has('KeyW')||keys.has('ArrowUp'),backward=keys.has('KeyS')||keys.has('ArrowDown'),left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');
- if(driving){const v=driving,state={speed:v.speed,steer:v.steer,yaw:v.mesh.rotation.y,wheelbase:v.spec.wheelbase??v.length*.62};const before=v.mesh.rotation.y;const delta=driveStep(state,{forward,backward,left,right,brake:keys.has('Space')},dt,v.spec.max);v.mesh.rotation.y=state.yaw;
+ if(driving){
+  stamina=Math.min(100,stamina+dt*12)
+  const v=driving
+  v.fuel=Math.max(0,(v.fuel??100)-Math.abs(v.speed)*dt*.006)
+  if(gesture==='Enter'){
+   const t=elapsed-since
+   player.visible=t<span&&!firstPerson
+   if(player.visible){
+    const person=characters[character];person.animate(0,elapsed);pose(person,'Enter',t)
+    player.position.copy(v.mesh.position).addScaledVector(new THREE.Vector3(Math.cos(v.mesh.rotation.y),0,-Math.sin(v.mesh.rotation.y)),(1-t/span)*(v.spec.width/2+.55))
+    player.rotation.y=v.mesh.rotation.y
+    return
+   }
+   gesture=''
+  }
+  const state={speed:v.speed,steer:v.steer,yaw:v.mesh.rotation.y,wheelbase:v.spec.wheelbase??v.length*.62};const before=v.mesh.rotation.y;const delta=driveStep(state,{forward:forward&&v.fuel>0,backward:backward&&v.fuel>0,left,right,brake:!v.fuel||keys.has('Space')},dt,v.spec.max);v.mesh.rotation.y=state.yaw;
   if(vehicleBlocked(v.mesh.position.x,v.mesh.position.z,v))v.mesh.rotation.y=before;
   const startX=v.mesh.position.x,startZ=v.mesh.position.z;
   const hit=moveWithCollision(v.mesh.position,delta.dx,delta.dz,(x,z)=>vehicleBlocked(x,z,v));if(hit&&Math.abs(state.speed)>13){say(v.kind==='auto'?'autoCrash':'crash',3);combat.state.health=Math.max(1,combat.state.health-18);combat.state.flash=.35;toast('Collision · −18 HP')}v.speed=hit?state.speed*.25:state.speed;v.steer=state.steer;currentSpeed=Math.abs(v.speed);
@@ -777,7 +811,10 @@ function updatePlayer(dt){
 
   if(!dragging)orbit+=Math.atan2(Math.sin(v.mesh.rotation.y-orbit),Math.cos(v.mesh.rotation.y-orbit))*(1-Math.exp(-3*dt));externalVehicles.get(v)?.update(dt,'drive');
  }else{
-  const x=(right?1:0)-(left?1:0),z=(backward?1:0)-(forward?1:0),len=Math.hypot(x,z),speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?5.6:2.6;
+  const x=(right?1:0)-(left?1:0),z=(backward?1:0)-(forward?1:0),len=Math.hypot(x,z),crouch=keys.has('KeyX'),sprint=!tired&&!crouch&&len&&(keys.has('AltLeft')||keys.has('AltRight')),speed=crouch?1.3:sprint?7.8:(keys.has('ShiftLeft')||keys.has('ShiftRight'))?5.6:2.6;
+  stamina=clamp(stamina+dt*(sprint?-18:12),0,100)
+  if(stamina<=0)tired=true
+  if(stamina>=30)tired=false
   const pace=combat.state.attack?.kind==='kick'?.12:combat.state.attack?.55:1;
   const goal=new THREE.Vector2(x,z).normalize().rotateAround({x:0,y:0},-orbit).multiplyScalar(speed*pace);
   stride.add(goal.sub(stride).clampLength(0,dt*(len?19:28)));
@@ -790,7 +827,12 @@ function updatePlayer(dt){
   }
   const escalator=world.railway.escalatorAt(player.position);
   if(escalator)moveWithCollision(player.position,escalator.x*dt*.85,escalator.z*dt*.85,(a,b)=>blocked(a,b));
-  verticalSpeed-=12*dt;const groundY=metro.state.active?metro.floorY:interiors.active?interiors.floorY:Math.max(deck(player.position),gallery(player.position.x,player.position.z,player.position.y),driveHeight(player.position.x,player.position.z),world.railway.floorAt(player.position.x,player.position.z,player.position.y));const targetGround=groundY+(canFight()?0:.18);player.position.y=Math.max(targetGround,player.position.y+verticalSpeed*dt);if(player.position.y<=targetGround+.001)verticalSpeed=0;walkPhase+=dt*(currentSpeed<.1?1:Math.min(1.55,currentSpeed*.43));characters[character].animate(currentSpeed,walkPhase);externalCharacters[character]?.update(dt,player.position.y>groundY+.3?'jump':currentSpeed>3?'run':currentSpeed>.1?'walk':'idle');
+  verticalSpeed-=12*dt;const groundY=metro.state.active?metro.floorY:interiors.active?interiors.floorY:Math.max(deck(player.position),gallery(player.position.x,player.position.z,player.position.y),driveHeight(player.position.x,player.position.z),world.railway.floorAt(player.position.x,player.position.z,player.position.y));const targetGround=groundY+(canFight()?0:.18);player.position.y=Math.max(targetGround,player.position.y+verticalSpeed*dt);if(player.position.y<=targetGround+.001)verticalSpeed=0;walkPhase+=dt*(currentSpeed<.1?1:Math.min(1.55,currentSpeed*.43));characters[character].animate(currentSpeed,walkPhase);
+  if(elapsed-since>=span||len||combat.state.attack)gesture=''
+  const body=characters[character]
+  if(body.wrap){body.wrap.scale.y=1;body.wrap.position.y=0}
+  if(!combat.state.attack)pose(body,verticalSpeed?'Jump':crouch?'Crouch':gesture,crouch||verticalSpeed?1:Math.min(elapsed-since,span-(elapsed-since)))
+  externalCharacters[character]?.update(dt,player.position.y>groundY+.3?'jump':currentSpeed>3?'run':currentSpeed>.1?'walk':'idle');
  }
 }
 function updateTraffic(dt){
@@ -1008,10 +1050,14 @@ function updateCamera(dt){
 let uiTimer=0;
 function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  const {health,wanted,flash}=combat.state;
+ $('#energy b').textContent=Math.ceil(stamina)+'%'
+ $('#bar div').style.width=stamina+'%'
+ const speedKmh=Math.abs(driving?.speed||0)*3.6
+ $('#driveInfo').textContent=driving?'GEAR '+(speedKmh<1?'N':driving.speed<0?'R':Math.min(6,1+Math.floor(speedKmh/22)))+'  ·  FUEL '+Math.ceil(driving.fuel??100)+'%  ·  R to fill at rest':''
  $('#lifeValue').textContent=health+'%';
  $('#lifeFill').style.width=health+'%';
  $('#lifeFill').style.background=health<=30?'#ff6559':'#67dbac';
- $('#alertState').textContent=wanted?'POLICE '+ '★'.repeat(Math.ceil(wanted/35))+' · '+Math.ceil(wanted)+'s':'';
+ $('#alertState').textContent=wanted?'POLICE '+ '★'.repeat(Math.ceil(wanted/35))+' · '+Math.ceil(wanted)+'s':' ';if(estate.life?.fine)$('#alertState').textContent+=' Fine ₹'+estate.life.fine+' · L';
  $('#damage').style.opacity=flash;
  const p=activePosition();$('#speed').textContent=Math.round(currentSpeed*3.6);$('#travelMode').textContent=driving?driving.spec.name:'ON FOOT';$('#district').textContent=nearestRoad(p.x,p.z).road.name;const angle=((orbit*180/Math.PI)%360+360)%360;$('#heading').textContent=['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8];drawMap($('#minimap'));if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
  const nearPlane=driving||drivingPlane?null:nearestPlane(),near=driving||drivingPlane?null:nearestVehicle(),npc=!driving&&!drivingPlane&&world.npcs.find(n=>n.mesh.position.distanceTo(player.position)<3.5),jobSite=!driving&&!drivingPlane?nearestJobSite():null;
@@ -1039,7 +1085,10 @@ const localLife=district({scene,world,box,sign,combat,toast,bank,addMoney,openDi
  position:activePosition,car:()=>driving,status:()=>estate.life,balance:()=>money,route:w=>{manualWaypoint=!!w;waypoint=w},
  weather:()=>atmosphere,setWeather,audio:()=>[ambienceCtx,ambienceMaster],outside:()=>!drivingPlane&&!interiors.active&&!metro.state.active&&!journey.state.aboard&&!inside&&!depot?.active()})
 import {smartphone} from './phone.js'
-const phone=smartphone({net,dial,id:()=>playerId,openDialog,closeDialog,localLife,landmarks,route:p=>{waypoint={...p};manualWaypoint=true},toast})
+const phone=smartphone({players:()=>crew.players(),inventory:shop.inventory,office:shop.office,market:()=>shop.navigate(),
+ news:()=>[$('#clock').textContent+' · '+$('#weather').textContent,$('#onlineCount').textContent,$('#missionTitle').textContent,$('#missionText').textContent],
+ photo:()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download='Kurukkanmoola.png';a.href=renderer.domElement.toDataURL();a.click()},
+ net,dial,id:()=>playerId,openDialog,closeDialog,localLife,landmarks,route:p=>{waypoint={...p};manualWaypoint=true},toast})
 function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){renderer.render(scene,camera);return;}const rawDt=previous===null?0:Math.max(0,(now-previous)/1000),dt=Math.min(rawDt,.05);previous=now;elapsed+=paused&&started?0:dt;
  if(started){phone.show();crew.show()}if(passenger)followDriver();if(!paused){if(!passenger)updatePlayer(dt);localLife.tick(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);if(quality==='high')composer.render(dt);else renderer.render(scene,camera);
  syncJeepEngine();

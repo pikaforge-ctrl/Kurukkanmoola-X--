@@ -44,6 +44,9 @@ export function crewMenu({bank,open,close,toast,route,spawn,canOffer}){
    field.ariaLabel='Amount in rupees';field.oninput=()=>amount=field.valueAsNumber
   }
   if(page==='Players'){
+   const cards=node('div',box,null,'tiles')
+   if(!m.peers.length)cards.textContent='No other players online'
+   for(const p of m.peers)button(cards,p.name+' · '+p.code+'\n● Online '+(p.vehicle||''),()=>{selected=p.code;draw()},p.code===selected)
    const pay=row(box);price(pay)
    button(pay,'Send ₹',()=>send('pay',{to:selected,amount},'Send ₹'+amount+' to '+target()+'?'),true)
    const section=node('section',box)
@@ -52,7 +55,7 @@ export function crewMenu({bank,open,close,toast,route,spawn,canOffer}){
     node('p',section,describe(a))
     const actions=row(section)
     if(!a.active&&!a.first)button(actions,'Accept',()=>send('accept',{invite:a.id}),true)
-    if(a.active&&a.first&&!a.riding&&['Taxi','Ride'].includes(a.mode))button(actions,'Board',()=>send('board'),true)
+    if(a.active&&a.first&&!a.riding&&['Auto','Taxi','Ride'].includes(a.mode))button(actions,'Board',()=>send('board'),true)
     if(a.active)button(actions,'Show route',()=>{navigate(a);close('crew')})
     button(actions,a.active?'Leave':'Cancel',()=>send('leave'))
    }else{
@@ -61,7 +64,7 @@ export function crewMenu({bank,open,close,toast,route,spawn,canOffer}){
     m.stops.forEach((s,i)=>dest.add(new Option(s.name,i)))
     dest.value=stop;dest.onchange=()=>stop=Number(dest.value)
     const actions=row(section)
-    for(const [mode,label] of Object.entries({Taxi:'Book taxi · ₹40',Ride:'Ask to ride',Delivery:'Deliver together',Chase:'Police vs thieves'}))
+    for(const [mode,label] of Object.entries({Auto:'Order auto · ₹40',Taxi:'Book taxi · ₹40',Ride:'Ask to ride',Delivery:'Deliver together',Chase:'Police vs thieves'}))
      button(actions,label,()=>send('invite',{to:selected,mode,stop}))
     node('p',section,'Choose a driver for a ride or taxi. Deliveries start at South gate and pay ₹120 each. In a chase you play police. The thief gets a 10-second head start.')
    }
@@ -117,11 +120,11 @@ export function crewMenu({bank,open,close,toast,route,spawn,canOffer}){
   const role=a.mode==='Chase'?(a.first?'Police':'Thief'):a.mode==='Delivery'?'Courier':a.first?'Passenger':'Driver'
   const task=a.mode==='Chase'?'Keep 5 m apart for 120 s to escape. Police catch within 5 m after 10 s.':
    a.mode==='Delivery'?(a.loaded?'Both deliver to ':'Both collect at ')+a.stop.name:
-   (a.mode==='Taxi'?'Taxi · ₹40 · '+a.stop.name:'Free ride')+(a.riding?' · E to exit':' · Driver gets in first. Passenger boards within 10 m.')
+   (['Auto','Taxi'].includes(a.mode)?a.mode+' · ₹40 · '+a.stop.name:'Free ride')+(a.riding?' · E to exit':' · Driver gets in first. Passenger boards within 10 m.')
   return role+' · '+(a.active?a.seconds+' s':a.first?'Waiting for reply':'Invitation')+' · '+task
  }
  function navigate(a){
-  const p=a.mode==='Delivery'||a.riding&&a.mode==='Taxi'?a.stop:a.other
+  const p=a.mode==='Delivery'||a.riding&&['Auto','Taxi'].includes(a.mode)?a.stop:a.other
   route({name:p.name,x:p.x,z:p.z})
  }
  function update(r){
@@ -141,5 +144,5 @@ export function crewMenu({bank,open,close,toast,route,spawn,canOffer}){
   key.textContent=a?a.mode+' · '+(a.active?a.seconds+'s':'U'):'Crew · U'
  }
  key.onclick=()=>{if(state){draw();open('crew')}}
- return {update,show:()=>key.hidden=false,toggle:()=>key.click()}
+ return {players(){page='Players';key.click()},update,show:()=>key.hidden=false,toggle:()=>key.click()}
 }

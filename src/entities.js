@@ -247,7 +247,7 @@ export function createPerson(role='traveller',female=false,look={}){
      elbows[i].rotation.x=.24+effort*.23+run*.96;
    }
  };
- return {mesh:root,visual:body,arms,legs,knees,elbows,ankles,animate,role};
+ return {mesh:root,visual:body,wrap,arms,legs,knees,elbows,ankles,animate,role};
 }
 function aircraftLabelTexture(text){
  const c=document.createElement('canvas'); c.width=512; c.height=96; const ctx=c.getContext('2d');

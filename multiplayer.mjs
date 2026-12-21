@@ -4,7 +4,7 @@ const stock={hatch:500,taxi:750,jeep:900}
 const stops=[{name:'Town centre',x:0,z:0},{name:'South gate',x:0,z:650},{name:'College',x:850,z:-250}]
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const code=id=>id.slice(0,10)
-const modes=['Taxi','Ride','Delivery','Chase']
+const modes=['Auto','Taxi','Ride','Delivery','Chase']
 export function multiplayer(now){
  const online=new Map(),pairs=new Map(),notes=new Map()
  function end(pair,message){
@@ -51,10 +51,10 @@ export function multiplayer(now){
     const match={id:randomUUID(),a:me,b:target,mode,until:t+60000,stop:stops[q.stop]}
     pairs.set(me,match);pairs.set(target,match);return
    }
-   if(op==='board'&&pair?.active&&pair.a===me&&['Taxi','Ride'].includes(pair.mode)){
+   if(op==='board'&&pair?.active&&pair.a===me&&['Auto','Taxi','Ride'].includes(pair.mode)){
     const driver=online.get(pair.b)
     if(pair.riding||!here?.free||!driver?.vehicle||distance(here,driver)>10||Math.abs(here.y-driver.y)>5)return 'Stand within 10 m of the car'
-    if(pair.mode==='Taxi'&&(driver.vehicle!=='taxi'||balance()<40||distance(driver,pair.stop)<100))return 'Need a taxi, ₹40 and a destination over 100 m away'
+    if(['Auto','Taxi'].includes(pair.mode)&&(driver.vehicle!==pair.mode.toLowerCase()||balance()<40||distance(driver,pair.stop)<100))return 'Need the requested vehicle, ₹40 and a destination over 100 m away'
     pair.riding=true;return
    }
    if(op==='pay'){
@@ -107,10 +107,10 @@ export function multiplayer(now){
        else if(t-a.loadedAt>=12000){add(a.a,120);add(a.b,120);finish('Delivered · ₹120 each')}
       }
      }else if(a.riding){
-      if(!y.vehicle||a.mode==='Taxi'&&y.vehicle!=='taxi')finish('Driver left the vehicle')
-      else if(a.mode==='Taxi'&&distance(y,a.stop)<60){
+      if(!y.vehicle||['Auto','Taxi'].includes(a.mode)&&y.vehicle!==a.mode.toLowerCase())finish('Driver left the vehicle')
+      else if(['Auto','Taxi'].includes(a.mode)&&distance(y,a.stop)<60){
        const funds=get('SELECT balance FROM wallets WHERE account=?',a.a).balance
-       if(funds>=40){add(a.a,-40);add(a.b,40);finish('Taxi arrived · ₹40 paid')}
+       if(funds>=40){add(a.a,-40);add(a.b,40);finish(a.mode+' arrived · ₹40 paid')}
        else finish('Fare unpaid · insufficient funds')
       }
      }

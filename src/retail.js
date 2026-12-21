@@ -2,6 +2,7 @@ import {furnish} from './homes.js'
 import * as T from 'three'
 import {goods,types,plan} from './catalog.js'
 export {goods}
+const icons=Array.from('🥛🥣🧈🧀🍚🌾🫘🧂🍟🍪🍵☕🍎🍊🥭🍈')
 const names=['Dairy','Staples','Snacks','Fruit']
 const total=b=>b.reduce((s,q,i)=>s+q*goods[i][1],0)
 export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},code:""}),track=()=>{},world,scene,person,p,balance,bank,deeds,toast,open,close,net,id,job,route,camera}){
@@ -73,17 +74,18 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
  const saveKey='kuru-purchases-v1',bag=JSON.parse(localStorage.getItem(saveKey)||'{}')
  function save(){localStorage.setItem(saveKey,JSON.stringify(bag))}
  function btn(text,fn){
-  const b=document.createElement('button');b.style.cssText='display:block;width:100%;margin:7px 0;padding:11px;color:white;background:#21605e;border-radius:8px';b.textContent=text;b.onclick=fn;d.append(b)
+  const b=document.createElement('button');b.style.cssText='display:block;width:100%;margin:7px 0;padding:11px;color:white;background:#21605e;border-radius:8px';b.textContent=text;b.onclick=fn;d.append(b);return b
  }
  function page(title,info=''){
   d.replaceChildren();const h=document.createElement('h2');h.textContent=title;d.append(h)
   d.append('Wallet ₹'+balance()+'   •   Basket ₹'+total(cart)+'   '+info)
-  btn('Back to floor',()=>close(d.id));open(d.id)
+  btn(home?'Back to floor':'Close',()=>close(d.id));open(d.id)
  }
  function shelf(i){
   page(names[i],'· MRP per unit')
   for(let j=i*4;j<i*4+4;j++){
-   btn('+  '+goods[j][0]+'  ₹'+goods[j][1]+'   × '+cart[j],()=>{if(cart[j]<99)cart[j]++;shelf(i)})
+   const product=btn('+  '+goods[j][0]+'  ₹'+goods[j][1]+'   × '+cart[j],()=>{if(cart[j]<99)cart[j]++;shelf(i)})
+   product.className='product';product.datasetIcon=icons[j];product.setAttribute?.('data-icon',icons[j])
    if(cart[j])btn('Remove one '+goods[j][0],()=>{cart[j]--;shelf(i)})
   }
  }
@@ -132,7 +134,7 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
     if(!mine&&(!title||sale&&rep)&&rep!=='You')btn('Confirm purchase ₹'+l.price,async()=>{
      page('Registering purchase…');const r=await bank('buy',{key});if(r.error)page(r.error);else list('Owned')
     })
-   })
+   }).className='property'
   }
  }
  function rpc(action,extra={}){return net('/api/billing',{method:'POST',body:JSON.stringify({action,id:id(),store,...extra})})}
@@ -146,7 +148,11 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
  }
  function inventory(){
   page('My groceries')
-  goods.forEach(([n])=>{if(bag[n])d.append(document.createElement('br'),n+' × '+bag[n])})
+  const grid=document.createElement('section');grid.replaceChildren();grid.className='tiles';d.append(grid)
+  goods.forEach(([n],i)=>{if(bag[n]){
+   const card=document.createElement('div');card.textContent=icons[i]+'\n'+n+' × '+bag[n];grid.append(card)
+  }})
+  if(!grid.childElementCount)grid.textContent='Your bag is empty.'
  }
  function voice(){close(d.id);document.querySelector('#micMenu').click()}
  function talk(){
@@ -286,7 +292,7 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
   if(!home)return
   if(shift)bank('stop',{store});p.copy(home);home=null;room.visible=false;world.interiors.state.active=false;camera(false);shift='';cart.fill(0);serial++
  }
- return {exit,get active(){return !!home},get role(){return shift||(status().agent?'Real estate agent':'')},
+ return {office,inventory,exit,get active(){return !!home},get role(){return shift||(status().agent?'Real estate agent':'')},
   navigate(){if(doors.length){route(doors[0]);toast('Market & Estates marked on map')}},
   blocked(x,z){
    if(unit){

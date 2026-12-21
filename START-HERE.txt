@@ -1,0 +1,23 @@
+KURUKKANMOOLA X  /  LOCAL WINDOWS BUILD
+
+Extract the entire folder and run START-WINDOWS.bat with Node.js 24 or later.
+Keep the server window open. This build uses its own local save database in
+the parent folder. Use npm ci before running the developer test suite.
+
+Create character opens the rotating wardrobe preview. Select Mundu to see
+the cloth fold during the action.
+
+WASD move   Shift run   Alt sprint   X crouch   Space jump / brake
+J punch   K kick   G actions   I inventory   E enter / exit   F interact
+R refuel while stopped (free)   P phone   U crew   L district   M map
+
+Choose a player in Friends or KuruPay to send money. AutoRide requires
+another online player to accept and drive an auto. Select a destination
+over 100 metres away, then board within 10 metres. Arrival costs ₹40.
+Market opens property listings and routes to groceries. Camera saves a PNG.
+KuruNews shows local conditions and mission updates. Friends lists current
+players. Phone time follows the device clock.
+
+Actions are local procedural gestures. Aim, reload, dodge and handshake
+are solo animations without weapons, invulnerability or paired interaction.
+Fuel is per vehicle for this session. Gear is estimated from speed.

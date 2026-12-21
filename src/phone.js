@@ -22,9 +22,9 @@ export function smartphone(g){
   panel.style.setProperty('--shell',color)
   item('×',close).className='close'
   item(name+'    •    '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})).className='carrier'
-  item(title||model).className='model'
+  item(title||'Kurukkan OS').className='model'
   if(title)item('‹ Home',home)
-  else item(slogan)
+  else item('Welcome to Kurukkanmoola')
  }
  function launch(fn){close();fn()}
  function home(){
@@ -36,10 +36,14 @@ export function smartphone(g){
   }
   const grid=document.createElement('section');panel.append(grid)
   for(const [name,fn] of [
-   ['☎  Calls',calls],['✉  Messages',()=>launch(()=>document.querySelector('#messageButton').click())],
-   ['↗  GPS',()=>{shell('Destinations');for(const p of g.landmarks)item(p.name,()=>launch(()=>{g.route(p);g.toast(p.name)}))}],
-   ['₹  Banking',()=>launch(()=>g.localLife.open(1))],['▣  Jobs',()=>launch(()=>g.localLife.open(0))],
-   ['⚙  Garage',()=>launch(()=>g.localLife.open(2))]])item(name,fn,grid)
+   ['☎ Phone',calls],['✉ KuruChat',()=>launch(()=>document.querySelector('#messageButton').click())],
+   ['↗ KuruMaps',()=>{shell('Destinations');for(const p of g.landmarks)item(p.name,()=>launch(()=>{g.route(p);g.toast(p.name)}))}],
+   ['₹ KuruPay',()=>{shell('KuruPay');item('Send money',()=>launch(g.players));item('Bank & fines',()=>launch(()=>g.localLife.open(1)))}],
+   ['📷 Camera',()=>launch(g.photo)],['🛺 AutoRide',()=>{shell('AutoRide');item('Select an online driver and destination, then choose Order auto. Board within 10 m. Fare ₹40.');item('Choose driver',()=>launch(g.players))}],
+   ['🏠 Market',()=>{shell('Market');item('Property listings',()=>launch(g.office));item('My inventory',()=>launch(g.inventory));item('Find supermarket',()=>launch(g.market))}],
+   ['📰 KuruNews',()=>{shell('KuruNews');for(const line of g.news())item(line)}],
+   ['💼 Jobs',()=>launch(()=>g.localLife.open(0))],['♫ Music',()=>{const m=document.querySelector('#gameMusic');if(m.paused){m.volume=.45;m.play().catch(()=>g.toast('Audio unavailable'))}else m.pause();shell('Music');item(m.paused?'Paused':'Playing · Kurukkanmoola X')}],
+   ['👥 Friends',()=>launch(g.players)],['⚙ Settings',()=>launch(()=>g.openDialog('pause'))]])item(name.replace(' ','\n'),fn,grid)
   item('Change handset',()=>{shell('Handsets');brands.forEach(([name,model,slogan],i)=>item((i===brand?'✓ ':'')+name+(name===model?'':' · '+model)+'\n'+slogan,()=>{brand=i;localStorage.setItem('kx-handset',i);home()}))})
  }
  async function calls(){
@@ -71,7 +75,7 @@ export function smartphone(g){
  },show(){
   if(ring&&Date.now()>ring.expires){end(ring.from,ring.team);ring=null;if(panel.open)home()}
   key.hidden=false
-  const t=ring?'☎ P · '+ring.fromName:'P · '+brands[brand][0]
+  const t=ring?'☎ P · '+ring.fromName:'P · Kurukkan OS'
   if(key.textContent!==t)key.textContent=t
  }}
 }
