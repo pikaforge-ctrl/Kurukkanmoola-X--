@@ -42,7 +42,7 @@ export function festivalCrowd(scene){
  return function update(p,t,q,events){
   if(Math.abs(p.x-2800)>140||p.z<1230||p.z>1750){root.visible=false;return}
   let s,dist=100**2
-  for(const h of halls){
+  for(const h of halls){if(h.i===8)continue;
    const d=(p.x-h.x)**2+(p.z-h.z)**2
    if(events[h.i]&&d<dist){s=h;dist=d}
   }
