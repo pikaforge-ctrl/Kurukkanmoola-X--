@@ -1,7 +1,8 @@
+import {cityView} from './city-view.js'
 import {makeNavigator} from './systems/navigation.js';
 import {roadChains as gpsChains} from './world-layout.js';
 let navigateRoads;
-import {identity,secret} from './account.js?v=newcity33'
+import {identity,secret} from './account.js?v=newcity34'
 import {towerAt,towerWall,deck} from './city-towers.js'
 import {cityLife} from './city-life.js';
 import {gallery,atSite} from './new-plan.js';
@@ -717,6 +718,7 @@ function updateLights(dt){
  world.update(elapsed,pos,quality,journey.now());newCity.update(pos,elapsed,quality,time);metro.update(elapsed);
  depot?.draw(elapsed,pos,night,rain.visible);
  world.atmosphere.update(.016,elapsed,activePosition(),day,atmosphere);world.setNight(world.atmosphere.night);M.lamp.emissiveIntensity=night?2:.5;
+ cityView(camera,scene.fog,pos,quality,!started||drivingPlane||metro.state.active||interiors.active);
  signals(pos,elapsed);
  headlights(night||atmosphere==='rain',driving,[...world.traffic,...world.parking.fleet,combat.patrol].filter(Boolean),pos);
  if(rain.visible&&!paused){rain.position.set(pos.x,terrainHeight(pos.x,pos.z)+35,pos.z);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n+1]-=dt*25;rainPositions[n+4]-=dt*25;if(rainPositions[n+1]<0){rainPositions[n+1]=45;rainPositions[n+4]=44.2;}}rainGeo.attributes.position.needsUpdate=true;}
