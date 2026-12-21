@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#11221d"><title>Kurukkanmoola X — Kerala Online Multiplayer</title>
-<link rel="stylesheet" href="style.css?v=atlas32">
+<link rel="stylesheet" href="style.css?v=atlas33">
 <link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script>
 </head>
@@ -50,7 +50,7 @@
 #crew [role=status]{color:#f5ce83}
 #crewKey[hidden]{display:none}
 </style>
-<dialog id="pause"><button class="close" data-close="pause" aria-label="Close">×</button><small>TAKE A MOMENT</small><h2>Your journey, your pace.</h2><label>Graphics<select id="quality"><option value="high">High — soft shadows, reflections, bloom</option><option value="medium" selected>Balanced — recommended</option><option value="low">Low — slower computers</option></select></label><label>Atmosphere<select id="weatherSelect"><option value="sun">Golden hour</option><option value="cloud">Overcast</option><option value="rain">Monsoon rain</option><option value="night">Night</option></select></label><label>Traveller<select id="characterSelect"><option value="male">Olive jacket & backpack</option><option value="female">Red hoodie & backpack</option></select></label><label>Time advances<input id="timeToggle" type="checkbox" checked></label><button id="resume" class="primary">Continue exploring</button><button id="reset">Return to town entrance</button><p class="fine">Mouse drag: orbit · Scroll: zoom · Space: jump / brake<br>C: camera · T: weather · H: hide HUD · V: vehicle directory · L: District · P: smartphone<br>Online mode syncs players through the game server.</p></dialog>
+<dialog id="pause"><button class="close" data-close="pause" aria-label="Close">×</button><small>TAKE A MOMENT</small><h2>Your journey, your pace.</h2><label>Graphics<select id="quality"><option value="high">High — soft shadows, reflections, bloom</option><option value="medium" selected>Balanced — recommended</option><option value="low">Low — slower computers</option></select></label><label>Atmosphere<select id="weatherSelect"><option value="sun">Golden hour</option><option value="cloud">Overcast</option><option value="rain">Monsoon rain</option><option value="night">Night</option></select></label><label>Traveller<select id="characterSelect"><option value="male">Olive jacket & backpack</option><option value="female">Red hoodie & backpack</option></select></label><label>Time advances<input id="timeToggle" type="checkbox" checked></label><label>Voice <output>80%</output><input id="dialogueVolume" aria-label="Dialogue volume" type="range" min="0" max="100"></label><label>Malayalam subtitles<input id="dialogueSubs" type="checkbox" checked></label><button id="resume" class="primary">Continue exploring</button><button id="reset">Return to town entrance</button><p class="fine">Mouse drag: orbit · Scroll: zoom · Space: jump / brake<br>C: camera · T: weather · H: hide HUD · V: vehicle directory · L: District · P: smartphone<br>Online mode syncs players through the game server.</p></dialog>
 <dialog id="fullMap"><button class="close" data-close="fullMap" aria-label="Close">×</button><small>DISTRICT ATLAS   /   N ↑</small><h2>Kurukkanmoola</h2><div class="map-layout"><canvas id="largeMap" width="1000" height="700"></canvas><div class="zoom"><button id="plusMap" aria-label="Zoom in">+</button><output id="factor">1×</output><button id="minusMap" aria-label="Zoom out">−</button></div></div><p class="fine">Scroll to zoom · Drag to pan · Click to pin · <button id="atlasReset">Reset view</button> <button id="atlasClear">Clear pin</button> · Violet shows the road route</p></dialog>
 <dialog id="references"><button class="close" data-close="references" aria-label="Close">×</button><small>ART DIRECTION</small><h2>Your reference sheets</h2><nav id="referenceTabs"></nav><img id="referenceImage" alt="Selected game design reference"><p class="fine">Reference artwork guides the procedural models. These PNG sheets are not rigged 3D assets.</p></dialog>
 <dialog id="garage"><button class="close" data-close="garage" aria-label="Close">×</button><small>KERALA ON WHEELS</small><h2>Find your next ride</h2><div id="vehicleList"></div><p class="fine">Select a parked vehicle to set your waypoint. Walk near it and press E to drive.</p></dialog>
@@ -87,8 +87,8 @@
 <script type="module">
 const play=document.querySelector('#play'),notice=document.querySelector('#loadError')
 try{
- await import('./src/account.js?v=newcity34')
- await import('./src/game.js?v=newcity34')
+ await import('./src/account.js?v=dialogue1')
+ await import('./src/game.js?v=dialogue1')
 }catch(error){
  console.error(error)
  const graphics=/WebGL|graphics context/i.test(error.message)

@@ -99,7 +99,7 @@ export function patrolRoute(edges,p){
   return route;
 }
 
-export function createCombat({scene,world,player,person,createVehicle,createPerson,box,sign,height,solid,playerBlocked=solid,toast,respawn,random=Math.random}){
+export function createCombat({scene,world,player,person,createVehicle,createPerson,box,sign,height,solid,playerBlocked=solid,toast,respawn,random=Math.random,onWarning=()=>{}}){
   const state={health:100,wanted:0,attack:null,flash:0};
   const reacting=new Set(), officers=[], shots=[];
   let hand=0;
@@ -194,7 +194,7 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
     if(r.hits>=2||n.role==='police'){
       if(!state.wanted)dispatch();
       state.wanted=35;
-    }else toast('Assault warning · Another hit brings police');
+    }else {onWarning();toast('Assault warning · Another hit brings police');}
     if(r.hits>=4)r.down=6;
   }
   function attack(kind){
@@ -281,7 +281,7 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
             -dx*Math.sin(n.mesh.rotation.y)-dz*Math.cos(n.mesh.rotation.y)>.94*d&&clear(p,target)){
             state.health=Math.max(0,state.health-(kick?12:8));state.flash=.32;
             push(state,p,player.position,kick?3:1.65);
-            if(!state.health){reset();respawn();toast('Recovered in town · Health restored');break;}
+            if(!state.health){reset();respawn(cop);toast('Recovered in town · Health restored');break;}
           }
         }
         if(t>=1)r.action=null;
@@ -315,7 +315,7 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
             state.health=Math.max(0,state.health-(gun?14:8));state.flash=.32;
           }
           r.cool=gun?2.4:1.35;r.swing=.34;
-          if(!state.health){reset();respawn();toast('Recovered in town · Health restored');break;}
+          if(!state.health){reset();respawn(cop);toast('Recovered in town · Health restored');break;}
         }
         n.arms[1].rotation.x=gun?1.58:1.6*Math.sin(Math.PI*r.swing/.34);
       }

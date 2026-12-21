@@ -4,7 +4,7 @@ import {goods,types,plan} from './catalog.js'
 export {goods}
 const names=['Dairy','Staples','Snacks','Fruit']
 const total=b=>b.reduce((s,q,i)=>s+q*goods[i][1],0)
-export function retail({status=()=>({agent:false,resale:[],reps:{},code:""}),track=()=>{},world,scene,person,p,balance,bank,deeds,toast,open,close,net,id,job,route,camera}){
+export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},code:""}),track=()=>{},world,scene,person,p,balance,bank,deeds,toast,open,close,net,id,job,route,camera}){
  const markets=world.town.placed.filter(r=>r.type==='supermarket')
  const doors=markets.map((r,i)=>({x:r.x+29*Math.sin(r.rot),z:r.z+29*Math.cos(r.rot),name:'Supermarket & Estates',i}))
  const room=new T.Group(),Y=2600
@@ -142,6 +142,7 @@ export function retail({status=()=>({agent:false,resale:[],reps:{},code:""}),tra
   const r=await bank('checkout',{store,cart:basket});if(r.error)return page(r.error)
   basket.forEach((q,i)=>{if(q)bag[goods[i][0]]=(bag[goods[i][0]]||0)+q})
   save();cart.fill(0);inventory()
+  if(total(basket)===100)say('receipt')
  }
  function inventory(){
   page('My groceries')
@@ -158,6 +159,7 @@ export function retail({status=()=>({agent:false,resale:[],reps:{},code:""}),tra
   names.forEach((n,i)=>btn(n,()=>answer(i)));btn('Player voice chat',voice)
  }
  function counter(){
+  say('counter')
   page('Checkout',shift?'· '+shift+' · '+Math.floor(hours*60)+' min':'· ₹50 per game hour')
   cart.forEach((q,i)=>{if(q)d.append(document.createElement('br'),goods[i][0]+' × '+q+'   ₹'+q*goods[i][1])})
   if(total(cart)){
