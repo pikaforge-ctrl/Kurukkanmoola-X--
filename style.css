@@ -70,10 +70,10 @@
 #cityPanel section button:hover,#cityPanel section button:focus-visible{background:#f2c87e;color:#122e30}
 
 #start.overlay {
- background: linear-gradient(90deg,#081c19ed,#081c1999 43%,#081c1908 80%),linear-gradient(transparent 80%,#081c1980),url("./intro.png") center / cover no-repeat;
+ background: linear-gradient(90deg,#081c19ed,#081c1999 43%,#081c1908 80%),linear-gradient(transparent 80%,#081c1980),url("./menu.png") center / cover no-repeat;
 }
 @media(max-width:760px){
- #start.overlay {background:linear-gradient(#081c1988,#081c19bb),url("./intro.png") 68% center / cover no-repeat}
+ #start.overlay {background:linear-gradient(#081c1988,#081c19bb),url("./menu.png") 68% center / cover no-repeat}
 }
 
 #spokenLine {

@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script>
 </head>
-<body>
+<body class="intro-active">
 <div id="world" aria-label="3D game viewport"></div>
 <div id="vignette"></div>
 <header id="brand"><span class="emblem">K</span><div><h1>KURUKKANMOOLA X</h1><p>KERALA ONLINE MULTIPLAYER</p></div></header>
@@ -26,17 +26,17 @@
 <footer id="keys"><span><kbd>W A S D</kbd> Move / Drive</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>E</kbd> Enter / Exit / Steal</span><span><kbd>F</kbd> Talk / Work / Mission Board</span><span><kbd>J</kbd> Punch</span><span><kbd>K</kbd> Kick</span><span><kbd>M</kbd> Map</span><span><kbd>ESC</kbd> Pause</span></footer>
 <div id="telemetry"></div>
 <dialog id="gestures"><button class="close" data-close="gestures">×</button><small>TRAVELLER</small><h2>Actions</h2><section></section></dialog><section id="start" class="overlay">
- <div class="intro"><div class="eyebrow">ONLINE OPEN WORLD · KERALA, INDIA</div><h2>KURUKKANMOOLA X</h2><p>Walk the palm-lined streets of Perunna. Take the long way home through the backwaters, temples, and everyday life of Kerala.</p><div class="player-setup">
+<nav><span id="population">● Online</span><button id="leaderboardButton">🏆　Leaderboard</button><button id="messageButton">✉　Messages</button></nav>
+<div class="setup"><h1>Kurukkanmoola X</h1><h3>Character setup</h3><div class="player-setup">
    <label>Player name <input id="playerName" maxlength="18" autocomplete="nickname" placeholder="Enter your name"></label>
    <label>Gender <select id="genderSelect"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label>
   </div>
   <div id="profile"><span id="who">Checking account…</span> <button id="signin" hidden>Sign in</button> <button id="signup" hidden>Register</button> <button id="signout" hidden>Sign out</button></div>
-  <div class="intro-actions"><button id="createLook" disabled>Create character</button><button id="play" class="primary" disabled>Loading Kurukkanmoola X…</button></div>
-  <div class="intro-actions"><button id="leaderboardButton">Leaderboard</button><button id="messageButton">Private messages</button></div>
-  <div class="intro-note">TIP · Shift to run, hold Alt to sprint. Press G for actions and I for inventory.</div></div>
- <div class="intro-bottom"><span>09.44° N / 76.55° E <small>ARTISTIC INTERPRETATION</small></span><span>WALK · DRIVE · DISCOVER</span></div>
- <div id="loadError" role="alert" hidden></div>
-</section>
+
+<button id="play" disabled>Enter Kurukkanmoola <span>→</span></button>
+<button id="createLook">Create character</button>
+<div id="loadError" role="alert" hidden></div></div></section>
+<section id="trip" hidden aria-label="Loading Kurukkanmoola X"><div><aside><strong>Game tip</strong><br>Hold Alt to sprint.</aside><label for="meter">Loading <b id="percent">0%</b></label><progress max="100" value="0" id="meter"></progress></div></section>
 <dialog id="railMenu"><button class="close" data-close="railMenu" aria-label="Close">×</button><small>KMMR · ₹5 / km</small><h2 id="railTitle">Station lift</h2><p>Choose your destination.</p><div id="railDestinations"></div><p class="fine">Use E at the centre doors at your destination.</p></dialog>
 <dialog id="teaMenu"><button class="close" data-close="teaMenu" aria-label="Close">×</button><small>CHAYA KADA</small><h2>What will you have?</h2><p class="teaPurse">Your money: <b id="teaMoney">₹0</b></p><div id="teaItems"></div><p class="teaHint">Click an item or press 1–6 · Esc to leave the counter</p></dialog>
 <dialog id="crew" aria-label="Multiplayer"></dialog>
@@ -54,7 +54,7 @@
 <dialog id="fullMap"><button class="close" data-close="fullMap" aria-label="Close">×</button><small>DISTRICT ATLAS   /   N ↑</small><h2>Kurukkanmoola</h2><div class="map-layout"><canvas id="largeMap" width="1000" height="700"></canvas><div class="zoom"><button id="plusMap" aria-label="Zoom in">+</button><output id="factor">1×</output><button id="minusMap" aria-label="Zoom out">−</button></div></div><p class="fine">Scroll to zoom · Drag to pan · Click to pin · <button id="atlasReset">Reset view</button> <button id="atlasClear">Clear pin</button> · Violet shows the road route</p></dialog>
 <dialog id="references"><button class="close" data-close="references" aria-label="Close">×</button><small>ART DIRECTION</small><h2>Your reference sheets</h2><nav id="referenceTabs"></nav><img id="referenceImage" alt="Selected game design reference"><p class="fine">Reference artwork guides the procedural models. These PNG sheets are not rigged 3D assets.</p></dialog>
 <dialog id="garage"><button class="close" data-close="garage" aria-label="Close">×</button><small>KERALA ON WHEELS</small><h2>Find your next ride</h2><div id="vehicleList"></div><p class="fine">Select a parked vehicle to set your waypoint. Walk near it and press E to drive.</p></dialog>
-<audio id="gameMusic" src="assets/Background music.mp3" preload="auto" loop></audio>
+<audio id="gameMusic" src="assets/Background music.mp3" preload="none" loop></audio>
 <dialog id="leaderboard"><button class="close" data-close="leaderboard" aria-label="Close">×</button><small>KURUKKANMOOLA X</small><h2>Live Leaderboard</h2><div id="leaderboardList"></div><p class="fine">Players are ranked by distance explored during the current server session.</p></dialog>
 <dialog id="messages"><button class="close" data-close="messages" aria-label="Close">×</button><small>PRIVATE MESSAGES</small><h2>Send a message</h2><label>Player <select id="messageTo"><option value="">Select an online player</option></select></label><label>Message <input id="messageText" maxlength="160" placeholder="Write a private message"></label><button id="sendMessage" class="primary">Send privately</button><div id="messageInbox" class="message-inbox"></div></dialog>
 <dialog id="cityPanel"><button class="close" data-close="cityPanel" aria-label="Close">×</button><section></section></dialog><dialog id="conversation"><button class="close" data-close="conversation" aria-label="Close">×</button><small>PEOPLE OF PERUNNA</small><h2 id="npcName"></h2><p id="npcWords"></p><button id="directions">Where can I shop?</button><button id="workTalk">Any work nearby?</button><button data-close="conversation" class="primary">See you around</button></dialog>
@@ -84,22 +84,5 @@
 #start:has(#loadError:not([hidden])){display:flex;flex-direction:column;align-items:flex-start;justify-content:safe center}
 #start:has(#loadError:not([hidden])) .intro-bottom{display:none}
 </style>
-<script type="module">
-const play=document.querySelector('#play'),notice=document.querySelector('#loadError')
-try{
- await import('./src/account.js?v=dialogue1')
- await import('./src/game.js?v=dialogue1')
-}catch(error){
- console.error(error)
- const graphics=/WebGL|graphics context/i.test(error.message)
- if(document.querySelector('#who').textContent.includes('Checking'))document.querySelector('#who').textContent='Account check failed'
- notice.hidden=false
- notice.textContent=graphics
-  ? 'WebGL 2 is unavailable. Close other game tabs, enable graphics acceleration in your browser settings, then restart the browser. You can still register or sign in here.'
-  : 'Startup failed. Check your connection and try again. '+error.message
- play.disabled=false
- play.textContent=graphics?'Retry graphics':'Retry startup'
- play.onclick=()=>location.reload()
-}
-</script>
+<link rel="stylesheet" href="menu.css"><script type="module" src="menu.js"></script>
 <button hidden id="phoneKey">P · Phone</button><dialog id="mobile"></dialog><dialog id="districtPanel"></dialog><button id="districtKey" hidden>L · District</button></body></html>

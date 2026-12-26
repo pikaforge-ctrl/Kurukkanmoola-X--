@@ -1,0 +1,47 @@
+#start.overlay,#trip{position:fixed;inset:0;display:block;padding:0;background:#00251f url(menu.png) center/100% 100% no-repeat;color:#fff6df;font:clamp(13px,1.16vw,24px) Arial,sans-serif;z-index:5000}
+#start[hidden],#trip[hidden],#menuLook [hidden]{display:none!important}
+#start:before{content:"";position:absolute;inset:31% 54% 17% 0;background:linear-gradient(90deg,#00231e 37%,#00251f 81%,transparent);mask-image:linear-gradient(transparent,#000 10% 92%,transparent)}
+#start nav{position:absolute;right:3.45%;top:6.45%;width:29%;height:6%;background:#17372f;border:1px solid #fff9;border-radius:1vw;display:flex;align-items:center;justify-content:space-evenly;font-size:.95vw;box-shadow:0 4px 16px #0005}
+#population:before{content:'●';color:#71ce32;margin-right:.5em}
+#start button{background:none;color:inherit;font:inherit;padding:0;border:0;border-radius:0;min-height:0;margin:0;cursor:pointer}
+#start nav button{border-left:1px solid #fff9;padding-left:1.3em}
+#start button:hover{color:#ffc329}
+#start .setup{position:absolute;left:6.15%;width:30.8%;top:36%;display:flex;flex-direction:column;gap:2.5vh}
+.setup h1{display:none}
+.setup h3,#trip strong,#trip label{font:bold 1.2vw Arial;letter-spacing:.24em;text-transform:uppercase;color:#ffbf16;margin:0}
+.setup h3{display:flex;align-items:center;gap:1em}
+.setup h3:after{content:'';height:1px;background:#ffc013;flex:1}
+#start .player-setup{display:grid;grid-template-columns:1.45fr 1fr;gap:1.1vw;margin:0}
+#start .player-setup label{font:inherit;min-width:0;gap:1vh;color:inherit;margin:0}
+#start .player-setup :is(input,select){width:100%;min-width:0;background:#00211ecc;border:1px solid #c4c5acaa;color:inherit;font:inherit;border-radius:7px;padding:0 1vw;height:5.5vh;margin:0}
+#start #play{background:linear-gradient(#ffc831,#eda200);color:#100f05;font:bold 1.25vw Arial;letter-spacing:.105em;text-transform:uppercase;text-align:left;padding:0 1.6vw;height:7vh;border-radius:8px;box-shadow:inset 0 0 0 1px #ffda66,0 4px 12px #0004}
+#play span{float:right;transform:scale(1.55)}
+#start #play:hover{filter:brightness(1.12)}
+#start #profile{order:5;display:block;font:inherit;margin:0}
+#start #who{display:block;margin-bottom:1.6vh;font:inherit;color:inherit}
+#start #who:before{content:'◈　';color:#ffcb39}
+#start #profile button,#start #createLook{border-bottom:1px solid #ffbf16;padding-bottom:3px;margin-right:1.5em;width:max-content}
+#menuLook form,.pair{display:grid;gap:10px}
+#menuLook .pair{grid-template-columns:1fr 1fr}
+#menuLook label{display:flex;align-items:center;justify-content:space-between;margin:0}
+#menuLook input{width:44px}
+#trip{z-index:6000;background-image:linear-gradient(transparent 74%,#00251f 83%,#001d19),url(journey.png)}
+#trip>div{position:absolute;bottom:6.5%;left:5.2%;right:5.2%;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:2.5vh;font-size:1.75vw}
+#trip label{color:inherit}
+#trip b{color:#ffc01b;font-size:3vw;letter-spacing:0}
+#meter{width:100%;height:1.35vh;appearance:none;border:none;border-radius:2em;overflow:hidden;background:#507569;accent-color:#ffbf12}
+#meter::-webkit-progress-bar{background:#507569}
+#meter::-webkit-progress-value{background:#ffbf12;border-radius:2em;transition:width .18s}
+@media(max-aspect-ratio:4/3),(max-width:760px),(max-height:490px){
+#start.overlay{background:#00231e;overflow:auto}
+#start:before{position:relative;display:block;inset:auto;height:44vw;background:url(menu.png) right 81%/175% auto;mask-image:linear-gradient(black 62%,transparent)}
+#start .setup,#start nav{position:relative;inset:auto;width:min(90%,490px);margin:16px auto;gap:16px;font-size:16px}
+#start nav{height:42px;font-size:12px;gap:0}
+.setup h1{display:block;font:italic 900 min(7vw,36px) Arial;margin:0;text-transform:uppercase}
+.setup h3,#start #play{font-size:14px}
+#start #play,#start .player-setup :is(input,select){height:46px;padding:0 12px}
+#trip{background-size:100% 100%,auto 100%;background-position:center,56% center}
+#trip>div{font-size:16px;gap:12px}
+#trip strong,#trip label{font-size:11px}
+#trip b{font-size:22px}
+}
