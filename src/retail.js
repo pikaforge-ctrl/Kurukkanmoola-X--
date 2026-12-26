@@ -1,3 +1,4 @@
+import {venues} from './venues.js'
 import {furnish} from './homes.js'
 import * as T from 'three'
 import {goods,types,plan} from './catalog.js'
@@ -5,7 +6,7 @@ export {goods}
 const icons=Array.from('🥛🥣🧈🧀🍚🌾🫘🧂🍟🍪🍵☕🍎🍊🥭🍈')
 const names=['Dairy','Staples','Snacks','Fruit']
 const total=b=>b.reduce((s,q,i)=>s+q*goods[i][1],0)
-export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},code:""}),track=()=>{},world,scene,person,p,balance,bank,deeds,toast,open,close,net,id,job,route,camera}){
+export function retail({travel,saveId,hour=()=>12,say=()=>{},status=()=>({agent:false,resale:[],reps:{},code:""}),track=()=>{},world,scene,person,p,balance,bank,deeds,toast,open,close,net,id,job,route,camera}){
  const markets=world.town.placed.filter(r=>r.type==='supermarket')
  const doors=markets.map((r,i)=>({x:r.x+29*Math.sin(r.rot),z:r.z+29*Math.cos(r.rot),name:'Supermarket & Estates',i}))
  const room=new T.Group(),Y=2600
@@ -146,8 +147,10 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
   save();cart.fill(0);inventory()
   if(total(basket)===100)say('receipt')
  }
+ const places=venues({travel,saveId,world,scene,box,sign,person,p,hour,bank,goods,bag,save,page,btn,toast,route,close:()=>close(d.id)})
  function inventory(){
   page('My groceries')
+  if(!home)btn('Town directory',places.directory)
   const grid=document.createElement('section');grid.replaceChildren();grid.className='tiles';d.append(grid)
   goods.forEach(([n],i)=>{if(bag[n]){
    const card=document.createElement('div');card.textContent=icons[i]+'\n'+n+' × '+bag[n];grid.append(card)
@@ -284,6 +287,7 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
   if(i>=0&&z>-5.4&&z<3.25)return [names[i],()=>shelf(i)]
  }
  function exit(){
+  if(places.active)places.exit()
   if(unit){
    track('');bank('sync');unit=null;scene.remove(flat)
    flat.traverse(m=>{if(m.material?.map&&m.geometry.type==="PlaneGeometry"){m.material.map.dispose();m.material.dispose();m.geometry.dispose()}})
@@ -292,9 +296,10 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
   if(!home)return
   if(shift)bank('stop',{store});p.copy(home);home=null;room.visible=false;world.interiors.state.active=false;camera(false);shift='';cart.fill(0);serial++
  }
- return {office,inventory,exit,get active(){return !!home},get role(){return shift||(status().agent?'Real estate agent':'')},
+ return {visits:places.visits,directory:places.directory,office,inventory,exit,get active(){return !!home},get role(){return shift||(status().agent?'Real estate agent':'')},
   navigate(){if(doors.length){route(doors[0]);toast('Market & Estates marked on map')}},
   blocked(x,z){
+   if(places.active)return places.blocked(x,z)
    if(unit){
     x-=flat.position.x;z-=flat.position.z
     return Math.abs(x)>unit.w/2-.32||Math.abs(z)>unit.d/2-.32||blocks.some(([a,b,w,d])=>Math.abs(x-a)<w/2+.28&&Math.abs(z-b)<d/2+.28)
@@ -303,10 +308,21 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
    return Math.abs(x)>10.55||Math.abs(z)>9.55||racks.some(a=>Math.abs(x-a)<1.1&&Math.abs(z+1)<3.34)||
     [4,-7].some(a=>Math.abs(x-a)<2.35&&Math.abs(z-5.5)<.9)||x< -3.15&&(Math.abs(z-3.3)<.4||Math.abs(x+3.5)<.4&&z>3&&z<9)
   },
-  prompt(){if(unit)return unit.style+' · [E] Exit / viewing'
+  prompt(){
+   if(places.active)return '[E] '+(places.atExit?'Exit':places.room+' · Services')
+   if(!home&&!nearby()&&!door()){
+    const v=places.nearest()
+    if(v)return '[E] Enter '+v.name
+   }
+   if(unit)return unit.style+' · [E] Exit / viewing'
    if(!home&&nearby())return '[E] House · '+nearby().sq+' sq ft · ID '+status().code
    return home?'[E] '+(context()?.[0]||'Browse aisles · Jobs right · Estates left')+' · ₹'+total(cart)+(shift?' · '+shift:''):door()?'[E] Supermarket & Estates':''},
   use(){
+   if(places.active){if(places.atExit)exit();else places.service();return true}
+   if(!home&&!nearby()&&!door()){
+    const v=places.nearest()
+    if(v){home=p.clone();places.enter(v);world.interiors.state.active=true;camera(true);return true}
+   }
    if(unit){
     const key='House '+unit.loc
     if(status().reps[key]!=='You'){exit();return true}
@@ -333,6 +349,7 @@ export function retail({say=()=>{},status=()=>({agent:false,resale:[],reps:{},co
    world.interiors.state.active=true;p.set(room.position.x,Y+.18,room.position.z+7.45);camera(true);return true
   },
   tick(dt,t){
+   if(places.active)return places.tick(dt,t)
    if(!home||unit)return
    clerk.mesh.visible=shift!=='Billing'
    buyer.mesh.position.z=Math.max(6.65,buyer.mesh.position.z-dt)

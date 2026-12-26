@@ -111,9 +111,9 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
     village.update(dt,player,elapsed,context);
     for (const p of [...ejected]) if(!p.reaction) stepEjected(p, dt);
     spawnT -= dt;
-    if (spawnT <= 0) { spawnT = .5; for (const p of walkers) if (p.reaction) continue; else if (!p.active) { spawnWalker(p, player); break; } else if (Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z) > 280) { p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); }
+    if (spawnT <= 0) { spawnT = .5; for (const p of walkers) if (p.reaction||p.visiting||p.onShift||p.aboard) continue; else if (!p.active) { spawnWalker(p, player); break; } else if (Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z) > 280) { p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); }
       for (const p of crossers) if (p.reaction) continue; else if (!p.active) { spawnCrosser(p, player); break; } else if (Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z) > 240) { p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); } }
-    for (const p of walkers) if (!p.busy && !p.reaction && p.active && Math.abs(p.mesh.position.x - player.x) < 320 && Math.abs(p.mesh.position.z - player.z) < 320) stepWalker(p, dt);
+    for (const p of walkers) if (!p.aboard && !p.visiting && !p.busy && !p.reaction && p.active && Math.abs(p.mesh.position.x - player.x) < 320 && Math.abs(p.mesh.position.z - player.z) < 320) stepWalker(p, dt);
     for (const p of crossers) if (!p.busy && p.active && !p.reaction) stepCrosser(p, dt);
     for (const p of fixed) {   // idle life: breathe, look around
       if (p.reaction || p.busy) continue;

@@ -1,3 +1,5 @@
+import {arrive} from '../lines.js'
+import {boardNPC} from '../seats.js'
 import {decide,remember} from './resident-brain.js'
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const pos=p=>p.mesh.position
@@ -10,12 +12,17 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
  const save=()=>{if(ctx.village)return ctx.village.save();try{localStorage.setItem(key,JSON.stringify(records))}catch{}}
  const line=(p,s)=>{if(now>=nextLine&&distance(pos(p),player)<22){ctx.toast?.(p.profile.name+' · '+s);nextLine=now+4}}
  const shelters=busStops.map(s=>({...s,x:s.x+2*Math.sin(s.rot),z:s.z+2*Math.cos(s.rot)}))
+ const homes=town.placed.filter(r=>['villa','traditionalHouse','hut'].includes(r.type))
+ const workplaces=town.placed.filter(r=>['shopHouse','workshop','hotel','supermarket'].includes(r.type))
  for(const [i,p] of people.entries()){
   const family=Math.floor(i/3), name=pick(names[+!!p.female].split(' '),i)+' '+pick(houses,family)
-  const job=['walker','crosser'].includes(p.archetype)&&p.role==='student'?'Student':p.name
+  const seeking=p.archetype==='walker'&&i%5===0&&p.role!=='student'
+  const residence=pick(homes,family)
+  const job=seeking?'Job seeker':['walker','crosser'].includes(p.archetype)&&p.role==='student'?'Student':p.name
   if(job==='Student')p.words='ക്ലാസ് തുടങ്ങാറായി. I need to get to college.'
-  p.profile={index:i,id:p.archetype+i,name,label:name+' · '+job,job,family,temper:pick(['bold','shy','helpful','curious','friendly'],i),
-   home:pick(town.gardenSpots,family)||pos(p).clone(),work:pick(town.standSpots,i),tea:pick(town.teaShops,i)}
+  if(seeking)p.words='I am looking for a job. Are any shops hiring?'
+  p.profile={housing:residence?.type,employment:seeking?'unemployed':/student/i.test(job)?'student':'employed',index:i,id:p.archetype+i,name,label:name+' · '+job,job,family,temper:pick(['bold','shy','helpful','curious','friendly'],i),
+   home:residence?.door||pick(town.gardenSpots,family)||pos(p).clone(),work:seeking?null:pick(workplaces,i)?.door||pick(town.standSpots,i),tea:pick(town.teaShops,i)}
   p.origin=pos(p).clone();p.mood='calm'
  }
  const memory=p=>records[p.profile.id]??={}
@@ -36,6 +43,12 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
   if(m.trust>=78&&i%2)return 'വാ, ചായ എന്റെ വക! Good to see an old friend.'
   p.mood='happy'
   if(ctx.rain&&i%2)return 'മഴ തോർന്നിട്ട് പോകാം. Let’s wait for the rain to ease.'
+  if(p.societyState){
+   const a=p.societyState
+   if(a.trust<=-2)return 'I still remember our disagreement. Give me some space.'
+   if(a.trust>=3)return 'Good to see you again, friend! How about tea?'
+   if(a.memory.length&&i%2===0)return a.memory[0]
+  }
   if(i===1)return 'നമസ്കാരം! '+p.words
   if(i%4===2)return 'വീണ്ടും കണ്ടല്ലോ! '+(p.activity||'Nice to see you again.')
   if(i%5===0&&p.familyMember)return 'വീട്ടിൽ എല്ലാവർക്കും സുഖം. My family is well. '+p.familyMember.profile.name+' is expecting me for dinner.'
@@ -76,13 +89,14 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
   const a=p.profile,student=a.job==='Student'||a.job==='College student'
   if(h<6||h>=20){p.activity='I’m heading home.';p.destination=a.home}
   else if(h>=16){p.activity='Meet me at the chaya kada.';p.destination=a.tea}
+  else if(a.employment==='unemployed'){p.activity='I am asking about vacancies.';p.destination=p.application?.r.door||pick(workplaces,a.index+Math.floor(h))?.door||a.home}
   else if(student){p.activity='I have class at the college.';p.destination=town.landmarkRecs?.college?.door}
   else{p.activity='I’m on my way to work.';p.destination=a.work}
  }
  function buses(){
   for(const v of trafficVehicles){
    const s=v.ai
-   if(!s.active||!['bus','swift','private'].includes(v.kind))continue
+   if(!s.active||(!s.service&&!['bus','swift','private','ksrtc'].includes(v.kind)))continue
    for(const b of busStops){
     if(b.edge!==s.e?.id)continue
     const dx=b.roadX-pos(v).x,dz=b.roadZ-pos(v).z
@@ -93,12 +107,14 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
      s.lastStop=b;s.stopUntil=now+10
     }
     if(s.lastStop!==b||s.stopUntil<=now||s.speed>.15||distance(pos(v),b)>9)continue
+    arrive(s,b)
+    if(s.service)continue
     const queue=people.filter(p=>p.stop===b&&p.mesh.visible&&!p.reaction)
     queue.forEach((p,i)=>{
      if(p.task&&p.task.type!=='board')return
      const d=distance(b,pos(v))||1,k=(1.35+i*.85)/d
      act(p,'board',{x:pos(v).x+(b.x-pos(v).x)*k,z:pos(v).z+(b.z-pos(v).z)*k},.6,'calm')
-     if(!i&&distance(pos(p),p.task.target)<.35){
+     if(!i&&p.task&&distance(pos(p),p.task.target)<.35&&boardNPC(v,p)){
       p.aboard=now+90;p.mesh.visible=false;reset(p);p.anchor=null;pos(p).copy(p.origin)
      }
     })
@@ -111,6 +127,7 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
   if(think)nextThink=now+5
   if(now>=nextSave){nextSave=now+60;if(now>5)save()}
   for(const p of people){
+   if(p.visiting)continue
    if(think){
     timetable(p,h)
     const world=ctx.village?.town,daily=world?.people?.[p.profile.index],m=memory(p)
@@ -134,7 +151,14 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
    }
    if(p.active===false||p.reaction)continue
    const d=distance(pos(p),player)
-   if(p.aboard){if(now<p.aboard||d<22)continue;p.aboard=0;p.mesh.visible=true}
+   if(p.aboard){
+    if(now<p.aboard)continue
+    const ride=p.seatedIn
+    if(ride?.riders?.get(p.seatNumber)===p)ride.riders.delete(p.seatNumber)
+    p.seatedIn=null;p.seatNumber=null
+    if(d<22)continue
+    p.aboard=0;p.mesh.visible=true
+   }
    const closed=p.archetype==='stander'?(h<7||h>=21):p.archetype==='sitter'?(h<5||h>=22):p.archetype==='home'||p.stop?h<5||h>=23:false
    if(!p.task&&(closed||p.asleep)&&(d>18||!closed)){p.asleep=closed;if(closed||d<85)p.mesh.visible=!closed}
    if(!p.mesh.visible||d>65)continue

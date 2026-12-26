@@ -1,3 +1,4 @@
+import {lines,toward} from '../lines.js'
 import {aspect,createSignals} from './street-lights.js';
 import {edgePoint} from './road-graph.js';
 import {mulberry32, clamp} from '../kit/util.js';
@@ -20,7 +21,7 @@ const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a
 // counter-clockwise angular distance from a to b (0..2pi): the direction the ring turns
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d < 0) d += Math.PI * 2; return d; };
 
-export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, size = 48, collision = null, createRider = null}) {
+export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfaceHeight, size = 48, collision = null, createRider = null}) {
   const rnd = mulberry32(8080), edges = graph.edges, nodes = graph.nodes;
   const drivable = edges.filter(e => !['forest', 'trail'].includes(e.type) && e.width >= 3.2 && e.len > 14), isDrive = new Set(drivable.map(e => e.id));
   const out = nodes.map(n => n.edges.filter(r => isDrive.has(r.e)).map(r => ({e: edges[r.e], dir: r.end === 0 ? 1 : -1})));
@@ -36,11 +37,15 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
   const hubId = hub ? hub.id : -1, lanes = e => clamp(e.width * .26, .9, 2.0);
 
   const signals=createSignals(nodes,out,hub,surfaceHeight);
+  const routes=lines(stops,drivable);let lineIndex=0;
   const pool = [];
   const makeVehicle = slot => {
     const kind = pickW(rnd, MIX), v = createVehicle(kind); v.mesh.visible = false; v.mesh.position.set(0, -1000, 0); scene.add(v.mesh);
     if (createRider && v.visual) { v.driver = createRider(kind, v.spec, rnd); v.visual.add(v.driver); }   // every traffic vehicle has a person at the wheel / on the saddle
     v.ai = {active: false, mode: 'edge', e: null, dir: 1, s: 0, speed: 0, vmax: 10, lane: 1.5, from: null, via: null, blend: 1, wait: 0, stuck: 0, idle: 0, yaw: 0, ringA: 0, exitArm: null, fx: 1, fz: 0, kind, personality: rnd.range(.82, 1.12) * (TOP[kind] || 1), slot, turn: 1};
+    if(routes.length&&['bus','swift','private','ksrtc'].includes(kind)){
+      v.ai.line=routes[lineIndex++%routes.length];v.ai.destination=0
+    }
     return v;
   };
   for (let i = 0; i < size; i++) pool.push(makeVehicle(i));
@@ -61,7 +66,7 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
       const e = drivable[(rnd() * drivable.length) | 0]; if (rnd() * 14 > e.width) continue;
       const s = rnd() * e.len, p = edgePoint(e, s, {}), d = Math.hypot(p.x - camPos.x, p.z - camPos.z); if (d < 110 || d > qualityRange) continue;
       const a = armOf.get(e.id); if (a && (a.hubEnd ? s > e.len - a.sMin - 6 : s < a.sMin + 6)) continue;
-      const dir = rnd() < .5 ? 1 : -1; st.stopUntil=0; st.lastStop=null; st.active = true; st.idle = 0; st.stuck = 0; st.speed = 0; enterEdge(v, e, dir, s); const q = lanePos(st, {});
+      const dir = rnd() < .5 ? 1 : -1; st.next=null;st.stopUntil=0; st.lastStop=null; st.active = true; st.idle = 0; st.stuck = 0; st.speed = 0; enterEdge(v, e, dir, s); const q = lanePos(st, {});
       let clash = false; for (const o of pool) if (o !== v && o.ai.active && Math.hypot(o.mesh.position.x - q.px, o.mesh.position.z - q.pz) < 13) { clash = true; break; }
       if (clash) { st.active = false; continue; }
       st.yaw = yawFor(q.fx, q.fz); st.speed = st.vmax * .6; v.mesh.visible = true; st.turn = 1; place(v, q.px, q.pz, q.fx, q.fz); return true;
@@ -73,6 +78,10 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
     const opts = out[nodeId].filter(o => o.e !== from); if (!opts.length) return null;
     const p = edgePoint(from, st.dir > 0 ? from.len : 0, {}), fx = p.tx * st.dir, fz = p.tz * st.dir; let tot = 0;
     const ws = opts.map(o => { const q = edgePoint(o.e, o.dir > 0 ? .5 : o.e.len - .5, {}), nx = q.tx * o.dir, nz = q.tz * o.dir, dot = fx * nx + fz * nz; o.turn = fx * nz - fz * nx; const w = o.e.width * (dot > .5 ? 1.5 : dot < -.7 ? .15 : 1); tot += w; return w; });
+    if(st.line){
+      const chosen=toward(out,nodeId,opts,st.line.path[st.destination])
+      if(chosen)return chosen
+    }
     let r = rnd() * tot, k = 0; for (; k < ws.length - 1; k++) { r -= ws[k]; if (r <= 0) break; } return opts[k];
   }
   const pickExit = from => { const options = arms.filter(a => a !== from); return options[(rnd() * options.length) | 0] || from; };
@@ -126,7 +135,7 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
         const ds = Math.min(st.speed * dt,stopping?distance:Infinity); st.s += st.dir * ds; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 11);
         if (st.speed < .25 && want < .3) { st.idle += dt; if (!(st.wait > 0)) st.stuck += dt; } else { st.idle = 0; st.stuck = Math.max(0, st.stuck - dt * 2); }
         if ((st.dir > 0 && st.s >= sEnd) || (st.dir < 0 && st.s <= sEnd)) {   // reached the end of the edge
-          if (atHub) { const q = lanePos(st, {}); st.mode = 'ring'; st.ringA = Math.atan2(q.pz - hub.z, q.px - hub.x); st.exitArm = pickExit(a); st.from = [q.px, q.pz]; st.via = null; st.blend = 0; st.ringLane = RING_R + (st.slot % 2 ? 2.2 : -2.2); reserve(hubId, v, e.id, opts.time); st.next = null; continue; }
+          if (atHub) { const q = lanePos(st, {}); st.mode = 'ring'; st.ringA = Math.atan2(q.pz - hub.z, q.px - hub.x); st.exitArm = (st.line&&armOf.get(toward(out,hubId,out[hubId].filter(o=>o.e!==e),st.line.path[st.destination])?.e.id))||pickExit(a); st.from = [q.px, q.pz]; st.via = null; st.blend = 0; st.ringLane = RING_R + (st.slot % 2 ? 2.2 : -2.2); reserve(hubId, v, e.id, opts.time); st.next = null; continue; }
           release(nodeId, v); const nxt = st.next || chooseNext(nodeId, e, st); st.next = null; const q = lanePos(st, {});
           if (!nxt) { st.dir = -st.dir; st.s = clamp(st.s, 0, e.len); st.from = [q.px, q.pz]; st.via = null; st.blend = 0; continue; }
           enterEdge(v, nxt.e, nxt.dir, nxt.dir > 0 ? .02 : nxt.e.len - .02, [q.px, q.pz], [nodes[nodeId].x, nodes[nodeId].z]);

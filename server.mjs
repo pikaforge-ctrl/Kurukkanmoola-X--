@@ -1,3 +1,4 @@
+import {publish} from './ride-state.mjs'
 import {relay} from './voice.mjs';
 import {economy} from './economy.mjs'
 import {openBank} from './storage.mjs'
@@ -208,7 +209,7 @@ const server = createServer(async (req, res) => {
 
       const vehicle = sanitizeVehicle(p.vehicle);
 
-      players.set(String(p.id), {
+      const record = {
         id: String(p.id),
         name: String(p.name).slice(0, 18),
         gender: p.gender || 'other',
@@ -226,10 +227,12 @@ const server = createServer(async (req, res) => {
         vehicle,
 
         last: Date.now()
-      });
+      }
+      publish(players,record,p)
+      players.set(record.id,record)
 
       return json(res, 200, {
-        ok: true
+        ok: true, ride:record.ride
       });
     }
 

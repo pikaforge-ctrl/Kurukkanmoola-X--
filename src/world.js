@@ -150,6 +150,11 @@ export function createWorld(scene,{assets,renderer}={}){
   placeNear('institution',PLAN.institution(8),-3770,1060,{search:80,o:{opts:{sign:'teafactory',floors:2,bays:8,depth:13}}});placeNear('workshop',PLAN.workshop(),-3710,1030,{search:60});
   for(let i=0;i<12;i++)placeNear('traditionalHouse',PLAN.traditionalHouse(),-3850+i%4*28,940+Math.floor(i/4)*35,{search:40,step:8});
   for(const i of islands)for(let n=0;n<6;n++)placeNear('hut',PLAN.hut(),i.x+Math.cos(n)*65,i.z+Math.sin(n)*65,{search:30,step:8,o:{valid:{water:-1e9}}});
+  for(const [service,x,z,sign] of [['school',330,180,'school'],['hospital',-350,190,'clinic'],['bank',195,-265,'bank']]){
+    const rec=placeNear('institution',PLAN.institution(7),x,z,{search:620,step:12,o:{opts:{sign,floors:2}}});
+    if(rec){rec.service=service;town.landmarkRecs[service]=rec}
+    else console.warn('No clear site for',service)
+  }
   lap('regional');
 
   /* ---- vegetation (instanced) and water ---- */
@@ -183,7 +188,8 @@ export function createWorld(scene,{assets,renderer}={}){
   spawnCar.mesh.position.set(carX,surfaceHeight(carX,carZ),carZ);spawnCar.mesh.rotation.y=spawnSpot?spawnSpot.yaw:Math.PI/2;scene.add(spawnCar.mesh);parked.push(spawnCar);
 
   /* ---- traffic, people, tea shop interior, wildlife ---- */
-  const trafficSys=createTraffic({scene,graph,hub,createVehicle,surfaceHeight,size:60,collision,createRider});
+  town.serviceStops=roadside.busStops
+  const trafficSys=createTraffic({stops:roadside.busStops,scene,graph,hub,createVehicle,surfaceHeight,size:60,collision,createRider});
   const lightField=new LightField(lights).finish(scene,{groundAt:surfaceHeight});lap('lights');
   const atmosphere=new Atmosphere(scene,lightField);
   const extra=[];
