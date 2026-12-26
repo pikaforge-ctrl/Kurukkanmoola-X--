@@ -11,6 +11,7 @@ export const landmarks=[
  {name:'Churuli Scenic Hill Station',x:-3900,z:2500,kind:'mountain',description:'Hill station with resorts and winding roads'},
  {name:'Churuli View Point',x:-4400,z:2850,kind:'view',description:'Mountain viewpoint above the tea country'},
  {name:'Tea Plantations',x:-3900,z:1100,kind:'tea',description:'Rolling tea fields and plantation roads'},
+ {name:'Kannadikal Rubber Estate',x:1194,z:1750,kind:'farm',description:'1 km rubber plantation with smoke house and tapping path'},
  {name:'Kannadikal Dam',x:1600,z:2240,kind:'dam',description:'Large reservoir, spillway and dam road'},
  {name:'Eco Park',x:2600,z:2100,kind:'park',description:'Green recreation zone beside the reservoir'},
  {name:'N.S.S. Hindu College',x:850,z:-250,kind:'college',description:'Large college campus and sports ground'},

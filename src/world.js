@@ -21,6 +21,9 @@ import {buildRoads} from './systems/roads-core.js';
 import {buildRoadside} from './systems/roadside.js';
 import {buildTown} from './systems/town.js';
 import {populateVegetation} from './systems/veg-place.js';
+import {createTea} from './systems/tea-estate.js';
+import {createPaddy} from './systems/paddy-fields.js';
+import {createRubberEstate,inEstate} from './systems/rubber-estate.js';
 import {WaterSystem} from './systems/water.js';
 import {Atmosphere} from './systems/atmosphere.js';
 import {LightRegistry,LightField,patchLampChunks} from './systems/night-lights.js';
@@ -132,7 +135,7 @@ export function createWorld(scene,{assets,renderer}={}){
  }
  viewpoint(800,-1900,'SUNSET VIEW POINT');viewpoint(-4400,2850,'CHURULI VIEW POINT');viewpoint(-4890,-2900,'KURINJI FALLS');
  {const g=new THREE.Group();g.position.set(1600,80,2240);staticRoot.add(g);box(g,540,44.7,16,0,22.35,0,M.stone);for(let x=-260;x<=260;x+=65){box(g,10,38,30,x,19,0,M.plaster);box(g,42,18,.5,x+24,28,-12.5,M.steel);}for(const side of [-1,1])box(g,540,1.1,.4,0,45.5,side*7.8,M.white);sign(g,'KANNADIKAL DAM',28,1.6,0,39,-12.6).rotation.y=Math.PI;}
- const cropMat=mat('#879844'),paddyPos=[],paddyUv=[];for(let patch=0;patch<35;patch++){const cx=-2800+(patch%7)*300,cz=-2550+Math.floor(patch/7)*310;for(let row=0;row<20;row++){const z=cz+row*5;for(let col=0;col<30;col++){const x=cx+col*4;if(isWater(x,z)||nearestRoad(x,z,true).distance<12)continue;for(const [dx,dz] of [[0,0],[0,3],[4,0],[4,0],[0,3],[4,3]]){paddyPos.push(x+dx,terrainHeight(x+dx,z+dz)+.25,z+dz);paddyUv.push(dx/4,dz/3);}}}}stripMesh(paddyPos,paddyUv,cropMat);
+ 
  const jettyPoints=[[2820,-1660],[3670,-2070],[4450,-2250],[3000,-2890],[5140,-2760],[2450,-2110],[5200,-550],[2050,-3480]];
  jettyPoints.forEach(([x,z],i)=>{jetty(x,z,i%2?Math.PI/2:0);const b=createBoat();b.position.set(x+18,waterLevelAt(x,z)+.3,z+22);b.rotation.y=i*.8;scene.add(b);boats.push({mesh:b,x:x+18,z:z+22,baseY:b.position.y});});
  let busDistance=0;for(const r of roads){if(!['Mountain Road','Dam Road','South Backwater Road'].includes(r.name))continue;busDistance+=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1]);if(busDistance<550)continue;busDistance=0;const x=r.b[0]+r.width/2+4,z=r.b[1];if(isWater(x,z)||field.clearance(x,z)<3.2)continue;const g=new THREE.Group();g.position.set(x,terrainHeight(x,z),z);staticRoot.add(g);box(g,5,.15,2.6,0,2.8,0,M.roof);for(const side of [-1,1])cylinder(g,.065,.065,2.8,side*2.1,1.4,0,M.steel,6);box(g,3.5,.2,.5,0,.65,0,M.wood);sign(g,'KSRTC • BUS STOP',4.7,.45,0,2.45,1.3);}
@@ -155,9 +158,14 @@ export function createWorld(scene,{assets,renderer}={}){
   const parking=createParking({railway,roads,scene,createVehicle,nearestRoad,terrainHeight,isWater,collision});
   const railClear=railway.excludesVegetation;
   railway.excludesVegetation=(x,z)=>reserved(x,z)||inFallsArena(x,z)||railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
-  const vegStats=populateVegetation({exclude:railway.excludesVegetation,veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
+  const tea=createTea({scene,collision,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
+  const paddy=createPaddy({scene,collision,veg,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
+  const vegStats=populateVegetation({exclude:(x,z)=>inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)||railway.excludesVegetation(x,z),veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
   const waterSys=new WaterSystem(scene,assets,W);waterSys.buildBodies();lap('water');
   waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});scene.userData.water=waterSys;veg.build();lap('vegetation');
+  const estate=createRubberEstate({scene,collision,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
+  const vegUpdate=veg.update.bind(veg);veg.update=(px,pz,q,rs)=>{vegUpdate(px,pz,q,rs);estate.update(px,pz,q);paddy.update(px,pz,q);tea.update(px,pz,q);};
+  lap('rubberEstate');
 
   /* ---- parked vehicles: a paved yard with every vehicle type, the stand's taxis and buses, and the player's car ---- */
   const yard=(()=>{const hw=46,hd=15;for(let r=0;r<=700;r+=18)for(let a=0;a<(r?16:1);a++){const ang=a/16*Math.PI*2+r*.3,cx=130+Math.cos(ang)*r,cz=-40+Math.sin(ang)*r*.8;if(town.validFootprint(cx,cz,hw,hd,0,{roadMargin:2.5,slope:2.2,margin:.5}))return {cx,cz,hw,hd};}return null;})();

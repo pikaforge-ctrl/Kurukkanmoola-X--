@@ -37,10 +37,7 @@ export function buildLandscape(scene,colliders){
  const cells=new Map();for(const c of colliders){for(let iz=Math.floor((c.minZ-8)/100);iz<=Math.floor((c.maxZ+8)/100);iz++)for(let ix=Math.floor((c.minX-8)/100);ix<=Math.floor((c.maxX+8)/100);ix++){const k=ix+':'+iz;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(c);}}
  function clear(x,z,margin=3){const r=nearestRoad(x,z,true);return !isWater(x,z)&&r.distance>r.road.width/2+margin&&!(cells.get(Math.floor(x/100)+':'+Math.floor(z/100))||[]).some(c=>x>c.minX-margin&&x<c.maxX+margin&&z>c.minZ-margin&&z<c.maxZ+margin);}
 
- // Tea rows follow the actual hillside at each bush, not a stack of flat boxes.
- const teaGeometry=new THREE.IcosahedronGeometry(1,0),teaPoints=[];const teaRandom=rng(90210);
- for(let patch=0;patch<36;patch++){const cx=-4700+patch%6*270,cz=660+Math.floor(patch/6)*195;for(let row=0;row<18;row++)for(let col=0;col<48;col++){const x=cx+col*2.6,z=cz+row*5+Math.sin(col*.08+patch)*8;if(!clear(x,z,5))continue;teaPoints.push([x,terrainHeight(x,z)+.65,z,teaRandom()*6.28,1.65,.85,1.65,patch%2?'#49642e':'#5d7736']);}}
- const tea=instanced(teaGeometry,new THREE.MeshStandardMaterial({color:'white',roughness:.98}),teaPoints,scene);tea.castShadow=false;stats.teaBushes=teaPoints.length;
+
 
 
  // Low-poly Kerala mountain wildlife, placed as static scenic encounters.
