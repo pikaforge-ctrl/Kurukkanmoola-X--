@@ -75,7 +75,7 @@ export function createRealism({renderer,composer,scene,camera,sun,collision}){
   const dust=new THREE.Points(dustGeo,new THREE.ShaderMaterial({uniforms:{time},transparent:true,depthWrite:false,
     vertexShader:`uniform float time;void main(){vec3 q=position+vec3(time*.6+sin(time+position.y)*.5,-time*.25,sin(time*.5+position.x));
       q=mod(q-cameraPosition,40.)-20.+cameraPosition;vec4 mv=viewMatrix*vec4(q,1.);gl_PointSize=clamp(35./-mv.z,1.,5.);gl_Position=projectionMatrix*mv;}`,
-    fragmentShader:`void main(){float a=smoothstep(.5,.1,length(gl_PointCoord-.5));gl_FragColor=vec4(1.,.92,.65,a*.45);}`}));
+    fragmentShader:`void main(){float a=1.-smoothstep(.1,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(1.,.92,.65,a*.45);}`}));
   dust.frustumCulled=false;group.add(dust);
 
   // Post pass: ambient occlusion + raymarched ground fog
@@ -110,6 +110,7 @@ export function createRealism({renderer,composer,scene,camera,sun,collision}){
 
   return {pass,group,update(dt,{quality,outdoors,weather,night,groundY}){
     time.value+=dt;dust.visible=outdoors&&quality!=='low'&&weather!=='rain';
+    if(quality==='low')return;
     camera.updateMatrixWorld();
     u.tDepth.value=composer.readBuffer.depthTexture;
     u.invProj.value.copy(camera.projectionMatrixInverse);u.proj.value.copy(camera.projectionMatrix);u.camWorld.value.copy(camera.matrixWorld);
