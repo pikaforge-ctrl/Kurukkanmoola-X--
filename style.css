@@ -82,7 +82,7 @@
  background:rgba(8,20,20,.92); color:white; font:500 clamp(15px,1.45vw,21px)/1.65 system-ui;
  text-align:center; pointer-events:none; z-index:99999;
 }
-#dialogueVolume {width:45%;padding:0;accent-color:#e6b963}
+#ambienceVolume, #dialogueVolume {width:45%;padding:0;accent-color:#e6b963}
 #pause {max-height:90dvh;overflow:auto}
 
 body:has(dialog[open]) #spokenLine {bottom:1%;font-size:clamp(14px,1.3vw,19px);padding:.35em .8em}

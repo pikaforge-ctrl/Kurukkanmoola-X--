@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {surface,createSfx} from '../src/systems/game-sfx.js';
+import {readFile} from 'node:fs/promises';
+test('roads, trails, shoulders, grass, shore, rain and decks',()=>{
+ const ground=(distance,shore=80,rain=false,type='primary',raised=false)=>surface({distance,road:{type,width:6}},shore,rain,raised,200);
+ assert.equal(ground(1),'hard');
+ assert.equal(ground(1,80,false,'trail'),'dirt');
+ assert.equal(ground(4),'dirt');
+ assert.equal(ground(8),'grass');
+ assert.equal(ground(8,1),'wet');
+ assert.equal(ground(8,8,true),'wet');
+ assert.equal(ground(8,1,false,'primary',true),'hard');
+ assert.equal(ground(1,-5),'hard');
+});
+test('sample loading, cadence, air, idle, vehicle and reward cues',async()=>{
+ const started=[],loads=[];
+ const node=()=>({connect:n=>n,frequency:{},gain:{setValueAtTime(){},linearRampToValueAtTime(){}},playbackRate:{},start(){started.push(this.buffer)},stop(){}});
+ globalThis.window={AudioContext:class{state='running';currentTime=0;createBufferSource=node;createGain=node;createBiquadFilter=node;decodeAudioData=b=>b}};
+ globalThis.document={hidden:false};
+ globalThis.fetch=url=>{const p=readFile(url).then(b=>{assert.equal(b.toString('ascii',0,4),'RIFF');return {arrayBuffer:()=>url.pathname}});loads.push(p);return p};
+ const s=createSfx();s.unlock();await Promise.all(loads);await new Promise(r=>setImmediate(r));
+ assert.equal(loads.length,11);
+ const step=(d,v,g,k,r=false)=>s.walk(d,v,g,false,()=>k,r);
+ step(0,0,true,'grass');step(1,3,false,'grass');assert.equal(started.length,0);
+ step(.05,3,true,'grass');step(.05,3,true,'grass');assert.equal(started.length,1);
+ step(2,3,true,'dirt');step(2,3,true,'hard',true);
+ s.door('bicycle');s.door('hatch');s.play('bell');s.play('reward');
+ assert.deepEqual(started.map(p=>p.split('/').pop().split('_')[0]),['grass','dirt','dirt','water','car','bicycle','job']);
+});
