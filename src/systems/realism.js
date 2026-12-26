@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials} from '../materials.js';
-import {nearestRoad,terrainHeight,isWater,PLAYER_SPAWN} from '../world-layout.js';
+import {nearestRoad,terrainHeight,isWater,PLAYER_SPAWN,watercourses,waterInfo} from '../world-layout.js';
 
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const noise=(x,y,z=0)=>{const h=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)},
@@ -47,7 +47,7 @@ function treeGeometry(){const wood=[],leaves=[],up=new THREE.Vector3(0,1,0);
     for(let i=0;i<3;i++){const a=i*2.1+rnd(),d=dir.clone().add(new THREE.Vector3(Math.cos(a)*.8,rnd()*.4,Math.sin(a)*.8)).normalize();grow(to,d,len*.75,rad*.6,depth-1);}};
   grow(new THREE.Vector3(),up.clone(),2.6,.32,3);return [mergeGeometries(wood),mergeGeometries(leaves)];}
 
-export function createRealism({renderer,composer,scene,camera,sun,collision}){
+export function createRealism({renderer,composer,scene,camera,sun,collision,water}){
   const group=new THREE.Group();group.name='realism';scene.add(group);
   const spots=(count,radius,clear)=>{const out=[];for(let i=0;i<count*20&&out.length<count;i++){
     const a=rnd()*6.283,d=15+rnd()*radius,x=PLAYER_SPAWN.x+Math.cos(a)*d,z=PLAYER_SPAWN.z+Math.sin(a)*d,r=nearestRoad(x,z,true),y=terrainHeight(x,z);
@@ -59,12 +59,34 @@ export function createRealism({renderer,composer,scene,camera,sun,collision}){
 
   const [wood,leaves]=treeGeometry(),trees=spots(90,450,7);
   const leafMat=new THREE.MeshStandardMaterial({map:leafTexture(),alphaTest:.45,side:THREE.DoubleSide,roughness:.8});translucent(leafMat);
-  scatter(wood,surface([125,95,70]),trees,[.8,1.4],.7);scatter(leaves,leafMat,trees,[.8,1.4]);
+  const bark=surface([125,95,70]);scatter(wood,bark,trees,[.8,1.4],.7);scatter(leaves,leafMat,trees,[.8,1.4]);
 
   // Displaced rocks
   const rock=new THREE.IcosahedronGeometry(1,4),p=rock.attributes.position,v=new THREE.Vector3();
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(.65+noise(v.x*1.7+3,v.y*1.7,v.z*1.7)*.55+noise(v.x*5,v.y*5,v.z*5)*.14);p.setXYZ(i,v.x,v.y*.65,v.z);}
   rock.computeVertexNormals();scatter(rock,surface([140,135,125]),spots(60,400,3),[.4,1.6],1.3);
+
+  // Kerala river banks: wet mossy boulders at the water's edge and leafy trees behind, grouped in 400 m cells so far ones are hidden
+  const cells=new Map(),put=(kind,x,y,z)=>{const k=Math.floor(x/400)+':'+Math.floor(z/400);let c=cells.get(k);if(!c)cells.set(k,c={x:(Math.floor(x/400)+.5)*400,z:(Math.floor(z/400)+.5)*400,rocks:[],trees:[]});c[kind].push([x,y,z]);};
+  const open=(x,z,clear)=>{const r=nearestRoad(x,z,true);return r.distance>r.road.width/2+clear&&!collision?.circleHits(x,z,clear);};
+  for(const w of watercourses)for(let i=1;i<w.points.length;i++){const a=w.points[i-1],b=w.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l,nz=(b[0]-a[0])/l;
+    for(let s=0;s<l;s+=9)for(const side of [-1,1]){const at=off=>[a[0]+(b[0]-a[0])*s/l+nx*side*off+(rnd()-.5)*4,a[1]+(b[1]-a[1])*s/l+nz*side*off+(rnd()-.5)*4];
+      let [x,z]=at(w.width/2-1+rnd()*3);if(rnd()<.55&&open(x,z,3))put('rocks',x,terrainHeight(x,z)+.1,z);
+      [x,z]=at(w.width/2+7+rnd()*14);if(rnd()<.35&&!isWater(x,z)&&open(x,z,6))put('trees',x,terrainHeight(x,z)-.1,z);}}
+  // Falls: boulders flanking the drop, and drifting mist
+  const falls=water?.cascades??[],mistAt=[];
+  for(let i=0;i<falls.length;i+=3){const [x,,z]=falls[i];for(const dx of [-9,-5,5,9]){const px=x+dx+rnd()*3,pz=z+(rnd()-.5)*6;if(waterInfo(px,pz).distance>-3&&open(px,pz,2))put('rocks',px,terrainHeight(px,pz),pz);}}
+  const wetRock=surface([72,80,62]);wetRock.roughness=.45;
+  const bank=[];
+  for(const c of cells.values()){const start=group.children.length;if(c.rocks.length)scatter(rock,wetRock,c.rocks,[.5,2.4]);
+    if(c.trees.length){scatter(wood,bark,c.trees,[.8,1.7]);scatter(leaves,leafMat,c.trees,[.8,1.7]);}bank.push({...c,meshes:group.children.slice(start)});}
+  if(falls.length){const near=falls.filter(p=>Math.hypot(p[0]+5000,p[2]+3000)<600),low=(near.length?near:[...falls]).sort((a,b)=>a[1]-b[1]).slice(0,14);for(let i=0;i<1400;i++){const f=low[i%low.length];mistAt.push(f[0]+(rnd()-.5)*12,f[1]+1,f[2]+(rnd()-.5)*12);}}
+  const mistGeo=new THREE.BufferGeometry();mistGeo.setAttribute('position',new THREE.Float32BufferAttribute(mistAt,3));
+  const mistTime={value:0},mist=new THREE.Points(mistGeo,new THREE.ShaderMaterial({uniforms:{time:mistTime},transparent:true,depthWrite:false,
+    vertexShader:`uniform float time;varying float a;void main(){float s=fract(sin(dot(position.xz,vec2(12.9,78.2)))*43758.5),k=fract(time*.25+s);vec3 q=position+vec3(sin(s*40.)*k*5.,k*9.-k*k*4.,cos(s*31.)*k*5.);
+      vec4 mv=viewMatrix*vec4(q,1.);a=(1.-k)*.22;gl_PointSize=clamp((1.+k*3.)*420./-mv.z,1.,90.);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`varying float a;void main(){gl_FragColor=vec4(.86,.91,.93,a*smoothstep(.5,0.,length(gl_PointCoord-.5)));}`}));
+  mist.frustumCulled=false;mist.renderOrder=4;group.add(mist);
 
   translucent(materials.palmLeaf);
   scene.traverse(o=>{if(o.material&&!Array.isArray(o.material)&&o.material.customProgramCacheKey()==='kx-veg-wind')translucent(o.material)});
@@ -75,7 +97,7 @@ export function createRealism({renderer,composer,scene,camera,sun,collision}){
   const dust=new THREE.Points(dustGeo,new THREE.ShaderMaterial({uniforms:{time},transparent:true,depthWrite:false,
     vertexShader:`uniform float time;void main(){vec3 q=position+vec3(time*.6+sin(time+position.y)*.5,-time*.25,sin(time*.5+position.x));
       q=mod(q-cameraPosition,40.)-20.+cameraPosition;vec4 mv=viewMatrix*vec4(q,1.);gl_PointSize=clamp(35./-mv.z,1.,5.);gl_Position=projectionMatrix*mv;}`,
-    fragmentShader:`void main(){float a=1.-smoothstep(.1,.5,length(gl_PointCoord-.5));gl_FragColor=vec4(1.,.92,.65,a*.45);}`}));
+    fragmentShader:`void main(){float a=smoothstep(.5,.1,length(gl_PointCoord-.5));gl_FragColor=vec4(1.,.92,.65,a*.45);}`}));
   dust.frustumCulled=false;group.add(dust);
 
   // Post pass: ambient occlusion + raymarched ground fog
@@ -109,7 +131,9 @@ export function createRealism({renderer,composer,scene,camera,sun,collision}){
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
   return {pass,group,update(dt,{quality,outdoors,weather,night,groundY}){
-    time.value+=dt;dust.visible=outdoors&&quality!=='low'&&weather!=='rain';
+    time.value+=dt;mistTime.value+=dt;mist.visible=quality!=='low';
+    for(const c of bank){const near=Math.hypot(c.x-camera.position.x,c.z-camera.position.z)<(quality==='high'?800:550);for(const m of c.meshes)m.visible=near;}
+    if(water){const mud=water.material.userData.uniforms.uMud;mud.value+=((weather==='rain'?1:0)-mud.value)*Math.min(1,dt*.3);}dust.visible=outdoors&&quality!=='low'&&weather!=='rain';
     if(quality==='low')return;
     camera.updateMatrixWorld();
     u.tDepth.value=composer.readBuffer.depthTexture;

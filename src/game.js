@@ -266,6 +266,18 @@ const kitAssets=await loadKitAssets(renderer);
 const travellerLooks={male:outfit('male'),female:outfit('female')};
 function appearance(){return {traveller:character,outfit:travellerLooks[character]}}
 const world=createWorld(scene,{assets:kitAssets,renderer}),metro=createMetroInterior(scene,world.railway,createPerson),journey=createMetroJourney(world.railway),interiors=world.interiors,characters={male:createPerson('traveller',false,travellerLooks.male),female:createPerson('traveller',true,travellerLooks.female)};
+// Your own character (same clothes and look) posed on the bicycle saddle, hands on the bars, feet at the pedals.
+function seatedCyclist(){
+ const m=characters[character].mesh.clone(true),lean=.35,hip=.93;
+ m.position.set(0,.07,.222);m.rotation.set(0,0,0);m.scale.copy(characters[character].mesh.scale);m.visible=true;m.userData.rider=true;
+ poseRider(m,false);
+ const body=m.children[0];body.position.set(0,hip-hip*Math.cos(lean),hip*Math.sin(lean));body.rotation.set(-lean,0,0);
+ const wrap=m.getObjectByName('mundu');if(wrap)wrap.visible=false;
+ for(let i=0;i<2;i++){const side=i?1:-1,leg=m.getObjectByName('metro-leg'+i),arm=m.getObjectByName('metro-arm'+i),
+  knee=leg.children.find(c=>c.isGroup),elbow=arm.children.find(c=>c.isGroup);
+  leg.visible=true;leg.rotation.set(.95+lean,0,0);knee.rotation.set(-1.25,0,0);arm.rotation.set(.9+lean,0,side*.18);elbow.rotation.set(.15,0,0);}
+ return m;
+}
 const depot=terminal(scene,world,toast,spendMoney);
 // Fare marker for taxi/bus jobs: a floating gold ring over the current pickup
 // or drop-off point, shown only while the player is actively on that job.
@@ -442,7 +454,7 @@ const SPAWN=PLAYER_SPAWN;const player=new THREE.Group();player.position.set(SPAW
 const stride=new THREE.Vector2();
 const externalCharacters={},externalVehicles=new Map(),externalNpcs=new Map();
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.10,.35,1.2);composer.addPass(bloom);composer.addPass(new OutputPass());
-const realism=createRealism({renderer,composer,scene,camera,sun,collision:world.collision});
+const realism=createRealism({renderer,composer,scene,camera,sun,collision:world.collision,water:scene.userData.water});
 const rainCount=1800,rainPositions=new Float32Array(rainCount*6);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n]=(Math.random()-.5)*90;rainPositions[n+1]=Math.random()*45;rainPositions[n+2]=(Math.random()-.5)*90;rainPositions[n+3]=rainPositions[n]+.12;rainPositions[n+4]=rainPositions[n+1]-.8;rainPositions[n+5]=rainPositions[n+2];}const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#c0d9de',transparent:true,opacity:.3,depthWrite:false}));scene.add(rain);rain.visible=false;
 let previousView;
 const shop=retail({say:event=>say(event==='counter'?(time>=12&&time<16?'lunch':'store'):event),status:()=>estate,track:k=>inside=k,world,scene,person:createPerson,p:player.position,balance:()=>money,bank,deeds:()=>registry,toast,open:openDialog,close:closeDialog,net,id:()=>playerId,job:()=>job,route:w=>{waypoint=w;manualWaypoint=true},camera:inside=>{
@@ -685,7 +697,7 @@ function enterExit(){
    else if(v.kind==='auto')say('auto');
    else if(busKind(v.kind))say('bus');
    driving=v;syncJeepEngine();act('Enter',.42);player.visible=false;v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
-   if(!player.visible&&!v.driver&&v.visual){v.driver=world.createRider(v.kind,v.spec,Math.random,true);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
+   if(!player.visible&&!v.driver&&v.visual){v.driver=v.kind==='bicycle'?seatedCyclist():world.createRider(v.kind,v.spec,Math.random,true);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
    toast(hijacked?'You hijacked the '+v.spec.name+'! The driver bails out.':v.spec.name+' · W/S accelerate & reverse · Space brakes');
  }
 }

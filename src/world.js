@@ -157,7 +157,7 @@ export function createWorld(scene,{assets,renderer}={}){
   railway.excludesVegetation=(x,z)=>reserved(x,z)||railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
   const vegStats=populateVegetation({exclude:railway.excludesVegetation,veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
   const waterSys=new WaterSystem(scene,assets,W);waterSys.buildBodies();lap('water');
-  waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});veg.build();lap('vegetation');
+  waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});scene.userData.water=waterSys;veg.build();lap('vegetation');
 
   /* ---- parked vehicles: a paved yard with every vehicle type, the stand's taxis and buses, and the player's car ---- */
   const yard=(()=>{const hw=46,hd=15;for(let r=0;r<=700;r+=18)for(let a=0;a<(r?16:1);a++){const ang=a/16*Math.PI*2+r*.3,cx=130+Math.cos(ang)*r,cz=-40+Math.sin(ang)*r*.8;if(town.validFootprint(cx,cz,hw,hd,0,{roadMargin:2.5,slope:2.2,margin:.5}))return {cx,cz,hw,hd};}return null;})();
