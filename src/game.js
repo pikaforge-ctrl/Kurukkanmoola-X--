@@ -19,6 +19,7 @@ import {createMetroJourney,metroFare} from './systems/metro-journey.js';
 import {createMetroInterior} from './systems/metro-interior.js';
 import * as THREE from 'three';
 import {Sky} from 'three/addons/objects/Sky.js';
+import {createRealism} from './systems/realism.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -55,7 +56,7 @@ function startGraphics(){
  }
  throw Error('WebGL 2 unavailable')
 }
-const renderer=startGraphics();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;$('#world').appendChild(renderer.domElement);
+const renderer=startGraphics();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;$('#world').appendChild(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(53,innerWidth/innerHeight,.15,16000);camera.position.set(35,90,-24);
 const sky=new Sky();sky.scale.setScalar(4000);scene.add(sky);sky.material.uniforms.turbidity.value=3.5;sky.material.uniforms.rayleigh.value=2.5;sky.material.uniforms.mieCoefficient.value=.004;sky.material.uniforms.mieDirectionalG.value=.83;
 const sun=new THREE.DirectionalLight('#ffe0b0',3.2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-120,right:120,top:120,bottom:-120,near:1,far:900});sun.shadow.bias=-.00035;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
@@ -441,6 +442,7 @@ const SPAWN=PLAYER_SPAWN;const player=new THREE.Group();player.position.set(SPAW
 const stride=new THREE.Vector2();
 const externalCharacters={},externalVehicles=new Map(),externalNpcs=new Map();
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.10,.35,1.2);composer.addPass(bloom);composer.addPass(new OutputPass());
+const realism=createRealism({renderer,composer,scene,camera,sun,collision:world.collision});
 const rainCount=1800,rainPositions=new Float32Array(rainCount*6);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n]=(Math.random()-.5)*90;rainPositions[n+1]=Math.random()*45;rainPositions[n+2]=(Math.random()-.5)*90;rainPositions[n+3]=rainPositions[n]+.12;rainPositions[n+4]=rainPositions[n+1]-.8;rainPositions[n+5]=rainPositions[n+2];}const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#c0d9de',transparent:true,opacity:.3,depthWrite:false}));scene.add(rain);rain.visible=false;
 let previousView;
 const shop=retail({say:event=>say(event==='counter'?(time>=12&&time<16?'lunch':'store'):event),status:()=>estate,track:k=>inside=k,world,scene,person:createPerson,p:player.position,balance:()=>money,bank,deeds:()=>registry,toast,open:openDialog,close:closeDialog,net,id:()=>playerId,job:()=>job,route:w=>{waypoint=w;manualWaypoint=true},camera:inside=>{
@@ -710,7 +712,7 @@ window.addEventListener('keydown',e=>{
  if(k==='Space'&&!driving&&!drivingPlane&&verticalSpeed===0&&player.position.y<driveHeight(player.position.x,player.position.z)+.22)verticalSpeed=5;
 });window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();if(started&&!dialogs.some(d=>d.open))openDialog('pause');});document.addEventListener('visibilitychange',syncPause);
 renderer.domElement.addEventListener('pointerdown',e=>{if(paused)return;dragging=true;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||paused)return;orbit-=e.movementX*.004;pitch=clamp(pitch+e.movementY*.003,-.12,.85);});renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();camDistance=clamp(camDistance+e.deltaY*.008,3,24);},{passive:false});renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-function setQuality(q){quality=q;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='high'?1.25:q==='medium'?.9:.75));renderer.shadowMap.enabled=q!=='low';const shadowSize=q==='high'?1536:q==='medium'?1024:512;sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=false;$('#quality').value=q;}
+function setQuality(q){quality=q;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='high'?1.25:q==='medium'?.9:.75));renderer.shadowMap.enabled=q!=='low';const shadowSize=q==='high'?1536:q==='medium'?1024:512;sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=q!=='low';bloom.strength=.22;bloom.threshold=.95;$('#quality').value=q;}
 $('#quality').onchange=e=>setQuality(e.target.value);
 function setWeather(w){
  if(started&&w!==atmosphere&&(w==='rain'||w==='night'))say(w);
@@ -1090,7 +1092,7 @@ const phone=smartphone({players:()=>crew.players(),inventory:shop.inventory,offi
  photo:()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download='Kurukkanmoola.png';a.href=renderer.domElement.toDataURL();a.click()},
  net,dial,id:()=>playerId,openDialog,closeDialog,localLife,landmarks,route:p=>{waypoint={...p};manualWaypoint=true},toast})
 function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){renderer.render(scene,camera);return;}const rawDt=previous===null?0:Math.max(0,(now-previous)/1000),dt=Math.min(rawDt,.05);previous=now;elapsed+=paused&&started?0:dt;
- if(started){phone.show();crew.show()}if(passenger)followDriver();if(!paused){if(!passenger)updatePlayer(dt);localLife.tick(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);if(quality==='high')composer.render(dt);else renderer.render(scene,camera);
+ if(started){phone.show();crew.show()}if(passenger)followDriver();if(!paused){if(!passenger)updatePlayer(dt);localLife.tick(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);if(quality!=='low')realism.update(paused?0:dt,{quality,outdoors:!interiors.active&&!metro.state.active,weather:atmosphere,night:time<6||time>=19,groundY:player.position.y}),composer.render(dt);else renderer.render(scene,camera);
  syncJeepEngine();
  frameCount++;frameTime+=rawDt;if(frameTime>1){$('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+quality.toUpperCase();frameCount=0;frameTime=0;}
 }
