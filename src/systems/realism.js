@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials} from '../materials.js';
-import {nearestRoad,terrainHeight,isWater,PLAYER_SPAWN,watercourses,waterInfo} from '../world-layout.js';
+import {nearestRoad,terrainHeight,isWater,PLAYER_SPAWN,watercourses,waterInfo,inFallsArena} from '../world-layout.js';
 
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const noise=(x,y,z=0)=>{const h=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)},
@@ -67,7 +67,7 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
   rock.computeVertexNormals();scatter(rock,surface([140,135,125]),spots(60,400,3),[.4,1.6],1.3);
 
   // Kerala river banks: wet mossy boulders at the water's edge and leafy trees behind, grouped in 400 m cells so far ones are hidden
-  const cells=new Map(),put=(kind,x,y,z)=>{const k=Math.floor(x/400)+':'+Math.floor(z/400);let c=cells.get(k);if(!c)cells.set(k,c={x:(Math.floor(x/400)+.5)*400,z:(Math.floor(z/400)+.5)*400,rocks:[],trees:[]});c[kind].push([x,y,z]);};
+  const cells=new Map(),put=(kind,x,y,z)=>{if(inFallsArena(x,z))return;const k=Math.floor(x/400)+':'+Math.floor(z/400);let c=cells.get(k);if(!c)cells.set(k,c={x:(Math.floor(x/400)+.5)*400,z:(Math.floor(z/400)+.5)*400,rocks:[],trees:[]});c[kind].push([x,y,z]);};
   const open=(x,z,clear)=>{const r=nearestRoad(x,z,true);return r.distance>r.road.width/2+clear&&!collision?.circleHits(x,z,clear);};
   for(const w of watercourses)for(let i=1;i<w.points.length;i++){const a=w.points[i-1],b=w.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l,nz=(b[0]-a[0])/l;
     for(let s=0;s<l;s+=9)for(const side of [-1,1]){const at=off=>[a[0]+(b[0]-a[0])*s/l+nx*side*off+(rnd()-.5)*4,a[1]+(b[1]-a[1])*s/l+nz*side*off+(rnd()-.5)*4];

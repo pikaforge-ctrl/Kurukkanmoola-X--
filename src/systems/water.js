@@ -1,25 +1,28 @@
 import * as THREE from 'three';
+import {FALLS} from '../world-layout.js';
+import {turbulenceTexture, PlanarReflection, createKurinjiFalls} from './waterfall.js';
 import {mulberry32, clamp, TAU} from '../kit/util.js';
 
 /* Water material: MeshStandardMaterial patched with a two-phase flow-map normal animation (no visible looping), depth-based
  * shallow/deep colour and opacity (banks show the bed, rivers are dark in the middle), shoreline foam, rapids foam (fast flow)
  * and wave displacement that fades near the bank so the plane never pokes through the terrain. All of it is cheap vertex data. */
-export function createWaterMaterial(waterTex, {fall = false} = {}) {
-  const uniforms = {uTime: {value: 0}, uNormal: {value: waterTex.normal}, uFoam: {value: waterTex.foam}, uShallow: {value: new THREE.Color('#8b8a52')}, uDeep: {value: new THREE.Color('#17352a')}, uMud: {value: 0}};
+export function createWaterMaterial(waterTex, {fall = false, shared = {}} = {}) {
+  const uniforms = {uTime: {value: 0}, uNormal: {value: waterTex.normal}, uFoam: {value: waterTex.foam}, uShallow: {value: new THREE.Color('#8b8a52')}, uDeep: {value: new THREE.Color('#17352a')}, uMud: {value: 0}, ...shared};
   const m = new THREE.MeshStandardMaterial({color: '#2a6b72', roughness: .08, metalness: 0, transparent: true, opacity: 1, depthWrite: false, envMapIntensity: 1.25});
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec2 aFlow; attribute float aDepth;
-uniform float uTime; varying vec2 vWXZ; varying vec2 vFlow; varying float vDepth; varying float vY;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-vWXZ = position.xz; vFlow = aFlow; vDepth = aDepth; vY = position.y;
+uniform float uTime; varying vec2 vWXZ; varying vec2 vFlow; varying float vDepth; varying float vY; varying vec3 vWP;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+vWXZ = position.xz; vFlow = aFlow; vDepth = aDepth; vY = position.y; vWP = position;
 float amp = smoothstep(0.02, 0.9, aDepth) * (${fall ? '0.0' : '1.0'});
 float spd = length(aFlow);
 transformed.y += (sin(position.x * .27 + uTime * 1.25 + position.z * .19) + sin(position.z * .43 - uTime * 1.6 + position.x * .11)) * .035 * amp * (1.0 + spd * .6);
 transformed.y += sin(dot(position.xz, aFlow) * 1.7 - uTime * 5.) * .09 * amp * smoothstep(.9, 2., spd);   // standing waves in rapids`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uTime; uniform sampler2D uNormal; uniform sampler2D uFoam; uniform vec3 uShallow; uniform vec3 uDeep; uniform float uMud;
-varying float vY;
+varying float vY; varying vec3 vWP;
+uniform sampler2D uTurb; uniform sampler2D uReflect; uniform mat4 uReflectMatrix; uniform float uPlaneY; uniform float uReflectOn;
 float kh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float kn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kh(i),kh(i+vec2(1,0)),f.x),mix(kh(i+vec2(0,1)),kh(i+1.),f.x),f.y);}
 varying vec2 vWXZ; varying vec2 vFlow; varying float vDepth;
@@ -37,8 +40,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.25,.12,.045), uMud * .85);
 float spdF = length(vFlow);
 float foamTex = texture2D(uFoam, vWXZ * .07 - vFlow * uTime * .35).r * .65 + texture2D(uFoam, vWXZ * .19 + vFlow * uTime * .2 + .3).r * .35;
 float shore = smoothstep(.55, .0, vDepth) * (.35 + .65 * foamTex);
-float rapids = smoothstep(1.0, 1.9, spdF) * foamTex * .85;
-float foam = clamp(shore + rapids${fall ? ' + .55 + foamTex * .4' : ''}, 0., 1.);
+// flow-map distortion: two phase-shifted turbulence samples carried along the current
+float ph1 = fract(uTime * .18), ph2 = fract(uTime * .18 + .5), phw = abs(2. * ph1 - 1.);
+float turb = mix(texture2D(uTurb, vWXZ * .045 - vFlow * ph1 * .3).r, texture2D(uTurb, vWXZ * .045 - vFlow * ph2 * .3 + .41).r, phw);
+float rapids = smoothstep(1.0, 1.9, spdF) * smoothstep(.42, .85, turb) * (.35 + .65 * foamTex) * .6;
+float hit = (1. - smoothstep(5., 30., length((vWXZ - vec2(${FALLS.x.toFixed(1)}, ${(FALLS.lipZ - 36).toFixed(1)})) * vec2(.75, 1.25)))) * step(abs(vY - ${FALLS.pool.toFixed(1)}), .6);
+float churn = hit * smoothstep(.18, .55, turb + hit * .35);
+float foam = clamp(churn + shore * (.5 + turb) + rapids${fall ? ' + .55 + foamTex * .4' : ''}, 0., 1.);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .96, .96), foam * .85);
 diffuseColor.a = mix(${fall ? '.55' : '.32'}, .96, smoothstep(0., ${fall ? '.6' : '1.5'}, vDepth));
 diffuseColor.a = max(diffuseColor.a, foam * .9);
@@ -54,7 +62,19 @@ foam = max(foam, white);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92,.95,.93), white);
 diffuseColor.a = max(diffuseColor.a, white);
 diffuseColor.rgb *= mix(.7, 1., smoothstep(0., .5, vDepth) + foam);   // occlusion along the banks
-diffuseColor.a *= smoothstep(0.0, 0.07, vDepth);`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+diffuseColor.a *= smoothstep(0.0, 0.07, vDepth);`).replace('#include <opaque_fragment>', `// planar reflection on flat water at the mirrored level; sloped rivers keep the sky reflection
+if (uReflectOn > .5) {
+  float gate = 1. - smoothstep(.35, 1.2, abs(vWP.y - uPlaneY));
+  vec3 wN = inverseTransformDirection(normal, viewMatrix);
+  vec4 rc = uReflectMatrix * vec4(vWP, 1.0);
+  vec3 refl = texture2D(uReflect, rc.xy / rc.w + wN.xz * .06 + (turb - .4) * .012).rgb;
+  float fres = .04 + .96 * pow(1. - saturate(dot(normalize(cameraPosition - vWP), wN)), 4.);
+  float k = gate * clamp(fres * 1.6 + .08, 0., .92) * (1. - foam);
+  outgoingLight = mix(outgoingLight, refl, k);
+  diffuseColor.a = max(diffuseColor.a, k * smoothstep(0., .3, vDepth));
+}
+outgoingLight = min(outgoingLight, vec3(1.6));   // keep sun glints soft: very bright ones bloom into blobs or turn black in the post pass
+#include <opaque_fragment>`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor + uMud * .1, .85, foam);`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 reflectedLight.directDiffuse += vec3(.12,.3,.14) * directionalLights[0].color * pow(saturate(dot(-normalize(vViewPosition), directionalLights[0].direction)), 3.) * (1. - foam) * .3;   // light through the water
@@ -76,7 +96,13 @@ totalEmissiveRadiance += vec3(.5, .62, .68) * foam * .24;`).replace('#include <n
 export class WaterSystem {
   constructor(scene, assets, W) {
     this.scene = scene; this.W = W; this.root = new THREE.Group(); this.root.name = 'water'; scene.add(this.root);
-    this.material = createWaterMaterial(assets.water); this.fallMaterial = createWaterMaterial(assets.water, {fall: true});
+    this.turb = turbulenceTexture(); this.reflection = new PlanarReflection();
+    this.material = createWaterMaterial(assets.water, {shared: {uTurb: {value: this.turb}, ...this.reflection.uniforms}});
+    // An invisible mesh drawn first: it renders the mirrored view once per frame, before any water is shaded.
+    const probe = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3)), new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false}));
+    probe.frustumCulled = false; probe.renderOrder = -1000;
+    probe.onBeforeRender = (renderer, sc, camera) => this.reflection.render(renderer, sc, camera, [...this.tiles, ...this.streamMeshes, ...(this.falls ? [this.falls.basin] : [])]);   // water only: the falls must appear in the mirror
+    scene.add(probe);
     this.tiles = []; this.streamMeshes = []; this.cascades = []; this.stats = {water: 0, streams: 0, streamLength: 0};
   }
 
@@ -102,7 +128,10 @@ export class WaterSystem {
       const vert = (i, j) => {
         const k = j * nx + i; let v = vid.get(k); if (v !== undefined) return v;
         const x = tx + i * STEP, z = tz + j * STEP, wi = W.waterInfo(x, z), th = W.terrainHeight(x, z); let level = wi.level, d = clamp(level - th, 0, 7);
+        const nearFalls = Math.abs(x - FALLS.x) < 130 && z < -2940 && z > -3140;
+        if (nearFalls) { if (z > -2990) { level = Math.min(level, FALLS.lip); d = clamp(level - th, 0, 6); } else { level = Math.min(level, FALLS.pool - .08); d = clamp(level - th, 0, 7); } }
         const onRiver = riverNames.has(wi.name); let fx = 0, fz = 0; if (onRiver) [fx, fz] = flowAt(x, z);
+        if (nearFalls && z <= -2990) { const k = Math.min(1, .5 / (Math.hypot(fx, fz) || 1)); fx *= k; fz *= k; }   // calm water below the fall
         if (level - th > 7.5) {   // falls / steep drop: the nominal level is far above the bed -> drape a shallow, fast, foamy cascade over the terrain instead of a floating sheet
           const gx = W.terrainHeight(x + 4, z) - W.terrainHeight(x - 4, z), gz = W.terrainHeight(x, z + 4) - W.terrainHeight(x, z - 4), gl = Math.hypot(gx, gz) || 1, sp = clamp(2.2 + gl / 8 * 5, 2.2, 6.5);
           level = th + 1.1; d = .03 + .2 * clamp(-wi.distance / 14, 0, 1); fx = -gx / gl * sp; fz = -gz / gl * sp; cascades.push([x, th, z]);
@@ -111,6 +140,9 @@ export class WaterSystem {
       };
       for (let j = 0; j < nx - 1; j++) for (let i = 0; i < nx - 1; i++) {
         const dd = Math.min(dist(i, j), dist(i + 1, j), dist(i, j + 1), dist(i + 1, j + 1)); if (dd > 9) continue;
+        const cx0 = tx + i * STEP, cz0 = tz + j * STEP;
+        if (Math.abs(cx0 + 5 - FALLS.x) < 90 && cz0 + 5 < -2968 && cz0 + 5 > -3012) continue;   // cliff face
+        if (Math.abs(cx0 + 5 - FALLS.x) < 60 && cz0 + 5 > -3110 && cz0 + 5 < -3000) continue;   // the plunge pool mesh covers this block
         const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1);
         if (depth[a] <= 0 && depth[b] <= 0 && depth[c] <= 0 && depth[d] <= 0 && dd > 3) continue;
         idx.push(a, d, b, b, d, c);
@@ -124,17 +156,9 @@ export class WaterSystem {
     return this.stats;
   }
 
-  /** Rocks flanking the falls, boulders in the plunge pool and animated spray where the water crashes down. */
+  /** Kurinji Falls: cliff, falling water, plunge pool, boulders and mist (see waterfall.js). */
   dressFalls(veg) {
-    const rnd = mulberry32(2025), th = this.W.terrainHeight, c = this.cascades; if (!c.length) return;
-    for (const [x, , z] of c) { if (rnd() < .5) continue; veg.add('rockBig', x + (rnd() < .5 ? -1 : 1) * (28 + rnd() * 9), th(x, z) - .2, z + (rnd() - .5) * 8, {rot: rnd() * TAU, scale: 3 + rnd() * 5, variant: Math.floor(rnd() * 2)}); }
-    const main = c.filter(p => Math.hypot(p[0] + 5000, p[2] + 3000) < 600);   // Kurinji Falls
-    const base = (main.length ? main : c).reduce((a, p) => (p[1] < a[1] ? p : a));
-    for (let i = 0; i < 22; i++) { const a = rnd() * TAU, r = 6 + rnd() * 30, x = base[0] + Math.cos(a) * r, z = base[2] - 12 + Math.sin(a) * r; veg.add('rockBig', x, th(x, z) - .3, z, {rot: rnd() * TAU, scale: 1 + rnd() * 3, variant: Math.floor(rnd() * 2)}); }
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), grd = g.createRadialGradient(32, 32, 2, 32, 32, 30); grd.addColorStop(0, 'rgba(255,255,255,.9)'); grd.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
-    const tex = new THREE.CanvasTexture(cv); this.spray = [];
-    for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, transparent: true, depthWrite: false, opacity: .4})); sp.userData = {i, x: base[0] + (rnd() - .5) * 46, z: base[2] - 4 + (rnd() - .5) * 20, y: base[1] + 2}; this.root.add(sp); this.spray.push(sp); }
-    this.sprayAnchor = base;
+    this.falls = createKurinjiFalls({scene: this.scene, root: this.root, W: this.W, waterMaterial: this.material, turb: this.turb, veg});
   }
 
   /** Rain-fed hill streams: steepest descent over the heightmap, stopping at water or at a road (culvert). */
@@ -175,8 +199,8 @@ export class WaterSystem {
   }
 
   update(t, p, quality = 'medium') {
-    this.material.userData.uniforms.uTime.value = t; this.fallMaterial.userData.uniforms.uTime.value = t;
-    if (this.spray) { const near = Math.hypot(this.sprayAnchor[0] - p.x, this.sprayAnchor[2] - p.z) < 1800; for (const sp of this.spray) { sp.visible = near; if (!near) continue; const k = (t * .3 + sp.userData.i * .17) % 1; sp.position.set(sp.userData.x + Math.sin(t + sp.userData.i) * 1.5, sp.userData.y + k * 22, sp.userData.z); sp.scale.setScalar(10 + k * 24); sp.material.opacity = (1 - k) * .3; } }
+    this.material.userData.uniforms.uTime.value = t;
+    this.falls?.update(t, p, quality); this.reflection.setQuality(quality);
     const range = quality === 'low' ? 1600 : quality === 'high' ? 4200 : 2600;
     for (const m of this.tiles) m.visible = Math.hypot(m.userData.center.x - p.x, m.userData.center.z - p.z) < range + 280;
     for (const m of this.streamMeshes) m.visible = Math.hypot(m.userData.center.x - p.x, m.userData.center.z - p.z) < (quality === 'low' ? 700 : 1500) + m.userData.center.r;

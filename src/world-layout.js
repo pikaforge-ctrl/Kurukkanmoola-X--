@@ -18,7 +18,7 @@ export const landmarks=[
  {name:'Vellat Bhagavathy Temple',x:-850,z:-850,kind:'temple',description:'Temple courtyard and cultural complex'},
  {name:'Sree Valsantha Santhimangalam',x:-1050,z:500,kind:'temple',description:'Spiritual and cultural complex'},
  {name:'Sunset View Point',x:800,z:-1900,kind:'view',description:'Meeting point overlooking the backwaters'},
- {name:'Kurinji Falls',x:-5000,z:-3000,kind:'waterfall',description:'Forest waterfall and hiking destination'},
+ {name:'Kurinji Falls',x:-4943,z:-3101,kind:'waterfall',description:'Forest waterfall and hiking destination'},
  {name:'Forest Trail',x:-3600,z:-1300,kind:'trail',description:'Dense forest exploration route'},
  {name:'Kurukkanmoola Backwaters',x:3680,z:-1850,kind:'water',description:'Large southern backwater and island network'},
  {name:'Contour Backwaters',x:-1050,z:-950,kind:'hotel',description:'Riverside resort and jetty district'},
@@ -41,7 +41,10 @@ export const watercourses=[
  {name:'Town Canal',width:42,points:[[-2100,700,71],[-1300,620,70],[-750,450,69],[-430,-250,67],[700,-550,64],[1700,-1150,39],[2600,-1500,13],[3200,-1800,8]]},
  {name:'Kurinji River',width:52,points:[[-5580,-2450,304],[-5200,-2800,296],[-5000,-2990,292],[-5000,-3010,205],[-4400,-3350,150],[-3400,-3540,75],[-1800,-3740,26],[600,-3700,7],[2800,-3700,6]]}
 ];
-export const lakes=[{name:'Reservoir',cx:1600,cz:3050,rx:1150,rz:815,level:120},{name:'Backwaters',cx:3800,cz:-2170,rx:1950,rz:1050,level:8},{name:'Eastern lagoons',cx:5010,cz:-1180,rx:700,rz:620,level:8},{name:'Southern water',cx:2900,cz:-3830,rx:2880,rz:470,level:6}];
+export const lakes=[{name:'Reservoir',cx:1600,cz:3050,rx:1150,rz:815,level:120},{name:'Backwaters',cx:3800,cz:-2170,rx:1950,rz:1050,level:8},{name:'Eastern lagoons',cx:5010,cz:-1180,rx:700,rz:620,level:8},{name:'Southern water',cx:2900,cz:-3830,rx:2880,rz:470,level:6},{name:'Kurinji Pool',cx:-5000,cz:-3048,rx:46,rz:46,level:201.5}];
+// Kurinji Falls: the lip, the plunge pool and the open amphitheatre that trees must not block.
+export const FALLS={x:-5000,lip:292,lipZ:-2978,pool:201.5,poolZ:-3048,poolR:46};
+export const inFallsArena=(x,z)=>Math.abs(x-FALLS.x)<105&&z<-2945&&z>-3150;
 export const islands=[{x:3680,z:-1850,rx:255,rz:200},{x:4450,z:-2440,rx:230,rz:180},{x:3000,z:-2730,rx:210,rz:135},{x:5140,z:-3000,rx:280,rz:220},{x:2450,z:-2280,rx:190,rz:155}];
 function ellipseDistance(x,z,l){return (Math.hypot((x-l.cx)/l.rx,(z-l.cz)/l.rz)-1)*Math.min(l.rx,l.rz);}
 export function waterInfo(x,z){let d=Infinity,level=0,name='';for(const l of lakes){const v=ellipseDistance(x,z,l);if(v<d){d=v;level=l.level;name=l.name;}}
@@ -58,7 +61,8 @@ function landBase(x,z){let h=85;const south=smooth(600,3450,-z),east=smooth(1400
  const w=waterInfo(x,z);if(w.distance<480){const bank=h+(Math.max(h,w.level+9)-h)*(1-smooth(160,480,w.distance));if(w.distance<0)h=w.level-Math.min(7,Math.max(.11*-w.distance,7*smooth(0,40,-w.distance)));else{const old=mix(w.level,bank,smooth(0,150,w.distance));h=Math.max(old,Math.min(w.level+.11*w.distance,w.level+1.8));}}
  for(const i of islands){const q=Math.hypot((x-i.x)/i.rx,(z-i.z)/i.rz);if(q<1.2)h=Math.max(h,8+12*Math.pow(Math.max(0,1-q*q/1.44),1.2));}
  // A real bedrock waterfall lip, not a floating tower.
- if(Math.abs(x+5000)<125&&z>-3135&&z<-2940){const blend=1-smooth(70,125,Math.abs(x+5000));const level=z>-2990?292:z<-3010?205:mix(205,292,(z+3010)/20);h=mix(h,Math.min(h,level-9),blend);}
+ // Above the lip only the river channel is cut, so the banks hold the water; below it the plunge basin drops straight down.
+ if(Math.abs(x+5000)<130&&z>-3135&&z<-2940){if(z>-2988){if(w.distance<8)h=Math.min(h,w.level-6);}else h=mix(h,Math.min(h,w.distance<0?196:202.8+w.distance*.12),1-smooth(90,130,Math.abs(x+5000)));}
  if(z<-3020&&z>-3240&&Math.abs(x+5000)<200){const t=(1-smooth(80,200,Math.abs(x+5000)))*(1-smooth(180,220,-z-3020));h=mix(h,Math.min(h,208),t);}
  h=mix(h,85,(1-smooth(100,245,Math.abs(x-2800)))*smooth(-540,-290,z)*(1-smooth(1970,2100,z))); return clamp(h,-10,720);
 }

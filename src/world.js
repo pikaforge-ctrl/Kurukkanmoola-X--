@@ -8,7 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials as M,mat,mesh,box,cylinder,sphere,beam,sign,roof,random,range} from './materials.js';
 import {createVehicle,createPerson,createBoat,vehicleTypes} from './entities.js';
 import {buildLandscape} from './landscape.js';
-import {WORLD_WIDTH,WORLD_HEIGHT,WORLD_BOUNDS,PLAYER_SPAWN,landmarks,roads,roadChains,townKeepClear,nearestRoad,isWater,terrainHeight,surfaceHeight,waterLevelAt,waterInfo,islands,watercourses,lakes,forestZone} from './world-layout.js';
+import {WORLD_WIDTH,WORLD_HEIGHT,WORLD_BOUNDS,PLAYER_SPAWN,landmarks,roads,roadChains,townKeepClear,nearestRoad,isWater,terrainHeight,surfaceHeight,waterLevelAt,inFallsArena,waterInfo,islands,watercourses,lakes,forestZone} from './world-layout.js';
 import {mulberry32} from './kit/util.js';
 import {Batcher} from './kit/batcher.js';
 import {Kit} from './kit/kit.js';
@@ -154,7 +154,7 @@ export function createWorld(scene,{assets,renderer}={}){
   const veg=new Vegetation(scene,assets);
   const parking=createParking({railway,roads,scene,createVehicle,nearestRoad,terrainHeight,isWater,collision});
   const railClear=railway.excludesVegetation;
-  railway.excludesVegetation=(x,z)=>reserved(x,z)||railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
+  railway.excludesVegetation=(x,z)=>reserved(x,z)||inFallsArena(x,z)||railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
   const vegStats=populateVegetation({exclude:railway.excludesVegetation,veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
   const waterSys=new WaterSystem(scene,assets,W);waterSys.buildBodies();lap('water');
   waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});scene.userData.water=waterSys;veg.build();lap('vegetation');
