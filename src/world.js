@@ -229,7 +229,7 @@ export function createWorld(scene,{assets,renderer}={}){
     for(const m of staticMeshes){const d=Math.hypot(m.userData.center.x-p.x,m.userData.center.z-p.z);m.visible=d<(q==='high'?5000:q==='low'?1800:3200)*(1-cityWeight*.38);m.castShadow=d<sd;}
     for(const v of parked){const d=v.mesh.position.distanceTo(p);v.mesh.visible=d<(q==='low'?450:1000)*(1-cityWeight*.38);lodVehicle(v,d);}
     const pd=q==='high'?260:q==='low'?100:160;   // people are ~10 draw calls each: only draw those close enough to matter
-    for(const n of npcs)n.mesh.visible=n.mesh.position.distanceTo(p)<pd;
+    for(const n of npcs)n.mesh.visible=!n.asleep&&!n.aboard&&n.active!==false&&n.mesh.position.distanceTo(p)<pd;
   }
   Object.assign(counts,{buildings:town.placed.length,teaShops:town.teaShops.length,colliders:collision.all.length,vegetation:veg.count,kitTriangles:Math.round(kitMeshes.reduce((s,m)=>s+m.geometry.index.count/3,0)),kitMeshes:kitMeshes.length,streams:streamStats.streams,waterTriangles:waterSys.stats.water,timing,townStats:town.stats,vegStats});
   lap('done');

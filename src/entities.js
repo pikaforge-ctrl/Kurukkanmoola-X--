@@ -207,7 +207,8 @@ export function createPerson(role='traveller',female=false,look={}){
   }
   for(const leg of legs)for(const o of leg.children)if(o.isMesh)o.visible=false;
  }
- batchRigid(body,[...arms,...legs,wrap]);[...elbows,...knees,...ankles].forEach(j=>batchRigid(j,ankles.filter(a=>a.parent===j)));
+ for(const part of body.faceParts||[])batchRigid(part);
+ batchRigid(body,[...arms,...legs,wrap,...(body.faceParts||[])]);[...elbows,...knees,...ankles].forEach(j=>batchRigid(j,ankles.filter(a=>a.parent===j)));
  if(wrap){
   for(const k of knees)for(const o of k.children)if(o.isMesh)o.visible=false;
 
@@ -247,7 +248,8 @@ export function createPerson(role='traveller',female=false,look={}){
      elbows[i].rotation.x=.24+effort*.23+run*.96;
    }
  };
- return {mesh:root,visual:body,wrap,arms,legs,knees,elbows,ankles,animate,role};
+ let phone; function calling(show){if(show&&!phone)phone=box(elbows[0],.018,.146,.075,-.025,-.247,-.018,M.black);if(phone)phone.visible=show;}
+ return {calling,mesh:root,visual:body,wrap,arms,legs,knees,elbows,ankles,animate,role};
 }
 function aircraftLabelTexture(text){
  const c=document.createElement('canvas'); c.width=512; c.height=96; const ctx=c.getContext('2d');

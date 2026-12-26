@@ -190,6 +190,7 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
     if(!n||!clear(player.position,n.mesh.position))return;
     const r=n.reaction||react(n,n.role==='police'?'fight':random()<.48?'flee':random()<.7?'fight':'fire');
     r.action=null;push(r,player.position,n.mesh.position,kind==='kick'?1.13:.94);
+    world.npcLife?.incident?.("attack",n.mesh.position,n,other=>react(other,"fight"));
     r.hits++;r.hurt=.85;r.ttl=12;
     if(r.hits>=2||n.role==='police'){
       if(!state.wanted)dispatch();

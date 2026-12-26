@@ -47,15 +47,28 @@ export function detailedHead(body,skin,hair,female,v,covered,look={}){
  }
  head.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));head.computeVertexNormals();mesh(head,face,parent);
  for(const side of [-1,1]){
-  const x=.0356*side;
+  const first=parent.children.length, x=.0356*side;
   sphere(parent,x,1.79,-.096,.017,.014,.016,white);
   sphere(parent,x,1.79,-.111,.0072,.0072,.0018,iris);
   sphere(parent,x,1.79,-.1126,.0033,.0033,.0007,M.black);
   sphere(parent,x+.002,1.792,-.1133,.0009,.0009,.0004,M.white);
+  const eyes=parent.children.slice(first), brows=[];
+  
   for(let j=0;j<9;j++){
    const brow=t=>[side*(.015+.047*t),1.806+.006*Math.sin(t*2.9),-.129+.021*t*t];
-   beam(parent,brow(j/9),brow((j+1)/9),(.0032-.002*j/9)*(female?.76:1),dark);
+   const b=beam(parent,brow(j/9),brow((j+1)/9),(.0032-.002*j/9)*(female?.76:1),dark); brows.push(b);
   }
+  const joint=(parts,y)=>{
+   const group=new THREE.Group();parent.add(group);group.position.set(x,y,0);
+   for(const part of parts){group.add(part);part.position.sub(group.position)}
+   (body.faceParts??=[]).push(group);return group;
+  };
+  const eye=joint(eyes,1.79), browGroup=joint(brows,1.806);
+  (body.expressions??=[]).push((blink,mood)=>{
+   eye.scale.y=blink;
+   browGroup.position.y=1.806+(mood==='fear'?.007:mood==='happy'?.003:0);
+   browGroup.rotation.z=mood==='anger'?side*.21:0;
+  });
  }
  hair.color.set(0xcacaca);fabric(hair,2);
  const cap=headGeometry.clone(),p=cap.attributes.position,idx=cap.index,out=[];

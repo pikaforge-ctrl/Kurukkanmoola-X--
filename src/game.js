@@ -14,7 +14,7 @@ function footMaterial(){
 }
 import {roadChains as gpsChains,waterInfo} from './world-layout.js';
 let navigateRoads;
-import {identity,secret} from './account.js?v=dialogue1'
+import {identity,secret,village} from './account.js?v=dialogue1'
 import {towerAt,towerWall,deck} from './city-towers.js'
 import {cityLife} from './city-life.js';
 import {gallery,atSite} from './new-plan.js';
@@ -73,7 +73,7 @@ const ambient=new THREE.HemisphereLight('#b4ccd0','#52603e',1.6);scene.add(ambie
 const sunDir=new THREE.Vector3(-.5,.43,.4).normalize();sky.material.uniforms.sunPosition.value.copy(sunDir);
 const pmrem=new THREE.PMREMGenerator(renderer);const skyScene=new THREE.Scene();skyScene.add(sky.clone());scene.environment=pmrem.fromScene(skyScene,.04,.1,6000).texture;scene.environmentIntensity=.55;pmrem.dispose();
 // One synchronized time source drives lighting, the clock and weather.
-let time=16.33,atmosphere='sun',quality='medium',timeAdvances=true,started=false,paused=true,driving=null,drivingPlane=null,orbit=0,pitch=.26,camDistance=6.5,firstPerson=false,dragging=false,verticalSpeed=0,elapsed=0,walkPhase=0,waypoint=null,visited=new Set(),missionIndex=0,manualWaypoint=false,missionWaypointRef=null,missionStepKey='',missionBoard=null,frameCount=0,frameTime=0,toastUntil=0,manifest={},planeSpeed=0,planeThrottle=0,planePitch=0,planeRoll=0;
+let time=identity.town?.hour??16.33,atmosphere='sun',quality='medium',timeAdvances=true,started=false,paused=true,driving=null,drivingPlane=null,orbit=0,pitch=.26,camDistance=6.5,firstPerson=false,dragging=false,verticalSpeed=0,elapsed=0,walkPhase=0,waypoint=null,visited=new Set(),missionIndex=0,manualWaypoint=false,missionWaypointRef=null,missionStepKey='',missionBoard=null,frameCount=0,frameTime=0,toastUntil=0,manifest={},planeSpeed=0,planeThrottle=0,planePitch=0,planeRoll=0;
 // Kerala job economy: money earned by working a counter job (serve customers
 // on foot) or a vehicle job (drive a taxi/bus between a pickup and drop-off).
 let money=identity.name?0:Number(localStorage.getItem('kurukkanmoola-x-money'))||0,job=null,customerWaiting=false,customerTimer=0,farePoint=null,fareStage='pickup';
@@ -112,7 +112,8 @@ function startMusic(){music.volume=.30;music.play().catch(()=>{});}
 function stopMusic(){music.pause();music.currentTime=0;}
 
 import {mix,soundscape} from './systems/soundscape.js';
-import {FALLS,forestZone} from './world-layout.js';
+import {forestZone} from './world-layout.js';
+const FALLS=landmarks.find(l=>l.name==='Kurinji Falls');
 let ambienceCtx=null,ambienceMaster=null,environment=null,nextMix=0,chainTime=0;
 const ambienceSlider=$('#ambienceVolume');
 ambienceSlider.value=localStorage.getItem('kx-atmosphere')??'70';
@@ -146,7 +147,7 @@ function updateSoundscape(now){
  nextMix=now+180;
  const {x,z}=activePosition();
  const indoors=interiors.active||shop.active||metro.state.active||journey.state.aboard||inside||depot?.active();
- environment.fade(mix(time,atmosphere==='rain',forestZone(x,z),Math.hypot(x-FALLS.x,z-FALLS.poolZ),indoors,driving||passenger||drivingPlane,paused));
+ environment.fade(mix(time,atmosphere==='rain',forestZone(x,z),Math.hypot(x-FALLS.x,z-FALLS.z),indoors,driving||passenger||drivingPlane,paused));
 }
 function networkBase(){return location.origin;}
 async function net(path,options={}){try{const r=await fetch(networkBase()+path,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});return r.ok?await r.json():null;}catch{return null}}
@@ -670,7 +671,7 @@ function enterExit(){
  if(!driving&&!drivingPlane&&!metro.state.active&&(!interiors.active||shop.active)&&shop.use())return;
  if(!driving&&!drivingPlane&&!interiors.active&&metroInteract())return;
  if(interiors.active){const q=player.position;if(interiors.nearCounter(q)){openTeaMenu();return;}if(interiors.nearDoor(q)){exitTeaShop();return;}toast('Walk to the counter to order tea, or to the door to leave.');return;}
- {const ts=teaShopNearby();if(ts){enterTeaShop(ts);return;}}
+ {const ts=teaShopNearby();if(ts){if(time<5||time>=22){toast("Chaya kada closed · Open 5 AM to 10 PM");return;}enterTeaShop(ts);return;}}
  if(drivingPlane){
    const ground=Math.max(terrainHeight(startupPlane.position.x,startupPlane.position.z),isWater(startupPlane.position.x,startupPlane.position.z)?waterLevelAt(startupPlane.position.x,startupPlane.position.z):0)+1.0;
    if(startupPlane.position.y>ground+2.5||planeSpeed>5.5){toast('Land the plane and slow down before exiting.');return;}
@@ -705,7 +706,7 @@ function enterExit(){
  }
 }
 
-function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.active!==false&&n.mesh.visible&&n.mesh.position.distanceTo(p)<3.5);if(!npc||driving){toast('Walk closer to someone to talk.');return;}$('#npcName').textContent=npc.name;$('#npcWords').textContent=npc.words;openDialog('conversation');
+function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.active!==false&&n.mesh.visible&&n.mesh.position.distanceTo(p)<3.5);if(!npc||driving){toast('Walk closer to someone to talk.');return;}$('#npcName').textContent=npc.profile?.label||npc.name;$('#npcWords').textContent=world.npcLife.talk(npc);openDialog('conversation');
  const role={priest:'priest',doctor:'doctor',driver:'bus',student:'student',worker:'worker',
    shopkeeper:time>=12&&time<16?'lunch':'store',police:combat.state.wanted?'caught':'resident'}[npc.role];
  if(npc.archetype==='waiter')say('stop');
@@ -821,7 +822,7 @@ function updatePlayer(dt){
   const state={speed:v.speed,steer:v.steer,yaw:v.mesh.rotation.y,wheelbase:v.spec.wheelbase??v.length*.62};const before=v.mesh.rotation.y;const delta=driveStep(state,{forward:forward&&v.fuel>0,backward:backward&&v.fuel>0,left,right,brake:!v.fuel||keys.has('Space')},dt,v.spec.max);v.mesh.rotation.y=state.yaw;
   if(vehicleBlocked(v.mesh.position.x,v.mesh.position.z,v))v.mesh.rotation.y=before;
   const startX=v.mesh.position.x,startZ=v.mesh.position.z;
-  const hit=moveWithCollision(v.mesh.position,delta.dx,delta.dz,(x,z)=>vehicleBlocked(x,z,v));if(hit&&Math.abs(state.speed)>13){say(v.kind==='auto'?'autoCrash':'crash',3);combat.state.health=Math.max(1,combat.state.health-18);combat.state.flash=.35;toast('Collision · −18 HP')}v.speed=hit?state.speed*.25:state.speed;v.steer=state.steer;currentSpeed=Math.abs(v.speed);
+  const hit=moveWithCollision(v.mesh.position,delta.dx,delta.dz,(x,z)=>vehicleBlocked(x,z,v));if(hit&&Math.abs(state.speed)>13){world.npcLife.incident("crash",v.mesh.position);say(v.kind==='auto'?'autoCrash':'crash',3);combat.state.health=Math.max(1,combat.state.health-18);combat.state.flash=.35;toast('Collision · −18 HP')}v.speed=hit?state.speed*.25:state.speed;v.steer=state.steer;currentSpeed=Math.abs(v.speed);
   v.mesh.position.y=driveHeight(v.mesh.position.x,v.mesh.position.z)+(v.roll?0:.08);const sample=Math.max(1,v.length*.35),fx=-Math.sin(v.mesh.rotation.y)*sample,fz=-Math.cos(v.mesh.rotation.y)*sample;const tilt=Math.atan2(driveHeight(v.mesh.position.x+fx,v.mesh.position.z+fz)-driveHeight(v.mesh.position.x-fx,v.mesh.position.z-fz),sample*2);v.visual.rotation.x=THREE.MathUtils.damp(v.visual.rotation.x,tilt,8,dt);
   if(v.roll)rollFromMotion(v,startX,startZ,v.steer);
   else v.wheels.forEach(w=>w.rotation.x-=v.speed*dt/.34);
@@ -861,12 +862,12 @@ function updateTraffic(dt){
  const ap=activePosition(),obstacles=[],near=p=>Math.abs(p.x-ap.x)<90&&Math.abs(p.z-ap.z)<90;
  if(driving&&driving.mesh)obstacles.push({x:driving.mesh.position.x,z:driving.mesh.position.z,r:Math.max(1.4,driving.length*.5)});
  else if(!drivingPlane)obstacles.push({x:player.position.x,z:player.position.z,r:.6});
- for(const n of world.npcs){const p=n.mesh.position;if(near(p))obstacles.push({x:p.x,z:p.z,r:.55});}
+ for(const n of world.npcs){const p=n.mesh.position;if(n.mesh.visible&&n.active!==false&&near(p))obstacles.push({x:p.x,z:p.z,r:.55});}
  for(const v of world.parked){const p=v.mesh.position;if(v!==driving&&near(p))obstacles.push({x:p.x,z:p.z,r:v.length*.5});}
  const day=Math.max(0,Math.sin((time-6)/12*Math.PI));
  if(combat.patrol?.mesh.visible)obstacles.push({...combat.patrol.mesh.position,r:2.4});
  world.trafficSys.update(dt,ap,obstacles,{quality,time:elapsed,rain:atmosphere==='rain',night:day<.05});
- world.npcLife.update(dt,ap,elapsed);
+ world.npcLife.update(dt,ap,elapsed,{hour:time,rain:atmosphere==="rain",driving,toast,village,prefix:identity.prefix});
  combat.update(dt,canFight());
  updateDialogue(dt);
  if(shop.active)shop.tick(timeAdvances&&!paused?dt:0,elapsed);else interiors.update(dt,elapsed,player.position);
@@ -1081,10 +1082,10 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  $('#alertState').textContent=wanted?'POLICE '+ '★'.repeat(Math.ceil(wanted/35))+' · '+Math.ceil(wanted)+'s':' ';if(estate.life?.fine)$('#alertState').textContent+=' Fine ₹'+estate.life.fine+' · L';
  $('#damage').style.opacity=flash;
  const p=activePosition();$('#speed').textContent=Math.round(currentSpeed*3.6);$('#travelMode').textContent=driving?driving.spec.name:'ON FOOT';$('#district').textContent=nearestRoad(p.x,p.z).road.name;const angle=((orbit*180/Math.PI)%360+360)%360;$('#heading').textContent=['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8];drawMap($('#minimap'));if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
- const nearPlane=driving||drivingPlane?null:nearestPlane(),near=driving||drivingPlane?null:nearestVehicle(),npc=!driving&&!drivingPlane&&world.npcs.find(n=>n.mesh.position.distanceTo(player.position)<3.5),jobSite=!driving&&!drivingPlane?nearestJobSite():null;
+ const nearPlane=driving||drivingPlane?null:nearestPlane(),near=driving||drivingPlane?null:nearestVehicle(),npc=!driving&&!drivingPlane&&world.npcs.find(n=>n.mesh.visible&&n.active!==false&&n.mesh.position.distanceTo(player.position)<3.5),jobSite=!driving&&!drivingPlane?nearestJobSite():null;
  const jobText=job&&job.kind==='counter'&&customerWaiting&&jobSite===job.site?'<kbd>F</kbd> Serve customer (+₹'+job.pay+')':jobSite?(job&&job.site===jobSite?'<kbd>F</kbd> Clock out ('+job.role+')':'<kbd>F</kbd> Work here — '+jobSite.role):'';
  const boardMission=activeMission(),availableMission=nextMission(),boardPrompt=missionBoardNearby()?(boardMission?'<kbd>F</kbd> Clock out of '+boardMission.title:availableMission?'<kbd>F</kbd> Accept '+availableMission.title+' · ₹'+availableMission.reward:'All mission contracts complete'):'';
- const teaPrompt=interiors.active?(interiors.nearCounter(player.position)?'<kbd>E</kbd> Buy Tea — ₹10 · see the menu':interiors.nearDoor(player.position)?'<kbd>E</kbd> Exit the shop':''):(teaShopNearby()?'<kbd>E</kbd> Enter chaya kada':'');
+ const teaPrompt=interiors.active?(interiors.nearCounter(player.position)?'<kbd>E</kbd> Buy Tea — ₹10 · see the menu':interiors.nearDoor(player.position)?'<kbd>E</kbd> Exit the shop':''):(teaShopNearby()?(time<5||time>=22?'Closed · Opens at 5 AM':'<kbd>E</kbd> Enter chaya kada'):'');
  const rc=!driving&&!drivingPlane&&!interiors.active?journey.context(player.position):null;
  const railPrompt=rc?({lift:'<kbd>E</kbd> Call lift',ticket:'<kbd>E</kbd> Buy metro ticket',board:'<kbd>E</kbd> Board metro',alight:'<kbd>E</kbd> Exit metro',sit:'<kbd>E</kbd> Sit down',stand:'<kbd>E</kbd> Stand up · To '+(world.railway.stations[journey.state.ticket?.to]?.name||''),aboard:'To '+(world.railway.stations[journey.state.ticket?.to]?.name||'')+' · Walk to a bench to sit',needTicket:'Check ticket and platform'})[rc.type]||'':'';
  const lot=driving&&world.parking.area(p.x,p.z);

@@ -1,3 +1,5 @@
+import {pavementRoute} from './resident-brain.js';
+import {community} from './community.js';
 import {pointAt} from './roads-core.js';
 import {mulberry32, clamp} from '../kit/util.js';
 
@@ -15,15 +17,15 @@ const LANDMARK_LINES = {police: ['Traffic officer', 'Keep left and follow the ma
 /** Waiters, sitters, shop-front standers, residents, named landmark roles, pooled pavement walkers and zebra-crossing pedestrians. */
 export function createNpcLife({scene, createPerson, graph, edgeData, crossings, busStops, town, collision, field, surfaceHeight, trafficVehicles, hub, extraSpots = [], walkerCount = 12, crosserCount = 4, npcs = []}) {
   const R = mulberry32(2468), fixed = [], tmp = {}, female = () => R() < .42;
-  const make = (role, archetype, name, words, female_ = female()) => { const p = createPerson(role, female_); p.name = name; p.words = words; p.archetype = archetype; p.role = role; p.phase = R() * 6.28; p.speed = 0; p.state = 'idle'; scene.add(p.mesh); npcs.push(p); return p; };
+  const make = (role, archetype, name, words, female_ = female()) => { const p = createPerson(role, female_); p.female=female_; p.name = name; p.words = words; p.archetype = archetype; p.role = role; p.phase = R() * 6.28; p.speed = 0; p.state = 'idle'; scene.add(p.mesh); npcs.push(p); return p; };
   const roleFor = () => R.pick(['resident', 'worker', 'student', 'traveller', 'resident']), lineFor = k => R.pick(ROLE_LINES[k]);
   const put = (p, x, z, yaw, y = null) => { p.mesh.position.set(x, y ?? surfaceHeight(x, z), z); p.mesh.rotation.y = yaw; };
   const spotOk = (x, z, r = .4) => field.clearance(x, z) > .3 && !collision.circleHits(x, z, r);
   const local = (b, lx, lz) => [b.x + lx * Math.cos(b.rot) + lz * Math.sin(b.rot), b.z - lx * Math.sin(b.rot) + lz * Math.cos(b.rot)];
 
   for (const bs of busStops) for (let k = 0, n = R.int(0, 2); k < n; k++) {   // waiting for the bus
-    const [x, z] = local({x: bs.x, z: bs.z, rot: bs.rot}, (k ? 1 : -1) * R.range(.5, 1.1), R.range(.1, .5)); if (!spotOk(x, z, .3)) continue;
-    const [n_, w] = lineFor('waiter'), p = make(roleFor(), 'waiter', n_, w); put(p, x, z, bs.rot + Math.PI + R.range(-.3, .3)); p.state = 'wait'; fixed.push(p);
+    const [x, z] = local({x: bs.x, z: bs.z, rot: bs.rot}, (k ? 1 : -1) * R.range(.5, 1.1), R.range(1.95, 2.25)); if (!spotOk(x, z, .3)) continue;
+    const [n_, w] = lineFor('waiter'), p = make(roleFor(), 'waiter', n_, w); put(p, x, z, bs.rot + Math.PI + R.range(-.3, .3)); p.stop=bs; p.state = 'wait'; fixed.push(p);
   }
   for (const t of town.teaShops) for (const sx of [-.7, .7]) {   // customers sitting on the veranda bench (hips sit 0.84 m above the root)
     if (R() < .25) continue; const [x, z] = local({x: t.bx, z: t.bz, rot: t.yaw}, sx, 3.5); const [n_, w] = lineFor('sitter'), p = make(R.pick(['resident', 'worker', 'fisherman']), 'sitter', n_, w, false);
@@ -46,13 +48,14 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
 
   /* ---- pooled walkers on pavements ---- */
   const urbanEdges = edgeData.filter(ed => ed.urban && ed.curbs && ed.e.width >= 4.6 && ed.e.len > 30), edgeById = new Map(urbanEdges.map(ed => [ed.e.id, ed]));
+  const choosePavement=pavementRoute(urbanEdges,hub?.id);
   const walkers = Array.from({length: walkerCount}, () => { const [n_, w] = lineFor('walker'), p = make(roleFor(), 'walker', n_, w); p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); return p; });
   const swOf = ed => (ed.e.width >= 6.4 ? 2.3 : 1.6), walkOff = (ed, side) => side * (ed.e.width / 2 + swOf(ed) - .55);
   const walkerPos = (p, o) => { const pt = pointAt(p.ed.S, p.s), off = walkOff(p.ed, p.side); o.x = pt.x + pt.nx * off; o.z = pt.z + pt.nz * off; o.fx = pt.nz * p.dir; o.fz = -pt.nx * p.dir; return o; };
   function spawnWalker(p, pos) {
     for (let a = 0; a < 40; a++) {
       const ed = urbanEdges[(R() * urbanEdges.length) | 0], s = R() * ed.e.len, pt = pointAt(ed.S, s), d = Math.hypot(pt.x - pos.x, pt.z - pos.z); if (d < 35 || d > 230) continue;
-      p.ed = ed; p.s = s; p.dir = R() < .5 ? 1 : -1; p.side = R() < .5 ? 1 : -1; p.speed = R.range(1.05, 1.55); p.active = true; p.pause = 0; p.mesh.visible = true;
+      village.reset(p); p.ed = ed; p.s = s; p.dir = R() < .5 ? 1 : -1; p.side = R() < .5 ? 1 : -1; p.speed = R.range(1.05, 1.55); p.active = true; p.pause = 0; p.mesh.visible = true;
       const q = walkerPos(p, {}); if (!spotOk(q.x, q.z, .3)) { p.active = false; continue; } put(p, q.x, q.z, faceYaw(q.fx, q.fz)); return true;
     } return false;
   }
@@ -61,7 +64,7 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
     p.s += p.dir * p.speed * dt; const e = p.ed.e;
     if (p.s <= 0 || p.s >= e.len) {
       const nodeId = p.s <= 0 ? e.a : e.b, node = graph.nodes[nodeId], options = node.edges.map(r => edgeById.get(r.e)).filter(o => o && o !== p.ed);
-      if (!options.length || nodeId === hub?.id) { p.dir = -p.dir; p.s = clamp(p.s, 0, e.len); } else { const o = R.pick(options); p.ed = o; p.dir = o.e.a === nodeId ? 1 : -1; p.s = p.dir > 0 ? .1 : o.e.len - .1; if (R() < .3) p.side = -p.side; }
+      if (!options.length || nodeId === hub?.id) { p.dir = -p.dir; p.s = clamp(p.s, 0, e.len); } else { const o = choosePavement(nodeId,options,p.destination) || R.pick(options); p.ed = o; p.dir = o.e.a === nodeId ? 1 : -1; p.s = p.dir > 0 ? .1 : o.e.len - .1; if (R() < .3) p.side = -p.side; }
     }
     const q = walkerPos(p, tmp), m = p.mesh.position, hx = q.x - m.x, hz = q.z - m.z, hl = Math.hypot(hx, hz);
     if (collision.circleHits(q.x, q.z, .28)) { p.dir = -p.dir; return; }   // never walk through a solid; turn around
@@ -75,13 +78,13 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
   function spawnCrosser(p, pos) {
     for (let a = 0; a < 30; a++) {
       const c = crossings[(R() * crossings.length) | 0]; if (!c) return false; const d = Math.hypot(c.x - pos.x, c.z - pos.z); if (d < 28 || d > 170) continue;
-      const dir = R() < .5 ? 1 : -1, half = c.width / 2 + 1.5; p.c = c; p.ax = c.tz * dir; p.az = -c.tx * dir; p.half = half; p.t = 0; p.active = true; p.state = 'wait'; p.wait = 0; p.speed = R.range(1.25, 1.6); p.mesh.visible = true;
+      const dir = R() < .5 ? 1 : -1, half = c.width / 2 + 1.5; village.reset(p); p.c = c; p.ax = c.tz * dir; p.az = -c.tx * dir; p.half = half; p.t = 0; p.active = true; p.state = 'wait'; p.wait = 0; p.speed = R.range(1.25, 1.6); p.mesh.visible = true;
       put(p, c.x - p.ax * half, c.z - p.az * half, faceYaw(p.ax, p.az)); if (!spotOk(p.mesh.position.x, p.mesh.position.z, .3)) { p.active = false; continue; } return true;
     } return false;
   }
   function stepCrosser(p, dt) {
     const c = p.c, m = p.mesh.position;
-    if (p.state === 'wait') { p.wait += dt; p.animate(0, p.phase); if (gapClear(c) || p.wait > 14) p.state = 'cross'; return; }
+    if (p.state === 'wait') { p.wait += dt; p.animate(0, p.phase); if (gapClear(c) && village.safe(c)) p.state = 'cross'; return; }
     p.t += p.speed * dt; const k = p.t - p.half, x = c.x + p.ax * k, z = c.z + p.az * k; m.x = x; m.z = z; m.y = surfaceHeight(x, z); p.phase += dt * p.speed * .48; p.animate(p.speed, p.phase);
     if (p.t > p.half * 2) { p.active = false; p.mesh.visible = false; m.set(0, -1000, 0); }
   }
@@ -102,20 +105,22 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
     m.x = nx; m.z = nz; m.y = surfaceHeight(nx, nz); p.mesh.rotation.y += wrap(faceYaw(p.dx, p.dz) - p.mesh.rotation.y) * Math.min(1, dt * 8); p.phase += dt * sp * .48; p.animate(sp, p.phase);
   }
 
+  const village=community({people:[...fixed,...walkers,...crossers],busStops,trafficVehicles,collision,surfaceHeight,town});
   let spawnT = 0;
-  function update(dt, player, elapsed) {
+  function update(dt, player, elapsed, context={}) {
+    village.update(dt,player,elapsed,context);
     for (const p of [...ejected]) if(!p.reaction) stepEjected(p, dt);
     spawnT -= dt;
     if (spawnT <= 0) { spawnT = .5; for (const p of walkers) if (p.reaction) continue; else if (!p.active) { spawnWalker(p, player); break; } else if (Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z) > 280) { p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); }
       for (const p of crossers) if (p.reaction) continue; else if (!p.active) { spawnCrosser(p, player); break; } else if (Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z) > 240) { p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); } }
-    for (const p of walkers) if (!p.reaction && p.active && Math.abs(p.mesh.position.x - player.x) < 320 && Math.abs(p.mesh.position.z - player.z) < 320) stepWalker(p, dt);
-    for (const p of crossers) if (p.active && !p.reaction) stepCrosser(p, dt);
+    for (const p of walkers) if (!p.busy && !p.reaction && p.active && Math.abs(p.mesh.position.x - player.x) < 320 && Math.abs(p.mesh.position.z - player.z) < 320) stepWalker(p, dt);
+    for (const p of crossers) if (!p.busy && p.active && !p.reaction) stepCrosser(p, dt);
     for (const p of fixed) {   // idle life: breathe, look around
-      if (p.reaction) continue;
+      if (p.reaction || p.busy) continue;
       if (Math.abs(p.mesh.position.x - player.x) + Math.abs(p.mesh.position.z - player.z) > 260) continue;
       if (p.state === 'sit') { p.arms[0].rotation.x = -.7 + Math.sin(elapsed * .8 + p.phase) * .08; p.visual.rotation.z = Math.sin(elapsed * .3 + p.phase) * .02; continue; }
       p.animate(0, p.phase); p.visual.position.y = Math.sin(elapsed * 1.6 + p.phase) * .006; p.mesh.rotation.y += Math.sin(elapsed * .25 + p.phase) * dt * .12;
     }
   }
-  return {npcs, update, fixed, walkers, crossers, spawnEjected, ejected, stats: () => ({total: npcs.length, fixed: fixed.length, walkersActive: walkers.filter(p => p.active).length, crossersActive: crossers.filter(p => p.active).length})};
+  return {incident:village.incident,talk:village.talk,npcs, update, fixed, walkers, crossers, spawnEjected, ejected, stats: () => ({total: npcs.length, fixed: fixed.length, walkersActive: walkers.filter(p => p.active).length, crossersActive: crossers.filter(p => p.active).length})};
 }

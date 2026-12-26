@@ -61,7 +61,7 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
       const e = drivable[(rnd() * drivable.length) | 0]; if (rnd() * 14 > e.width) continue;
       const s = rnd() * e.len, p = edgePoint(e, s, {}), d = Math.hypot(p.x - camPos.x, p.z - camPos.z); if (d < 110 || d > qualityRange) continue;
       const a = armOf.get(e.id); if (a && (a.hubEnd ? s > e.len - a.sMin - 6 : s < a.sMin + 6)) continue;
-      const dir = rnd() < .5 ? 1 : -1; st.active = true; st.idle = 0; st.stuck = 0; st.speed = 0; enterEdge(v, e, dir, s); const q = lanePos(st, {});
+      const dir = rnd() < .5 ? 1 : -1; st.stopUntil=0; st.lastStop=null; st.active = true; st.idle = 0; st.stuck = 0; st.speed = 0; enterEdge(v, e, dir, s); const q = lanePos(st, {});
       let clash = false; for (const o of pool) if (o !== v && o.ai.active && Math.hypot(o.mesh.position.x - q.px, o.mesh.position.z - q.pz) < 13) { clash = true; break; }
       if (clash) { st.active = false; continue; }
       st.yaw = yawFor(q.fx, q.fz); st.speed = st.vmax * .6; v.mesh.visible = true; st.turn = 1; place(v, q.px, q.pz, q.fx, q.fz); return true;
@@ -121,6 +121,7 @@ export function createTraffic({scene, graph, hub, createVehicle, surfaceHeight, 
           }
         }
         if (atHub && toEnd < 30) { want = Math.min(want, 5 + Math.max(0, toEnd - 6) * .25); const m = nodeRes.get(hubId); if (toEnd < 14 && m) for (const [o] of m) if (o !== v && o.ai.active && o.ai.mode === 'ring' && angDiff(o.ai.ringA, a.angle) < .9 && st.wait < 6) { want = 0; st.wait += dt; } }
+        if(st.stopUntil > opts.time) want=0;
         const acc = want > st.speed ? 2.6 : 7.5; st.speed += clamp(want - st.speed, -acc * dt, acc * dt); if (st.speed < .05 && want === 0) st.speed = 0;
         const ds = Math.min(st.speed * dt,stopping?distance:Infinity); st.s += st.dir * ds; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 11);
         if (st.speed < .25 && want < .3) { st.idle += dt; if (!(st.wait > 0)) st.stuck += dt; } else { st.idle = 0; st.stuck = Math.max(0, st.stuck - dt * 2); }
