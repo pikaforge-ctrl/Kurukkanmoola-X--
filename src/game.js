@@ -1,9 +1,10 @@
-import {rideUI} from './ride-ui.js'
+import {touch,installTouch,touchHint} from './touch.js?v=mobile2'
+import {rideUI} from './ride-ui.js?v=mobile2'
 import {bus as isCoach} from './seats.js'
 import {cabins} from './cabins.js'
 import {supported} from './seats.js'
-import {createDialogue} from './dialogue.js';
-const say=createDialogue();
+import {createDialogue} from './dialogue.js?v=mobile2';
+const say=createDialogue(touch);
 const busKind=kind=>['bus','ksrtc','swift','private'].includes(kind);
 import {cityView} from './city-view.js'
 import {makeNavigator} from './systems/navigation.js';
@@ -37,7 +38,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=atlas32';
+import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=mobile2';
 const worldBounds=WORLD_BOUNDS;
 import {wardrobe,outfit} from './wardrobe.js';
 import {createPerson,createVehicle,createAircraft} from './entities.js';
@@ -69,10 +70,9 @@ function startGraphics(){
  }
  throw Error('WebGL 2 unavailable')
 }
-import {touch,installTouch} from './touch.js'
 if(touch)document.documentElement.classList.add('touch')
 function ratio(q){
- if(touch && q==='low')return Math.min(devicePixelRatio,.85,510/Math.sqrt(innerWidth*innerHeight))
+ if(touch && q==='low')return Math.min(devicePixelRatio,.76,455/Math.sqrt(innerWidth*innerHeight))
  return Math.min(devicePixelRatio,q==='high'?1.5:1)
 
 }
@@ -527,7 +527,7 @@ const shop=retail({travel:passengerTravel,saveId:identity.prefix,hour:()=>time,s
 }});
 const keys=new Set();const dialogs=[...document.querySelectorAll('dialog')];
 const newCity=cityLife({scene,lift:(t,h)=>{verticalSpeed=0;stride.set(0,0);player.position.set(t.x,85.09+h,t.z);firstPerson=true},open:openDialog,close:closeDialog,toast,pay:spendMoney,balance:()=>money,audio:()=>[ambienceCtx,ambienceMaster]});
-function toast(text){$('#toast').classList.toggle('contract',/^(Accepted mission|Mission complete)/.test(text));$('#toast').textContent=text;$('#toast').hidden=false;toastUntil=performance.now()+4300;}
+function toast(text){$('#toast').classList.toggle('contract',/^(Accepted mission|Mission complete)/.test(text));$('#toast').textContent=touch?touchHint(text):text;$('#toast').hidden=false;toastUntil=performance.now()+4300;}
 const cabin=cabins({pay:spendMoney,scene,player,camera,person:createPerson,toast,world,blocked,ground:driveHeight,keys})
 const touchCabin=rideUI({press:code=>window.dispatchEvent(new KeyboardEvent('keydown',{code})),release:code=>window.dispatchEvent(new KeyboardEvent('keyup',{code}))})
 function nearCabin(){
@@ -841,10 +841,15 @@ function updateLights(dt){
  sun.intensity=night?.12:weatherFactor*(1.3+day*2.3);sun.color.set(night?'#89b3df':day<.3?'#ffb673':'#ffdfac');ambient.intensity=night?.3:.35+weatherFactor*.4;renderer.toneMappingExposure=night?.9:1.0;
  scene.environmentIntensity=night?.12:weatherFactor*.65;
  const pos=activePosition();sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
- world.update(elapsed,pos,quality,journey.now());newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
+ const mobileStreet=touch&&quality==='low'&&started&&!drivingPlane&&!metro.state.active&&!interiors.active
+ world.update(elapsed,pos,quality,journey.now(),mobileStreet);newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
  depot?.draw(elapsed,pos,night,rain.visible);
  world.atmosphere.update(.016,elapsed,activePosition(),day,atmosphere);world.setNight(world.atmosphere.night);M.lamp.emissiveIntensity=night?2:.5;
- cityView(camera,scene.fog,pos,quality,!started||drivingPlane||metro.state.active||interiors.active);
+ if(!mobileStreet)cityView(camera,scene.fog,pos,quality,!started||drivingPlane||metro.state.active||interiors.active);
+ if(mobileStreet){
+  if(camera.far!==330){camera.far=330;camera.updateProjectionMatrix()}
+  scene.fog.density=Math.max(scene.fog.density,.005)
+ }
  signals(pos,elapsed);
  headlights(night||atmosphere==='rain',driving,[...world.traffic,...world.parking.fleet,combat.patrol].filter(Boolean),pos);
  if(rain.visible&&!paused){rain.position.set(pos.x,terrainHeight(pos.x,pos.z)+35,pos.z);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n+1]-=dt*25;rainPositions[n+4]-=dt*25;if(rainPositions[n+1]<0){rainPositions[n+1]=45;rainPositions[n+4]=44.2;}}rainGeo.attributes.position.needsUpdate=true;}
@@ -1011,7 +1016,7 @@ function updateMission(){
   if(manualWaypoint&&waypoint&&landmarks.includes(waypoint)&&Math.hypot(waypoint.x-p.x,waypoint.z-p.z)<15){manualWaypoint=false;waypoint=missionBoard;}
   $('#mission small').textContent='MISSIONS · '+missionCompleted.size+' / '+missions.length+' COMPLETE';
   $('#missionTitle').textContent=next.title;
-  $('#missionText').textContent='Go to the Mission Board and press F to accept this contract. Reward: ₹'+next.reward+'.';
+  $('#missionText').textContent=(touch?'At the Mission Board, tap Use. Reward ₹':'Go to the Mission Board and press F to accept this contract. Reward: ₹')+next.reward+'.';
  }else{
   missionIndex=missions.length;missionWaypointRef=null;missionStepKey='complete';if(!manualWaypoint)waypoint=null;
   $('#mission small').textContent='ALL CONTRACTS COMPLETE';
@@ -1154,6 +1159,7 @@ function updateCamera(dt){
  const dir=desired.clone().sub(look),dist=dir.length();ray.set(look,dir.normalize());ray.far=dist;let closest=dist;{const dn=dir.clone().normalize(),t=world.collision.rayDistance(look.x,look.y,look.z,dn.x,dn.y,dn.z,dist,.5,['building','wall']);if(t<closest)closest=t-.35;}desired.copy(look).addScaledVector(dir,Math.max(1,closest));desired.y=Math.max(terrainHeight(desired.x,desired.z)+.6,desired.y);camera.position.lerp(desired,1-Math.exp(-7*dt));camera.lookAt(look);
 }
 let uiTimer=0;
+let nextMapDraw=0
 function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  const {health,wanted,flash}=combat.state;
  $('#energy b').textContent=Math.ceil(stamina)+'%'
@@ -1163,9 +1169,9 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  $('#lifeValue').textContent=health+'%';
  $('#lifeFill').style.width=health+'%';
  $('#lifeFill').style.background=health<=30?'#ff6559':'#67dbac';
- $('#alertState').textContent=wanted?'POLICE '+ '★'.repeat(Math.ceil(wanted/35))+' · '+Math.ceil(wanted)+'s':' ';if(estate.life?.fine)$('#alertState').textContent+=' Fine ₹'+estate.life.fine+' · L';
+ $('#alertState').textContent=wanted?'POLICE '+ '★'.repeat(Math.ceil(wanted/35))+' · '+Math.ceil(wanted)+'s':' ';if(estate.life?.fine)$('#alertState').textContent+=' Fine ₹'+estate.life.fine+(touch?' · More → District':' · L');
  $('#damage').style.opacity=flash;
- const p=activePosition();$('#speed').textContent=Math.round(currentSpeed*3.6);$('#travelMode').textContent=driving?driving.spec.name:'ON FOOT';$('#district').textContent=nearestRoad(p.x,p.z).road.name;const angle=((orbit*180/Math.PI)%360+360)%360;$('#heading').textContent=['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8];drawMap($('#minimap'));if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
+ const p=activePosition();$('#speed').textContent=Math.round(currentSpeed*3.6);$('#travelMode').textContent=driving?driving.spec.name:'ON FOOT';$('#district').textContent=nearestRoad(p.x,p.z).road.name;const angle=((orbit*180/Math.PI)%360+360)%360;$('#heading').textContent=['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8];if(!touch||elapsed>=nextMapDraw){drawMap($('#minimap'));nextMapDraw=elapsed+.28}if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
  const nearPlane=driving||drivingPlane?null:nearestPlane(),near=driving||drivingPlane?null:nearestVehicle(),npc=!driving&&!drivingPlane&&world.npcs.find(n=>n.mesh.visible&&n.active!==false&&n.mesh.position.distanceTo(player.position)<3.5),jobSite=!driving&&!drivingPlane?nearestJobSite():null;
  const jobText=job&&job.kind==='counter'&&customerWaiting&&jobSite===job.site?'<kbd>F</kbd> Serve customer (+₹'+job.pay+')':jobSite?(job&&job.site===jobSite?'<kbd>F</kbd> Clock out ('+job.role+')':'<kbd>F</kbd> Work here — '+jobSite.role):'';
  const boardMission=activeMission(),availableMission=nextMission(),boardPrompt=missionBoardNearby()?(boardMission?'<kbd>F</kbd> Clock out of '+boardMission.title:availableMission?'<kbd>F</kbd> Accept '+availableMission.title+' · ₹'+availableMission.reward:'All mission contracts complete'):'';
@@ -1175,7 +1181,8 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  const lot=driving&&world.parking.area(p.x,p.z);
  const parkingPrompt=lot?(world.parking.spot(driving)?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Park and exit · '+lot.lot.s.name:'Brake to park'):'Park within a teal bay · Gold bays for KMMR'):'';
  const local=!driving&&!drivingPlane&&depot?.context(player.position);const text=(!driving&&!drivingPlane&&newCity.prompt(player.position))||(local&&("F · "+local.title))||(!driving&&!drivingPlane&&shop.prompt())||parkingPrompt||railPrompt||boardPrompt||teaPrompt||jobText||(drivingPlane?(planeSpeed<5&&startupPlane.position.y<=terrainHeight(startupPlane.position.x,startupPlane.position.z)+2.5?'<kbd>E</kbd> Exit plane · <kbd>W</kbd> Throttle · <kbd>Space</kbd> Climb · <kbd>Ctrl</kbd> Descend':'Land and slow to exit'):driving?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Exit vehicle':''):nearPlane?'<kbd>E</kbd> Fly Mugeena':near?(near.ai?.service?near.ai.service+' · on duty':near.ai&&near.ai.active?'<kbd>E</kbd> Steal the '+near.spec.name+' from its driver':'<kbd>E</kbd> Drive '+near.spec.name):npc?'<kbd>F</kbd> Talk to '+npc.name:'');const display=cabin.active?cabin.prompt():[text,(supported(driving)||nearCabin())?'<kbd>Z</kbd> Cabin':''].filter(Boolean).join(' · ')
- $('#prompt').hidden=!display;$('#prompt').innerHTML=display
+ $('#prompt').hidden=!display;const hint=touch?touchHint(display,drivingPlane?'plane':driving||passenger||cabin.riding?'drive':'walk'):display
+ if($('#prompt').innerHTML!==hint)$('#prompt').innerHTML=hint
  touchCabin(!started||paused?'':cabin.active?(cabin.riding?(isCoach(cabin.vehicle)?'bus':'car'):'driver'):(supported(driving)||nearCabin())?'near':'')
  if(cabin.riding){$('#travelMode').textContent='PASSENGER';$('#speed').textContent=Math.round(Math.abs(cabin.vehicle.ai?.speed||cabin.vehicle.speed||0)*3.6)}
  $('#jobRole').textContent=shop.role||(job?job.role:activeMission()?'Mission Contract':'Unemployed');$('#jobMoney').textContent='₹'+money;

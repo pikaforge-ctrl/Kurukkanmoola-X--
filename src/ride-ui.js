@@ -1,6 +1,7 @@
 export function rideUI({press,release}){
  const root=document.createElement('div')
  root.style.cssText='position:fixed;right:10px;bottom:18%;z-index:90;max-width:min(340px,89vw);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;pointer-events:none'
+ root.id='ridePad'
  document.body.append(root)
  const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
  let last=''

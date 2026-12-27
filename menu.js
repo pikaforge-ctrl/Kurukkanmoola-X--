@@ -1,3 +1,6 @@
+if(matchMedia('(any-pointer: coarse)').matches){
+ document.querySelector('#trip aside').lastChild.textContent='Drag the left stick farther to run. Swipe the scene to look around.'
+}
 import {key,outfit,fields} from './src/look.js'
 const el=id=>document.getElementById(id)
 const play=el('play'),trip=el('trip'),music=el('gameMusic'),gender=el('genderSelect'),name=el('playerName')
@@ -94,7 +97,7 @@ try{
     music.play().catch(console.warn)
     try{
       await window.loadingStep(5)
-      const game=await import('./src/game.js?v=journey')
+      const game=await import('./src/game.js?v=mobile2')
       await window.loadingStep(92)
       await game.enterWorld()
       trip.hidden=true
