@@ -36,7 +36,7 @@ export function terminal(scene,world,toast,pay){
   for(let k=0;k<3;k++){let a=k*2*Math.PI/3;B(.5*Math.cos(a),0,-.5*Math.sin(a),.88,.06,.16,M.black,g).rotation.y=a;}
  }
  B(0,4.94,-7.62,13,1.9,.18,M.wood);
- label(0,4.94,-7.51,12.75,1.76,'കുറുക്കൻമൂല ബസ് സ്റ്റാൻഡ്\nKURUKKANMOOLX BUS STAND','#103c42');
+ label(0,4.94,-7.51,12.75,1.76,'കുറുക്കൻമൂല ബസ് സ്റ്റാൻഡ്\nKURUKKANMOOLA BUS STAND','#103c42');
  for(let i of [-1,1]){
   beam(root,[0,7.9,-7.5],[i*7,5.76,-7.5],.15,M.wood);
   B(i*3.5,6.85,-8.65,7.45,.18,2.8,M.roof).rotation.z=-i*.30;
