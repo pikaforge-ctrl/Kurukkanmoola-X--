@@ -42,7 +42,7 @@ test('stopped bus boards waiting passengers in sequence',()=>{
  const b={x:0,z:6,roadX:0,roadZ:0,edge:1,rot:0}
  const people=[person(0,3,'waiter'),person(0,4,'waiter')]
  for(const p of people)p.stop=b
- const bus=person(0,0);bus.kind='bus';bus.ai={active:true,e:{id:1},fx:1,fz:0,speed:0}
+ const bus=person(0,0);bus.kind='bus';bus.length=10;bus.spec={width:2.5};bus.ai={active:true,e:{id:1},fx:1,fz:0,speed:0}
  const v=make(people,[b],[bus])
  for(let i=0;i<100;i++)v.update(.05,at,1+i*.05,{})
  assert.ok(people[0].aboard<people[1].aboard)

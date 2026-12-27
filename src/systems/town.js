@@ -197,7 +197,10 @@ export function buildTown(ctx) {
     return rec;
   };
   shopJob('meat', 660, -95, 'meat', 'meatstall', 'Meat Cutter', 'jc_meat', 55); shopJob('fish', 560, 265, 'fish', 'kadal', 'Fish Seller', 'jc_fish', 50); shopJob('store', 300, -190, 'grocery', 'kuttettan', 'Shop Owner', 'jc_store', 40);
-  for (const [x, z, small] of [[650, -815, false], [-850, -745, false], [-1050, 580, false], [-3250, 2200, true], [1900, 700, true], [-1850, -2050, true]]) placeNear('temple', PLAN.temple(small), x, z, {search: 200, step: 22, o: {valid: {ignore: 'all'}}});
+  for (const [x, z, small, key] of [[650, -815, false,'subrahmanya'], [-850, -745, false,'vellat'], [-1050, 580, false,'santhimangalam'], [-3250, 2200, true], [1900, 700, true], [-1850, -2050, true]]) {
+    const temple=placeNear('temple', PLAN.temple(small), x, z, {search: 200, step: 22, o: {valid: {ignore: 'all'}}});
+    if(key&&temple)landmarkRecs[key]=temple;
+  }
   const religious = [];
   const placeRel = (type, count, rMin, rMax, plan) => { for (let n = 0, done = 0; n < 60 && done < count; n++) { const a = R() * Math.PI * 2, r = R.range(rMin, rMax), x = Math.cos(a) * r * 1.15, z = Math.sin(a) * r * .9; if (religious.some(p => Math.hypot(p.x - x, p.z - z) < 220)) continue; const rec = placeNear(type, plan(), x, z, {search: 90}); if (rec) { done++; religious.push(rec); } } };
   placeRel('church', 3, 380, 1000, PLAN.church); placeRel('mosque', 2, 380, 1000, PLAN.mosque); placeRel('temple', 3, 500, 1100, () => PLAN.temple(true));

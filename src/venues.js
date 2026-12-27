@@ -30,7 +30,7 @@ export function venues({travel,saveId,world,scene,box,sign,person,p,hour,bank,go
  }))
  let storage
  try{storage=globalThis.localStorage}catch{}
- const life=households(all,world.npcLife.walkers,pupils,'kx-town-work-v2-'+(saveId||'guest'),storage)
+ const life=households(all,world.npcLife?.walkers??[],pupils,'kx-town-work-v2-'+(saveId||'guest'),storage)
  const sim=society({life,pupils,all,storage,key:'kx-town-life-v5-'+(saveId||'guest'),hour,notify:toast})
  const panel=societyPanel({sim,life,all,page,btn,toast,mark,travel})
  world.society=sim
@@ -60,7 +60,7 @@ export function venues({travel,saveId,world,scene,box,sign,person,p,hour,bank,go
   if(clock<scan)return
   scan=clock+.5
   services.update(hour())
-  for(const n of world.npcLife.walkers){
+  for(const n of world.npcLife?.walkers??[]){
    if(n.aboard)continue
    const duty=n.societyState?.care||n.workplace&&hour()>=8&&hour()<16
    if(duty&&!n.reaction&&!n.aboard&&!n.task){

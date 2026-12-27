@@ -8,7 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials as M,mat,mesh,box,cylinder,sphere,beam,sign,roof,random,range} from './materials.js';
 import {createVehicle,createPerson,createBoat,vehicleTypes} from './entities.js';
 import {buildLandscape} from './landscape.js';
-import {WORLD_WIDTH,WORLD_HEIGHT,WORLD_BOUNDS,PLAYER_SPAWN,landmarks,roads,roadChains,townKeepClear,nearestRoad,isWater,terrainHeight,surfaceHeight,waterLevelAt,inFallsArena,waterInfo,islands,watercourses,lakes,forestZone} from './world-layout.js';
+import {alignLandmarks,WORLD_WIDTH,WORLD_HEIGHT,WORLD_BOUNDS,PLAYER_SPAWN,landmarks,roads,roadChains,townKeepClear,nearestRoad,isWater,terrainHeight,surfaceHeight,waterLevelAt,inFallsArena,waterInfo,islands,watercourses,lakes,forestZone} from './world-layout.js';
 import {mulberry32} from './kit/util.js';
 import {Batcher} from './kit/batcher.js';
 import {Kit} from './kit/kit.js';
@@ -59,7 +59,7 @@ export function createWorld(scene,{assets,renderer}={}){
   buildCity(K,collision);
   scene.userData.mahadeva=createMahadeva(scene,collision);
   const roadside=buildRoadside({B,K,graph,roads:roadVis,buildings:bk,collision,M,field,lights});lap('roadside');
-  const town=buildTown({B,K,bk,graph,roads:roadVis,roadside,collision,field,assets,W,lights});bLights.afterTown(town);K.lights=null;lap('town');
+  const town=buildTown({B,K,bk,graph,roads:roadVis,roadside,collision,field,assets,W,lights});alignLandmarks(landmarks,town.landmarkRecs);bLights.afterTown(town);K.lights=null;lap('town');
   const {PLAN,placeNear}=town;
 
   /* ---- legacy landmarks kept as they were ---- */

@@ -41,3 +41,15 @@ test('poles, lamps and shelters keep off the carriageway', () => {
   const bad = w.roadside.poles.filter(p => field.clearance(p.x, p.z) < .3).length + w.roadside.busStops.filter(s => field.clearance(s.x, s.z) < .5).length;
   assert.equal(bad, 0);
 });
+
+test('named town map pins lead to clear positions by the correct doors',()=>{
+ const pins=L.landmarks.filter(p=>p.building).map(p=>({...p}));
+ L.alignLandmarks(pins,town.landmarkRecs);
+ assert.equal(pins.length,7);
+ for(const pin of pins){
+  const {door}=town.landmarkRecs[pin.building];
+  assert.ok(Math.hypot(pin.x-door.x,pin.z-door.z)<2,pin.name);
+  assert.ok(!collision.circleHits(pin.x,pin.z,.4),pin.name);
+  assert.ok(!L.isWater(pin.x,pin.z),pin.name);
+ }
+});

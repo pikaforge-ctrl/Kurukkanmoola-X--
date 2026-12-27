@@ -12,8 +12,8 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
  const save=()=>{if(ctx.village)return ctx.village.save();try{localStorage.setItem(key,JSON.stringify(records))}catch{}}
  const line=(p,s)=>{if(now>=nextLine&&distance(pos(p),player)<22){ctx.toast?.(p.profile.name+' · '+s);nextLine=now+4}}
  const shelters=busStops.map(s=>({...s,x:s.x+2*Math.sin(s.rot),z:s.z+2*Math.cos(s.rot)}))
- const homes=town.placed.filter(r=>['villa','traditionalHouse','hut'].includes(r.type))
- const workplaces=town.placed.filter(r=>['shopHouse','workshop','hotel','supermarket'].includes(r.type))
+ const homes=(town.placed??[]).filter(r=>['villa','traditionalHouse','hut'].includes(r.type))
+ const workplaces=(town.placed??[]).filter(r=>['shopHouse','workshop','hotel','supermarket'].includes(r.type))
  for(const [i,p] of people.entries()){
   const family=Math.floor(i/3), name=pick(names[+!!p.female].split(' '),i)+' '+pick(houses,family)
   const seeking=p.archetype==='walker'&&i%5===0&&p.role!=='student'

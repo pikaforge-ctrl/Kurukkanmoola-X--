@@ -38,6 +38,22 @@ export const vehicleTypes=[
  {id:'goodsauto',name:'Goods auto',color:'#d5a329',length:3.3,width:1.55,max:17}
 ];
 function rounded(parent,w,h,d,x,y,z,material,r=.08){return mesh(new RoundedBoxGeometry(w,h,d,2,r),material,parent,x,y,z);}
+function cycleWheel(parent,z,r,cycle){
+ const group=new THREE.Group();parent.add(group);group.position.set(0,r,z);
+ const tire=cycle?.024:.063,rim=r-2*tire;
+ for(const [radius,tube,material] of [[r-tire,tire,M.rubber],[rim,.012,M.steel]]){
+  const ring=mesh(new THREE.TorusGeometry(radius,tube,8,36),material,group);
+  ring.rotation.y=Math.PI/2;
+ }
+ const hub=mesh(new THREE.CylinderGeometry(.038,.038,.145,12),M.steel,group);
+ hub.rotation.z=Math.PI/2;
+ const count=cycle?24:8;
+ for(let i=0;i<count;i++){
+  const a=i*2*Math.PI/count;
+  beam(group,[(i%2?1:-1)*.048,0,0],[0,Math.cos(a)*rim,Math.sin(a)*rim],cycle?.003:.014,M.steel);
+ }
+ return group;
+}
 function wheel(parent,x,z,r=.34,width=.22){const g=new THREE.Group();g.position.set(x,r,z);parent.add(g);const t=mesh(new THREE.CylinderGeometry(r,r,width,20),M.rubber,g);t.rotation.z=Math.PI/2;const rim=mesh(new THREE.CylinderGeometry(r*.59,r*.59,width+.018,16),M.steel,g);rim.rotation.z=Math.PI/2;for(let i=0;i<6;i++){const a=i*Math.PI/3;beam(g,[-width*.55,Math.sin(a)*r*.15,Math.cos(a)*r*.15],[-width*.55,Math.sin(a)*r*.54,Math.cos(a)*r*.54],.014,M.black);beam(g,[width*.55,Math.sin(a)*r*.15,Math.cos(a)*r*.15],[width*.55,Math.sin(a)*r*.54,Math.cos(a)*r*.54],.014,M.black);}return g;}
 function quad(parent,points,material){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();material.side=THREE.DoubleSide;return mesh(geo,material,parent);}
 function sculptedCar(parent,spec,paint){
@@ -65,7 +81,7 @@ export function createVehicle(type='hatch',color){
  const paint=new THREE.MeshStandardMaterial({color:color||spec.color,metalness:.22,roughness:.32});
  const {length:L,width:W}=spec,wheels=[];const bus=['swift','private'].includes(type),lorry=['truck','mini','load','tanker','garbage'].includes(type),two=['bike','sport','scooter','moped','bicycle'].includes(type),auto=['auto','goodsauto'].includes(type);
  if(type==='bike'){mountEmber(visual,wheels);}else if(two){
-  const r=type==='bicycle'?.34:.29;wheels.push(wheel(visual,0,-L*.36,r,.1),wheel(visual,0,L*.36,r,.13));
+  const r=type==='bicycle'?.34:.29;wheels.push(cycleWheel(visual,-L*.36,r,type==='bicycle'),cycleWheel(visual,L*.36,r,type==='bicycle'));
   beam(visual,[0,.34,-L*.36],[0,.93,-L*.2],.035,M.steel);beam(visual,[0,.34,L*.36],[0,.68,0],.035,paint);beam(visual,[0,.68,0],[0,.34,-L*.36],.035,paint);beam(visual,[0,.68,0],[0,.85,L*.12],.035,paint);beam(visual,[0,.85,L*.12],[0,.34,L*.36],.03,M.steel);
   box(visual,.66,.04,.08,0,.285,.02,M.black);rounded(visual,.36,.11,type==="bike"?.88:.65,0,.88,L*.12+(type==="bike"?.10:0),M.rubber,.04);beam(visual,[0,.92,-L*.2],[0,1.1,-L*.24],.03,M.steel);beam(visual,[-.34,1.1,-L*.24],[.34,1.1,-L*.24],.025,M.black);
   if(type!=='bicycle'){sphere(visual,0,.71,-.16,.24,.2,.33,paint);rounded(visual,.3,.32,.34,0,.4,.04,M.steel,.03);beam(visual,[.22,.32,.02],[.22,.29,.7],.06,M.steel);sphere(visual,0,.96,-.53,.11,.11,.04,M.lamp);}

@@ -1,3 +1,4 @@
+import {seat as driverSeat,TWO_WHEELERS} from './systems/riders.js';
 import {touch,installTouch,touchHint} from './touch.js?v=mobile2'
 import {rideUI} from './ride-ui.js?v=mobile2'
 import {bus as isCoach} from './seats.js'
@@ -239,6 +240,10 @@ function renderRemotePlayers(list){
    remoteMesh.position.set(Number(vehicleState.x)||x,Number.isFinite(Number(vehicleState.y))?Number(vehicleState.y):terrainHeight(x,z),Number(vehicleState.z)||z);
    remoteMesh.rotation.y=Number(vehicleState.yaw)||0;g.visible=false;
    const remote=g.userData.vehicleObject;
+   if(remote.visual&&remote.driverLook!==appearanceKey){
+    remote.driver?.removeFromParent();remote.driver=seatedDriver(remote,g.userData.character.mesh);
+    remote.visual.add(remote.driver);remote.driverLook=appearanceKey;
+   }
    if(vehicleState.open){
     if(remote.remoteId&&remoteMesh.position.distanceTo(prior)<48){
      remote.goal=remoteMesh.position.clone();remote.goalYaw=remoteMesh.rotation.y
@@ -306,17 +311,61 @@ const travellerLooks={male:outfit('male'),female:outfit('female')};
 function appearance(){return {traveller:character,outfit:travellerLooks[character]}}
 await window.loadingStep?.(72);
 const world=createWorld(scene,{assets:kitAssets,renderer}),metro=createMetroInterior(scene,world.railway,createPerson),journey=createMetroJourney(world.railway),interiors=world.interiors,characters={male:createPerson('traveller',false,travellerLooks.male),female:createPerson('traveller',true,travellerLooks.female)};
-// Your own character (same clothes and look) posed on the bicycle saddle, hands on the bars, feet at the pedals.
-function seatedCyclist(){
- const m=characters[character].mesh.clone(true),lean=.35,hip=.93;
- m.position.set(0,.07,.222);m.rotation.set(0,0,0);m.scale.copy(characters[character].mesh.scale);m.visible=true;m.userData.rider=true;
+// Clone the selected rig so riding never mutates its walking or wardrobe pose.
+function seatedDriver(v,source=characters[character].mesh){
+ const m=source.clone(true),two=TWO_WHEELERS.includes(v.kind);
+ const cycle=v.kind==='bicycle',scooter=['scooter','moped'].includes(v.kind);
+ const c=two?{x:0,hipY:v.kind==='bike'?.94:1,hipZ:cycle?.222:v.length*.12}:driverSeat(v.kind,v.spec);
+ const lean=v.kind==='bike'?.55:cycle?.35:v.kind==='sport'?.38:scooter?.1:two?.22:.08;
+ const hip=.93;
+ const compact=!two&&!c.open&&!c.tall&&c.hipY<.9;
+ if(compact)m.scale.multiplyScalar(.89);
+ m.position.set(c.x,c.hipY-hip*m.scale.y,c.hipZ);
+ m.rotation.set(0,0,0);m.visible=true;m.userData.rider=true;
  poseRider(m,false);
  const body=m.children[0];body.position.set(0,hip-hip*Math.cos(lean),hip*Math.sin(lean));body.rotation.set(-lean,0,0);
  const wrap=m.getObjectByName('mundu');if(wrap)wrap.visible=false;
- for(let i=0;i<2;i++){const side=i?1:-1,leg=m.getObjectByName('metro-leg'+i),arm=m.getObjectByName('metro-arm'+i),
-  knee=leg.children.find(c=>c.isGroup),elbow=arm.children.find(c=>c.isGroup);
-  leg.visible=true;leg.rotation.set(.95+lean,0,0);knee.rotation.set(-1.25,0,0);arm.rotation.set(.9+lean,0,side*.18);elbow.rotation.set(.15,0,0);}
+ for(let i=0;i<2;i++){
+  const side=i?1:-1,leg=m.getObjectByName('metro-leg'+i),arm=m.getObjectByName('metro-arm'+i);
+  const knee=leg.children.find(c=>c.isGroup),elbow=arm.children.find(c=>c.isGroup);
+  if(wrap)for(const part of [...leg.children,...knee.children])if(part.isMesh)part.visible=true;
+  leg.visible=true;leg.rotation.set((cycle?.95:two?1.11:1.49)+lean,0,two?side*.31:0);
+  if(!two){knee.scale.y=.76;knee.scale.z=.9;}
+  knee.rotation.set(cycle?-1.25:scooter?-1.38:two?-1.92:-.88,0,0);
+  arm.rotation.set((cycle?.83:v.kind==='bike'?.67:two?.56:.86)+lean,0,two?side*.18:-side*.09);
+  elbow.rotation.set(cycle?.16:v.kind==='bike'?.36:two?.54:.62,0,0);
+ }
  return m;
+}
+// Only nearby vehicles need an articulated face, hands and clothing.
+const trafficLooks=new Map();
+function detailDriver(v,distance){
+ if(!v.driver||v.playerRider||!v.visual)return;
+ const close=distance<(v.driver.detail?.visible?34:28);
+ if(close&&!v.driver.detail){
+  const low=v.driver,group=new THREE.Group();
+  const uniform=['auto','goodsauto','bus','swift','private','taxi'].includes(v.kind);
+  const variant=uniform?0:1+(v.ai?.slot??0)%4;
+  if(!trafficLooks.has(variant)){
+   const top=['#b48b56','#36604c','#895038','#475e8d','#a0363c'][variant];
+   trafficLooks.set(variant,createPerson(uniform?'driver':'resident',variant===3,{color:top}).mesh);
+  }
+  const detail=seatedDriver(v,trafficLooks.get(variant));
+  if(TWO_WHEELERS.includes(v.kind)&&v.kind!=='bicycle'){
+   const shell=new THREE.Mesh(new THREE.SphereGeometry(1,18,10,0,Math.PI*2,0,1.72),M.black);
+   shell.scale.set(.167,.148,.157);shell.position.set(0,1.70,0);
+   shell.rotation.x=v.kind==='bike'?.5:.22;
+   detail.children[0].add(shell);
+  }
+  group.add(low,detail);group.detail=detail;group.low=low;v.driver=group;v.visual.add(group);
+ }
+ if(v.driver.detail){
+  const {low,detail}=v.driver;
+  detail.visible=close;
+  const start=low.userData.passengerStart;
+  low.visible=!close||!!start;
+  if(start)low.geometry.setDrawRange(close?start:0,Infinity);
+ }
 }
 const depot=terminal(scene,world,toast,spendMoney);
 // Fare marker for taxi/bus jobs: a floating gold ring over the current pickup
@@ -544,7 +593,7 @@ function nearCabin(){
  return best
 }
 function activePosition(){return drivingPlane?startupPlane.position:driving?driving.mesh.position:player.position;}
-function syncPause(){touchCabin('');paused=!!document.getElementById('touchMenu')?.open||!started||dialogs.some(d=>d.open)||document.hidden;keys.clear();}
+function syncPause(){dragging=false;touchCabin('');paused=!!document.getElementById('touchMenu')?.open||!started||dialogs.some(d=>d.open)||document.hidden;keys.clear();}
 function openDialog(id){const d=$('#'+id);if(!d.open)d.showModal();syncPause();}
 function closeDialog(id){$('#'+id).close();syncPause();}
 for(const d of dialogs){d.addEventListener('close',syncPause);d.addEventListener('cancel',()=>setTimeout(syncPause));}
@@ -555,8 +604,8 @@ $('#reset').onclick=()=>{cabin.reset();shop.exit();combat.reset();if(drivingPlan
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
 const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
 const places=[...landmarks,...elephantBanks,...world.parking.lots.map(l=>({name:'P · '+l.s.name,x:l.center.x,z:l.center.z})),...world.railway.stations.filter(s=>s.entrance).map(s=>({name:'Rail · '+s.name,x:s.entrance.x,z:s.entrance.z}))];
-if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoolx Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
-world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
+if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoola Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};manualWaypoint=true;closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
+world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};manualWaypoint=true;closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
 function driveHeight(x,z){return Math.max(terrainHeight(x,z),world.parking.bridgeHeight(x,z));}
 function blocked(x,z,r=.32,ignoreVehicle=null){
  if(!driving&&!drivingPlane&&towerWall(player.position,x,z))return true;
@@ -778,7 +827,7 @@ function enterExit(){
    else if(v.kind==='auto')say('auto');
    else if(busKind(v.kind))say('bus');
    driving=v;gameSfx.door(v.kind);syncJeepEngine();act('Enter',.42);player.visible=false;v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
-   if(!player.visible&&!v.driver&&v.visual){v.driver=v.kind==='bicycle'?seatedCyclist():world.createRider(v.kind,v.spec,Math.random,true);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
+   if(!player.visible&&!v.driver&&v.visual){v.driver=seatedDriver(v);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
    toast(hijacked?'You hijacked the '+v.spec.name+'! The driver bails out.':v.spec.name+' · W/S accelerate & reverse · Space brakes'+(v.kind==='bicycle'?' · N bell':' · N horn'));
  }
 }
@@ -802,7 +851,7 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyY'&&!shop.active&&!interiors.active&&!metro.state.active){shop.directory();return}
  if(k==='KeyI'){shop.inventory();return}
  if(k==='KeyG'&&!driving&&!drivingPlane){openDialog('gestures');return}
- if(k==='KeyR'&&driving&&Math.abs(driving.speed)<1){driving.fuel=100;toast('Tank filled');return}
+ if(k==='KeyR'&&driving&&driving.kind!=='bicycle'&&Math.abs(driving.speed)<1){driving.fuel=100;toast('Tank filled');return}
  if(k==='KeyP'){phone.open();say('phone');return}if(k==='KeyL'){localLife.open();return}keys.add(k);
  if((k==='KeyJ'||k==='KeyK')&&canFight()&&!atSite(player.position)?.grand)combat.attack(k==='KeyJ'?'punch':'kick');
  if(k==='KeyE')enterExit();if(k==='KeyB'&&!shop.active&&!document.body.dataset.voice)shop.navigate();if(k==='KeyF'&&!shop.active)interact();if(k==='KeyM')openDialog('fullMap');if(k==='KeyV')openDialog('garage');if(k==='KeyH')document.body.classList.toggle('hide-hud');if(k==='KeyT'){const list=['sun','cloud','rain','night'];setWeather(list[(list.indexOf(atmosphere)+1)%4]);}if(k==='KeyC'){firstPerson=!firstPerson;toast(firstPerson?'First-person camera':'Third-person camera');}
@@ -894,10 +943,11 @@ function updatePlayer(dt){
  if(driving){
   stamina=Math.min(100,stamina+dt*12)
   const v=driving
-  v.fuel=Math.max(0,(v.fuel??100)-Math.abs(v.speed)*dt*.006)
+  const pedaling=v.kind==='bicycle';
+  if(!pedaling)v.fuel=Math.max(0,(v.fuel??100)-Math.abs(v.speed)*dt*.006)
   if(gesture==='Enter'){
    const t=elapsed-since
-   player.visible=t<span&&!firstPerson
+   player.visible=t<span&&!firstPerson; if(v.playerRider)v.driver.visible=!player.visible
    if(player.visible){
     const person=characters[character];person.animate(0,elapsed);pose(person,'Enter',t)
     player.position.copy(v.mesh.position).addScaledVector(new THREE.Vector3(Math.cos(v.mesh.rotation.y),0,-Math.sin(v.mesh.rotation.y)),(1-t/span)*(v.spec.width/2+.55))
@@ -906,7 +956,7 @@ function updatePlayer(dt){
    }
    gesture=''
   }
-  const state={speed:v.speed,steer:v.steer,yaw:v.mesh.rotation.y,wheelbase:v.spec.wheelbase??v.length*.62};const before=v.mesh.rotation.y;const delta=driveStep(state,{forward:forward&&v.fuel>0,backward:backward&&v.fuel>0,left,right,brake:!v.fuel||keys.has('Space')},dt,v.spec.max);v.mesh.rotation.y=state.yaw;
+  const state={speed:v.speed,steer:v.steer,yaw:v.mesh.rotation.y,wheelbase:v.spec.wheelbase??v.length*.62};const before=v.mesh.rotation.y;const delta=driveStep(state,{forward:forward&&(pedaling||v.fuel>0),backward:backward&&(pedaling||v.fuel>0),left,right,brake:(!pedaling&&!v.fuel)||keys.has('Space')},dt,v.spec.max);v.mesh.rotation.y=state.yaw;
   if(vehicleBlocked(v.mesh.position.x,v.mesh.position.z,v))v.mesh.rotation.y=before;
   const startX=v.mesh.position.x,startZ=v.mesh.position.z;
   const hit=moveWithCollision(v.mesh.position,delta.dx,delta.dz,(x,z)=>vehicleBlocked(x,z,v));if(hit&&Math.abs(state.speed)>13){world.npcLife.incident("crash",v.mesh.position);say(v.kind==='auto'?'autoCrash':'crash',3);combat.state.health=Math.max(1,combat.state.health-18);combat.state.flash=.35;toast('Collision · −18 HP')}v.speed=hit?state.speed*.25:state.speed;v.steer=state.steer;currentSpeed=Math.abs(v.speed);
@@ -954,6 +1004,7 @@ function updateTraffic(dt){
  const day=Math.max(0,Math.sin((time-6)/12*Math.PI));
  if(combat.patrol?.mesh.visible)obstacles.push({...combat.patrol.mesh.position,r:2.4});
  world.trafficSys.update(dt,ap,obstacles,{quality,time:elapsed,rain:atmosphere==='rain',night:day<.05});
+ for(const v of world.traffic)if(v.ai.active&&v.mesh.visible)detailDriver(v,v.mesh.position.distanceTo(ap));
  world.npcLife.update(dt,ap,elapsed,{hour:time,rain:atmosphere==="rain",driving,toast,village,prefix:identity.prefix});
  combat.update(dt,canFight());
  updateDialogue(dt);
@@ -1165,7 +1216,7 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  $('#energy b').textContent=Math.ceil(stamina)+'%'
  $('#bar div').style.width=stamina+'%'
  const speedKmh=Math.abs(driving?.speed||0)*3.6
- $('#driveInfo').textContent=driving?'GEAR '+(speedKmh<1?'N':driving.speed<0?'R':Math.min(6,1+Math.floor(speedKmh/22)))+'  ·  FUEL '+Math.ceil(driving.fuel??100)+'%  ·  R to fill at rest':''
+ $('#driveInfo').textContent=driving?.kind==='bicycle'?'BICYCLE · N bell':driving?'GEAR '+(speedKmh<1?'N':driving.speed<0?'R':Math.min(6,1+Math.floor(speedKmh/22)))+'  ·  FUEL '+Math.ceil(driving.fuel??100)+'%  ·  R to fill at rest':''
  $('#lifeValue').textContent=health+'%';
  $('#lifeFill').style.width=health+'%';
  $('#lifeFill').style.background=health<=30?'#ff6559':'#67dbac';

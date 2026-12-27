@@ -14,19 +14,19 @@ export const landmarks=[
  {name:'Kannadikal Rubber Estate',x:1194,z:1750,kind:'farm',description:'1 km rubber plantation with smoke house and tapping path'},
  {name:'Kannadikal Dam',x:1600,z:2240,kind:'dam',description:'Large reservoir, spillway and dam road'},
  {name:'Eco Park',x:2600,z:2100,kind:'park',description:'Green recreation zone beside the reservoir'},
- {name:'N.S.S. Hindu College',x:850,z:-250,kind:'college',description:'Large college campus and sports ground'},
- {name:'Sree Subrahmanya Swami Temple',x:650,z:-900,kind:'temple',description:'Major temple district'},
- {name:'Vellat Bhagavathy Temple',x:-850,z:-850,kind:'temple',description:'Temple courtyard and cultural complex'},
- {name:'Sree Valsantha Santhimangalam',x:-1050,z:500,kind:'temple',description:'Spiritual and cultural complex'},
+ {name:'N.S.S. Hindu College',building:'college',x:850,z:-250,kind:'college',description:'Large college campus and sports ground'},
+ {name:'Sree Subrahmanya Swami Temple',building:'subrahmanya',x:650,z:-900,kind:'temple',description:'Major temple district'},
+ {name:'Vellat Bhagavathy Temple',building:'vellat',x:-850,z:-850,kind:'temple',description:'Temple courtyard and cultural complex'},
+ {name:'Sree Valsantha Santhimangalam',building:'santhimangalam',x:-1050,z:500,kind:'temple',description:'Spiritual and cultural complex'},
  {name:'Sunset View Point',x:800,z:-1900,kind:'view',description:'Meeting point overlooking the backwaters'},
  {name:'Kurinji Falls',x:-4943,z:-3101,kind:'waterfall',description:'Forest waterfall and hiking destination'},
  {name:'Forest Trail',x:-3600,z:-1300,kind:'trail',description:'Dense forest exploration route'},
  {name:'Kurukkanmoola Backwaters',x:3680,z:-1850,kind:'water',description:'Large southern backwater and island network'},
  {name:'Contour Backwaters',x:-1050,z:-950,kind:'hotel',description:'Riverside resort and jetty district'},
  {name:'Greenview Mini Resort',x:-1300,z:-450,kind:'hotel',description:'Riverside resort'},
- {name:'Hotel Aryaas',x:420,z:-180,kind:'cafe',description:'Busy town hotel and restaurant'},
- {name:'Padma Cafe Kurukkanmoola',x:520,z:180,kind:'cafe',description:'Town cafe near the market'},
- {name:'Calicut Chef Restaurant',x:760,z:260,kind:'cafe',description:'Town restaurant'},
+ {name:'Hotel Aryaas',building:'hotel',x:420,z:-180,kind:'cafe',description:'Busy town hotel and restaurant'},
+ {name:'Padma Cafe Kurukkanmoola',building:'padma',x:520,z:180,kind:'cafe',description:'Town cafe near the market'},
+ {name:'Calicut Chef Restaurant',building:'calicut',x:760,z:260,kind:'cafe',description:'Town restaurant'},
  {name:'Paddy Fields',x:-1800,z:-1900,kind:'farm',description:'Agricultural lowlands and irrigation channels'}
 ];
 
@@ -128,3 +128,12 @@ for(let iz=0;iz<=NZ;iz++)for(let ix=0;ix<=NX;ix++)heights[iz*(NX+1)+ix]=heightAt
 export function terrainHeight(x,z){const u=clamp((x+6000)/25,0,NX-.000001),v=clamp((z+4150)/25,0,NZ-.000001),ix=Math.floor(u),iz=Math.floor(v),fx=u-ix,fz=v-iz,k=iz*(NX+1)+ix;const a=heights[k],b=heights[k+1],c=heights[k+NX+1],d=heights[k+NX+2];return fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);}
 export function surfaceHeight(x,z){if(Math.abs(Math.hypot(x,z)-39)<=6.4)return Math.max(terrainHeight(0,0),nearestRoad(0,0,true).height)+.24;const r=nearestRoad(x,z,true);return r.distance<=r.road.width/2+.4?Math.max(terrainHeight(x,z),r.height+.15):terrainHeight(x,z);}
 export function forestZone(x,z){return (x<-2200&&(z<400||z>1700))||(z>2500&&x>2800)||(x>4900&&z>0);}
+
+export function alignLandmarks(points,records){
+ for(const p of points){
+  const rec=records[p.building];
+  if(!rec?.door)continue;
+  p.x=rec.door.x+1.5*Math.sin(rec.rot);
+  p.z=rec.door.z+1.5*Math.cos(rec.rot);
+ }
+}
