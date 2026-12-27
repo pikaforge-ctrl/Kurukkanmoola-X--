@@ -12,6 +12,15 @@ export function createPaddy({scene, collision, veg, W, time}) {
     const x = -2800 + i * W0, z = -2550 + j * D0, pts = [];
     for (const a of [0, .5, 1]) for (const b of [0, .5, 1]) pts.push([x + a * W0, z + b * D0]);
     const hs = pts.map(p => th(...p)); if (!pts.every(p => open(...p)) || Math.max(...hs) - Math.min(...hs) > 2.2) continue;
+    // Test plot bounds against both stair runs and parking, including paths.
+    const cx=x+W0/2,cz=z+D0/2,pad=Math.hypot(W0,D0)/2;
+    if(W.parking?.area(cx,cz,pad+2) || pts.some(([u,v])=>W.parking?.clear(u,v)) ||
+       W.railway?.stations.some(({architecture:a})=>{
+         const run=Math.max(0,...Array.from(a.access.values(),v=>v.run));
+         if(Math.hypot(cx-a.origin.x,cz-a.origin.z)>run+90)return false;
+         const p=a.local(cx,cz);
+         return Math.abs(p.x)<24+pad && Math.abs(p.z)<32+run+pad;
+       }))continue;
     const ripe = .5 + .5 * Math.sin(i * .37) * Math.cos(j * .29) + (R() - .5) * .3, p = {x, z, i, j, ripe: Math.min(1, Math.max(0, ripe))};
     plots.set(key(i, j), p); const k = key(i / CH | 0, j / CH | 0);
     if (!chunks.has(k)) chunks.set(k, {x: -2800 + ((i / CH | 0) + .5) * W0 * CH, z: -2550 + ((j / CH | 0) + .5) * D0 * CH, list: [], g: [null, null, null]});
