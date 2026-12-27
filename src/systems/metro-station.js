@@ -182,7 +182,11 @@ export function buildMetroStation({person,frame,station,instance,materials, surf
   if(Math.abs(i)<=21)box(concrete,i,-5.975,0,.014,.009,47.9);
  }
  // Two service windows. Both approaches lead to the same ticket office.
- box(bodyPlaceholder,0,-5.5,0,6,1,3);
+ // Hollow booth with a clear standing area for each clerk.
+ for(const side of [-1,1]){
+  box(bodyPlaceholder,0,-5.5,side*1.43,6,1,.14);
+  box(bodyPlaceholder,side*2.93,-5.5,0,.14,1,2.8);
+ }
  box(wood,0,-4.05,0,5.9,2,.12);
  box(navy,0,-2.94,0,6.4,.77,3.6);
  for(const side of [-1,1]){
