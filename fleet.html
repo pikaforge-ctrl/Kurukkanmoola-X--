@@ -1,0 +1,18 @@
+<!doctype html><style>body{margin:0;background:#e1e5e8;font:600 1.12vw Arial;color:#172227}canvas{width:100vw!important;height:auto!important}div{position:absolute;text-align:center;width:25vw}</style><script type=importmap>{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three';
+import {createVehicle} from './src/entities.js';
+import {fleet} from './src/road-fleet.js';
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(1440,1100);document.body.append(renderer.domElement);
+renderer.setScissorTest(true);renderer.setPixelRatio(1.5);
+let i=0;for(const k in fleet){
+ if(k==='highrange')continue;
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1.636,1.636,1,-1,.1,60);
+ const v=createVehicle(k);scene.add(v.mesh);
+ const light=new T.DirectionalLight(0xfff4eb,2.4);light.position.set(5,9,-6);scene.add(light,new T.HemisphereLight(0xffffff,0xcebbae,2.05));
+ const center=new T.Box3().setFromObject(v.mesh).getCenter(new T.Vector3());
+ camera.position.copy(center).add(new T.Vector3(9,3,-8));camera.lookAt(center);camera.zoom=3.48/(v.length*.76+v.spec.width*.69+1);camera.updateProjectionMatrix();
+ const x=i%4*360,y=880-220*Math.floor(i/4);renderer.setScissor(x,y,360,220);renderer.setViewport(x,y,360,220);renderer.setClearColor(0xe1e5e8);renderer.render(scene,camera);const caption=document.createElement("div");caption.textContent=v.spec.name;caption.style.cssText="left:"+x/14.4+"vw;top:"+(1072-y)/14.4+"vw";document.body.append(caption);i++;
+}
+</script>
+

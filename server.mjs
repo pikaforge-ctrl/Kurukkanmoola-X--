@@ -75,7 +75,7 @@ const allowedVehicles = new Set([
   'scooter',
   'moped',
   'bicycle',
-  'goodsauto',
+  'goodsauto','tea','timber','milk','post','mm540','bolero',
   'plane'
 ]);
 

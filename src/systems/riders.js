@@ -1,3 +1,4 @@
+import {cabinLayout} from './cabin-layout.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -45,6 +46,8 @@ class Builder {
 
 /** seat geometry per vehicle family: x (+ = right), hip height/z, torso length, steering wheel position, whether the cab is open */
 export function seat(kind, spec) {
+  const c=cabinLayout(spec);
+  if(c)return seatedPose(c,c.driver);
   const L = spec.length, W = spec.width;
   if (['bus', 'swift', 'private', 'ksrtc'].includes(kind)) return {x: W * .3, hipY: 1.25, hipZ: -L / 2 + 1.9, torso: .5, wheelY: 1.5, wheelZ: -L / 2 + 1.15, shirt: '#c9c4a8'};
   if (kind === 'van') return {x: W * .26, hipY: .95, hipZ: -L * .3, torso: .5, wheelY: 1.2, wheelZ: -L * .38};
@@ -54,7 +57,7 @@ export function seat(kind, spec) {
   return {x: W * .22, hipY: .76, hipZ: .1, torso: .46, wheelY: 1.02, wheelZ: -L * .13, shirt: kind === 'taxi' ? '#f0eee6' : null, tall: ['suv', 'jeep', 'highrange'].includes(kind)};
 }
 
-function seatedFigure(b, c, skin, shirt, pants, hair) {
+function legacyFigure(b, c, skin, shirt, pants, hair) {
   const hip = [c.x, c.hipY, c.hipZ], sh = [c.x, c.hipY + c.torso, c.hipZ - .06];
   b.limb(hip, sh, .38, .22, shirt);                                       // torso
   const [x,y,z]=sh;
@@ -74,6 +77,35 @@ function seatedFigure(b, c, skin, shirt, pants, hair) {
     b.limb(elbow,hand,.093,.095,skin);
     b.ball(...hand,.046,.056,.068,skin);
     b.limb([c.x + s * .11, c.hipY, c.hipZ], [c.x + s * .12, c.hipY + (c.open ? -.1 : -.02), c.hipZ - .42], .16, .16, pants);                                                 // thighs
+    if (c.open) b.limb([c.x + s * .12, c.hipY - .1, c.hipZ - .42], [c.x + s * .13, c.hipY - .55, c.hipZ - .38], .13, .13, pants);                                          // shins (open cabs only)
+  }
+}
+
+function seatedFigure(b, c, skin, shirt, pants, hair) {
+  if(!c.cabin)return legacyFigure(b,c,skin,shirt,pants,hair);
+  const hip = [c.x, c.hipY, c.hipZ], sh = [c.x, c.hipY + c.torso, c.hipZ - .06];
+  b.limb(hip, sh, .38, .22, shirt);                                       // torso
+  b.ball(sh[0], sh[1] + .17 + (c.tall ? .1 : 0), sh[2] - .02, .1, .12, .1, skin); b.ball(sh[0], sh[1] + .23 + (c.tall ? .1 : 0), sh[2] + .005, .105, .07, .105, hair);   // head + hair
+  if(c.cabin){
+    b.ball(sh[0],sh[1]+.037,sh[2],.061,.079,.068,skin);
+    for(const s of [-1,1]){
+      b.ball(sh[0]+s*.038,sh[1]+.178,sh[2]-.109,.009,.006,.007,'#30231d');
+      b.ball(sh[0]+s*.096,sh[1]+.154,sh[2]-.012,.016,.024,.013,skin);
+    }
+    b.ball(sh[0],sh[1]+.112,sh[2]-.102,.024,.004,.005,'#673c31');
+    b.ball(sh[0],sh[1]+.143,sh[2]-.114,.014,.023,.014,skin);
+  }
+  for (const s of [-1, 1]) {
+    if(c.passenger){
+      const elbow=[c.x+s*.172,c.hipY+.126,c.hipZ-.127];
+      b.limb([sh[0]+s*.161,sh[1]-.03,sh[2]],elbow,.092,.094,shirt);
+      b.limb(elbow,[c.x+s*.108,c.hipY+.104,c.hipZ-.354],.076,.079,skin);
+    }else b.limb([sh[0] + s * .2, sh[1] - .04, sh[2]], [c.x + s * .12, c.wheelY, c.wheelZ], .09, .09, shirt);                                                                      // arms to the wheel
+    b.limb([c.x + s * .11, c.hipY, c.hipZ], [c.x + s * .12, c.hipY + (c.open ? -.1 : -.02), c.hipZ - .42], .16, .16, pants);                                                 // thighs
+    if(c.cabin){
+      b.limb([c.x+s*.112,c.hipY-.039,c.hipZ-.404],[c.x+s*.112,c.cabin.floor+.075,c.hipZ-.447],.116,.125,pants);
+      b.ball(c.x+s*.112,c.cabin.floor+.054,c.hipZ-.493,.065,.042,.111,'#231e1c');
+    }
     if (c.open) b.limb([c.x + s * .12, c.hipY - .1, c.hipZ - .42], [c.x + s * .13, c.hipY - .55, c.hipZ - .38], .13, .13, pants);                                          // shins (open cabs only)
   }
 }
@@ -110,4 +142,34 @@ export function createRider(kind, spec, rnd = Math.random, player = false) {
   if (TWO_WHEELERS.includes(kind)) motorRider(b, kind, spec, rnd, pick, skin, pick(SHIRT), pants, pick(HELMET), player);
   else { const c = seat(kind, spec); seatedFigure(b, c, skin, c.shirt || pick(SHIRT), pants, rnd() < .15 ? '#8a8a86' : '#15110e'); }
   const rider=b.mesh();rider.userData.passengerStart=b.passengerStart??0;return rider;
+}
+function seatedPose(c,p){
+ return {x:p.x,hipY:p.y,hipZ:p.z,torso:c.small?.419:.468,wheelY:p.y+(c.bus?.34:.292),wheelZ:p.z-.412,cabin:c,passenger:!p.driver,shirt:c.bus&&p.driver?'#4782bc':null};
+}
+const occupants=new Map();
+export function cabinPerson(c,p,variant=0){
+ const id=c.k+'-'+(p.driver?'d':'p')+'-'+variant;
+ if(!occupants.has(id)){
+  const b=new Builder(),pose=seatedPose(c,{...p,x:0,z:0});
+  seatedFigure(b,pose,SKIN[variant%5],SHIRT[variant%9],PANTS[variant%5],variant===3?'#807569':'#1c1919');
+  occupants.set(id,b.mesh());
+ }
+ const m=occupants.get(id).clone();m.position.set(p.x,0,p.z);return m;
+}
+export function populateCabin(v){
+ const c=v.cabin;
+ v.taken=new Set();
+ if(!c.bus&&!c.van)return;
+ const id=c.k+'-group';
+ const indices=c.bus?[1,6,9,15,16,23,26,29]:[2,5];
+ if(!occupants.has(id)){
+  const b=new Builder();
+  for(const i of indices){
+   const p=c.seats[i];if(!p)continue;
+   seatedFigure(b,seatedPose(c,p),SKIN[i%5],SHIRT[i%9],PANTS[i%5],i===15?'#94897c':'#1b1716');
+  }
+  occupants.set(id,b.mesh());
+ }
+ for(const i of indices)if(c.seats[i])v.taken.add(i);
+ v.visual.add(occupants.get(id).clone());
 }

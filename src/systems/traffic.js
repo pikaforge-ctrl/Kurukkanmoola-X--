@@ -12,7 +12,7 @@ import {lodVehicle} from './vehicle-lod.js';
  */
 export const yawFor = (fx, fz) => Math.atan2(-fx, -fz);
 
-const MIX = [['hatch', 5], ['taxi', 3], ['suv', 2], ['jeep', 1.4], ['van', 2], ['mini', 1.4], ['auto', 7.5], ['bus', 1.6], ['swift', 1.6], ['private', 1.6], ['truck', 2], ['load', 1.5], ['goodsauto', 2], ['garbage', .4], ['tanker', .4], ['bike', 7], ['scooter', 6], ['moped', 3], ['tractor', .35], ['sport', .5]];
+const MIX = [['hatch', 5], ['taxi', 3], ['suv', 2], ['jeep', 1.4], ['van', 2], ['mini', 1.4], ['auto', 7.5], ['bus', 1.6], ['swift', 1.6], ['private', 1.6], ['truck', 2], ['load', 1.5], ['goodsauto', 2], ['garbage', .4], ['tanker', .4], ['bike', 7], ['scooter', 6], ['moped', 3], ['tractor', .35], ['mm540', .55], ['bolero', .45], ['milk', 1], ['tea', 1], ['timber', 1], ['post', 1], ['sport', .5]];
 const TOP = {bus: .85, swift: .95, private: .9, truck: .8, load: .75, tanker: .7, garbage: .6, tractor: .35, auto: .85, goodsauto: .8, bike: 1.05, scooter: .95, moped: .8, sport: 1.15};
 const SPEED = {highway: 16, primary: 13, secondary: 10.5, residential: 7, lane: 4.8, hill: 10};
 const pickW = (r, t) => { let x = r() * t.reduce((s, e) => s + e[1], 0); for (const [k, w] of t) { x -= w; if (x <= 0) return k; } return t[0][0]; };
@@ -99,7 +99,7 @@ export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfac
   function update(dt, player, obstacles, opts = {}) {
     const quality = opts.quality || 'medium', target = quality === 'low' ? 23 : quality === 'high' ? 60 : 40, range = quality === 'low' ? 360 : quality === 'high' ? 640 : 500, rainK = opts.rain ? .72 : 1, nightK = opts.night ? .88 : 1;
     spawnTimer -= dt; let active = 0; for (const v of pool) if (v.ai.active) active++;
-    if (spawnTimer <= 0) { spawnTimer = .35; for (const v of pool) { if (!v.ai.active) { if (active < target && spawn(v, player, range)) active++; } else if (Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) > range + 140 || v.ai.stuck > 22) { despawn(v); active--; } } }
+    if (spawnTimer <= 0) { spawnTimer = .35; for (const v of pool) { if (!v.ai.active) { if (active < target && spawn(v, player, range)) active++; } else if (!v.cabinOpen && (Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) > range + 140 || v.ai.stuck > 22)) { despawn(v); active--; } } }
     const act = pool.filter(v => v.ai.active), tmp = {};
     for (const v of act) {
       const st = v.ai, e = st.e, pos = v.mesh.position;
@@ -153,6 +153,7 @@ export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfac
         let gap = 1e9; for (const o of act) { if (o === v || o.ai.mode !== 'ring') continue; const da = angDiff(st.ringA, o.ai.ringA); if (da > 0 && da < .7) gap = Math.min(gap, da * R - 5); }
         if (gap < 1e8) want = Math.min(want, Math.max(0, (gap - 2) * .9));
         for (const ob of obstacles) { const dx = ob.x - pos.x, dz = ob.z - pos.z, fx = -Math.sin(st.ringA), fz = Math.cos(st.ringA), ahead = dx * fx + dz * fz; if (ahead > 0 && ahead < 14 && Math.abs(dx * fz - dz * fx) < ob.r + 2) want = Math.min(want, Math.max(0, (ahead - ob.r - 4) * .8)); }
+        if(st.stopUntil>opts.time)want=0;
         const acc = want > st.speed ? 2.4 : 7; st.speed += clamp(want - st.speed, -acc * dt, acc * dt); const ds = st.speed * dt; st.ringA += ds / R; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 10);
         if (st.speed < .2 && want < .3) st.stuck += dt; else st.stuck = Math.max(0, st.stuck - dt * 2);
         let px = hub.x + Math.cos(st.ringA) * R, pz = hub.z + Math.sin(st.ringA) * R;

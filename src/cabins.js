@@ -8,7 +8,7 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
  const wheel=new T.TorusGeometry(.18,.021,7,24)
  let v=null,plan,seat,driving=false,aisle=0,yaw=0,pitch=0,third=false,last,live=false,viewNear,anchor
  let ticket=null,trip=0,paying=false
- const busy=s=>v.riders?.get(s.id)?.aboard||v.guests?.has(s.id)||v.reserved?.includes(s.id)
+ const busy=s=>s.fixed||v.riders?.get(s.id)?.aboard||v.guests?.has(s.id)||v.reserved?.includes(s.id)
  async function issue(){
   if(!plan.large||driving||!live)return toast('Tickets are for local service buses')
   if(ticket)return toast(ticket)
@@ -88,6 +88,7 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
  }
  function reset(){
   if(!v)return
+  if(driving&&v.driver)v.driver.visible=true
   trip++;ticket=null;delete v.cabinOpen;delete v.playerSeat
   cabin.removeFromParent();cabin.clear();last=null
   camera.near=viewNear;camera.updateProjectionMatrix()
@@ -96,17 +97,19 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
  }
  function choose(s){
   if(!s||busy(s)){toast('Seat occupied');return false}
-  seat=s;v.playerSeat=s.id;aisle=s.z;yaw=0;pitch=plan.large?-.09:-.37;third=false;return true
+  seat=s;v.playerSeat=s.id;aisle=s.z;yaw=0;pitch=v.cabin?(s.driver?-.16:-.06):plan.large?-.09:-.37;third=false;return true
  }
  function start(vehicle,driver=false){
-  if(!supported(vehicle))return toast('Choose a car or bus')
+  if(!supported(vehicle))return toast('Choose an enclosed vehicle')
   if(!driver&&speed(vehicle)>.35)return toast('Wait for the vehicle to stop')
   v=vehicle;v.cabinOpen=true;plan=layout(v);live=!!v.ai?.active;driving=driver;viewNear=camera.near
   anchor=player.position.clone();yaw=0;pitch=-.1;third=false;aisle=-plan.half+1.4
+  if(v.cabin?.walk)aisle=v.cabin.maxZ-.49
   if(driver)choose(plan.driver)
-  else if(!plan.large&&!choose(plan.seats.find(s=>!busy(s)))){reset();return}
+  else if(!plan.large&&!v.cabin?.walk&&!choose(plan.seats.find(s=>!busy(s)))){reset();return}
   keys.clear();player.visible=false;camera.near=.045;camera.updateProjectionMatrix()
-  build();scene.add(cabin);sync(0)
+  if(!v.cabin)build()
+  scene.add(cabin);sync(0)
  }
  function leave(){
   if(driving)return reset()
@@ -125,6 +128,11 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
  function key(k,now){
   if(k==='KeyT'&&!driving){issue();return true}
   if(k==='KeyC'){third=!!seat&&!third;return true}
+  if(!driving&&v.cabin&&(k==='ArrowLeft'||k==='ArrowRight')){
+   const free=plan.seats.filter(s=>!busy(s)),d=k==='ArrowLeft'?-1:1
+   const i=free.indexOf(seat)
+   choose(free[i<0?0:(i+d+free.length)%free.length]);return true
+  }
   if(k==='KeyZ'||k==='KeyE'&&!driving){leave();return true}
   if(k==='KeyR'&&live){
    v.ai.stopUntil=Math.max(v.ai.stopUntil||0,now+11)
@@ -132,7 +140,7 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
   }
   if(k==='KeyJ'){if(v.remoteId)toast('Only the driver can invite NPCs');else invite(now);return true}
   if(driving)return false
-  if(k==='KeyQ'&&plan.large){
+  if((k==='KeyQ'||k==='KeyF')&&(plan.large||v.cabin?.walk)){
    if(seat){aisle=seat.z;seat=null;third=false;delete v.playerSeat}
    else choose(row().find(s=>!busy(s)))
   }
@@ -141,6 +149,10 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
   return true
  }
  function row(){
+  if(v.cabin?.walk){
+   const closest=plan.seats.reduce((a,b)=>Math.abs(b.z-aisle)<Math.abs(a.z-aisle)?b:a)
+   return plan.seats.filter(s=>s.row===closest.row)
+  }
   if(!plan.large)return plan.seats
   const index=Math.max(0,Math.min(plan.rows-1,Math.round((aisle+plan.half-2)/1.03)))
   return plan.seats.filter(s=>s.row===index)
@@ -157,7 +169,19 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
   if(!driving)player.position.copy(anchor)
   if(!seat){
    const dir=Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'))
-   aisle=Math.min(plan.half-.48,Math.max(-plan.half+1,aisle+dir*dt*1.95))
+   aisle=Math.min(v.cabin?.maxZ??plan.half-.48,Math.max(v.cabin?.minZ??-plan.half+1,aisle+dir*dt*1.95))
+  }
+  if(v.cabin){
+   v.visual.getWorldPosition(cabin.position);v.visual.getWorldQuaternion(cabin.quaternion)
+   if(driving&&v.driver)v.driver.visible=third
+   if(!driving&&seat&&third){
+    let a=actors.find(a=>a.key==='local')
+    if(!a){a=person('traveller',false);a.key='local';actors.push(a);poseRider(a.mesh,true)}
+    const scale=v.cabin.small?.74:.84
+    a.mesh.scale.setScalar(scale);a.mesh.position.set(seat.x,seat.y-.93*scale,seat.z)
+    cabin.add(a.mesh)
+   }else if(cabin.children.length)cabin.clear()
+   return
   }
   cabin.position.copy(anchor);cabin.position.y+=plan.large?.8:.16
   cabin.quaternion.copy(v.mesh.quaternion)
@@ -165,6 +189,18 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
   cast()
  }
  function view(){
+  if(v.cabin){
+   const c=v.cabin
+   const eye=seat?new T.Vector3(seat.x,seat.y+(c.small?.575:.639),seat.z-.093):new T.Vector3(0,c.eye,aisle)
+   const target=eye.clone().add(new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)))
+   if(third&&seat){
+    eye.set(0,Math.min(c.ceiling-.13,seat.y+.73),seat.z-(c.bus?.72:.44))
+    target.set(seat.x,seat.y+.37,seat.z)
+   }
+   camera.position.copy(eye.applyQuaternion(cabin.quaternion).add(cabin.position))
+   camera.lookAt(target.applyQuaternion(cabin.quaternion).add(cabin.position))
+   return
+  }
   const eye=new T.Vector3(seat?.x||0,seat?1.235:1.66,seat?seat.z-.085:aisle)
   const direction=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
   const target=eye.clone().add(direction)
@@ -178,7 +214,7 @@ export function cabins({scene,player,camera,person,toast,world,blocked,ground,ke
  function prompt(){
   if(driving)return 'Driver · Z exterior · J invite passenger · C view'
   const seats=row().map((s,i)=>(i+1)+' '+s.id+(busy(s)?' ×':'')).join(' · ')
-  return (plan.large&&live?itinerary(v.ai)+(ticket?' · Ticket ✓ · ':' · T ₹10 ticket · '):'')+(seat?'Seat '+seat.id+' · C view':'W/S aisle')+(plan.large?' · Q sit/stand':'')+' · '+seats+(live?' · R stop':'')+' · E exit'
+  return (plan.large&&live?itinerary(v.ai)+(ticket?' · Ticket ✓ · ':' · T ₹10 ticket · '):'')+(seat?'Seat '+seat.id+' · C view':'W/S aisle')+(plan.large||v.cabin?.walk?' · Q/F sit/stand':'')+' · ← → seats'+' · '+seats+(live?' · R stop':'')+' · E exit'
  }
  function request(){
   if(v?.remoteId)return {driver:v.remoteId,seat:seat?.id||'aisle'}

@@ -1,0 +1,9 @@
+Kerala road fleet controls
+
+E drives a nearby vehicle or exits it.
+Z or Q boards a stopped passenger vehicle. Z opens the cockpit while driving.
+Use W and S to walk the aisle. Q or F sits down or stands up in walkable cabins.
+Choose a seat in your row with 1-4, or use the left and right arrows to cycle through free seats.
+Drag to look around. C switches the seated camera.
+J invites a nearby available NPC. T buys a bus ticket. R requests a stop.
+Z leaves a stopped passenger vehicle or returns the driver to the exterior view.

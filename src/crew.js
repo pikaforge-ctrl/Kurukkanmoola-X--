@@ -1,7 +1,7 @@
 export function crewMenu({bank,open,close,toast,route,spawn,canOffer}){
  const box=document.querySelector('#crew'),key=document.querySelector('#crewKey')
  let page='Players',selected='',stop=0,amount=50,state,signature='',busy=false
- const carNames={hatch:'Hatchback',taxi:'Kerala taxi',jeep:'Country jeep'}
+ const carNames={hatch:'Alto 800',taxi:'Honda City',jeep:'Munnar Estate Jeep'}
  const node=(tag,parent,text,cls)=>{
   const n=document.createElement(tag)
   if(text!=null)n.textContent=text

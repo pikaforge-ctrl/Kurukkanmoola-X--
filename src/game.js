@@ -3,7 +3,22 @@ import {touch,installTouch,touchHint} from './touch.js?v=mobile2'
 import {rideUI} from './ride-ui.js?v=mobile2'
 import {bus as isCoach} from './seats.js'
 import {cabins} from './cabins.js'
-import {supported} from './seats.js'
+import {supported,layout as seatPlan} from './seats.js'
+import {cabinPerson} from './systems/riders.js'
+function showPassengers(v){
+ if(!v?.cabin||!v.visual||(!v.riders?.size&&!v.guests?.size&&!v.reserved?.length&&!v.seatedGuests))return
+ const occupants=v.seatedGuests??=new Map()
+ for(const [i,p] of seatPlan(v).seats.entries()){
+  const show=!p.fixed&&v.playerSeat!==p.id&&(v.riders?.get(p.id)?.aboard||v.guests?.has(p.id)||v.reserved?.includes(p.id))
+  if(show&&!occupants.has(p.id)){
+   const body=cabinPerson(v.cabin,p,i%9)
+   occupants.set(p.id,body);v.visual.add(body)
+  }else if(!show&&occupants.has(p.id)){
+   occupants.get(p.id).removeFromParent();occupants.delete(p.id)
+  }
+ }
+}
+const fixedSeats=v=>v.taken?.size?seatPlan(v).seats.filter(s=>s.fixed).map(s=>s.id):[]
 import {createDialogue} from './dialogue.js?v=mobile2';
 const say=createDialogue(touch);
 const busKind=kind=>['bus','ksrtc','swift','private'].includes(kind);
@@ -28,7 +43,7 @@ import {district} from './district.js';
 import {retail} from './retail.js?v=dialogue1';
 import {createBirds} from './birds.js';
 import {terminal} from "./systems/terminal.js";
-import {loadVehicles,rollFromMotion} from './systems/imported-vehicles.js';
+import {rollFromMotion} from './systems/imported-vehicles.js';
 import {poseRider} from './systems/metro-commuters.js';
 import {createMetroJourney,metroFare} from './systems/metro-journey.js';
 import {createMetroInterior} from './systems/metro-interior.js';
@@ -169,7 +184,7 @@ function sendPlayerState(){
  if(!started||!playerName)return;
  const p=activePosition();
  const ride=cabin.request()
- const vehicle=driving?{kind:driving.kind,length:driving.length,speed:driving.speed,npcs:[...(driving.riders?.keys()||[])],x:p.x,y:p.y,z:p.z,yaw:driving.mesh.rotation.y,steer:driving.steer}:drivingPlane?{kind:'plane',x:p.x,y:p.y,z:p.z,yaw:startupPlane.rotation.y}:null;
+ const vehicle=driving?{kind:driving.kind,length:driving.length,speed:driving.speed,npcs:[...(driving.riders?.keys()||[]),...fixedSeats(driving)],x:p.x,y:p.y,z:p.z,yaw:driving.mesh.rotation.y,steer:driving.steer}:drivingPlane?{kind:'plane',x:p.x,y:p.y,z:p.z,yaw:startupPlane.rotation.y}:null;
  net('/api/player',{method:'POST',body:JSON.stringify({ride,id:playerId,name:playerName,gender:playerGender,...appearance(),x:p.x,y:p.y,z:p.z,score:visited.size,riding:!!passenger||cabin.riding,vehicle})}).then(r=>{if(r&&ride)cabin.confirm(r.ride,ride)});
 }
 function disposeRemotePlayer(g){
@@ -250,7 +265,7 @@ function renderRemotePlayers(list){
      remoteMesh.position.copy(prior);remoteMesh.rotation.y=previousYaw
     }else remote.goal=null
     remote.remoteId=p.id;remote.speed=vehicleState.speed;remote.reserved=vehicleState.occupied
-    remote.guests=seatsFor(p.id)
+    remote.guests=seatsFor(p.id);showPassengers(remote)
    }
    if(remote.roll){
     if(remote.initialized)rollFromMotion(remote,oldX,oldZ,Number(vehicleState.steer)||0);
@@ -302,7 +317,7 @@ async function refreshLeaderboard(){const data=await net('/api/leaderboard');con
 async function refreshOnlinePlayers(){const data=await net('/api/players?self='+encodeURIComponent(playerId));const sel=$('#messageTo');if(!sel||!data)return;const current=sel.value;sel.innerHTML='<option value="">Select an online player</option>'+(data.players||[]).map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} · ${escapeHtml(p.gender)}</option>`).join('');if(current)sel.value=current;}
 
 await window.loadingStep?.(18);
-await Promise.all([loadPBR(renderer),initializePeople(),loadVehicles()]);
+await Promise.all([loadPBR(renderer),initializePeople()]);
 await window.loadingStep?.(45);
 const skyHDR=await new RGBELoader().loadAsync('./assets/textures/sky-hdri.hdr');skyHDR.mapping=THREE.EquirectangularReflectionMapping;const hdrPMREM=new THREE.PMREMGenerator(renderer);scene.environment.dispose();scene.environment=hdrPMREM.fromEquirectangular(skyHDR).texture;hdrPMREM.dispose();scene.environmentIntensity=.65;
 await window.loadingStep?.(58);
@@ -319,7 +334,8 @@ function seatedDriver(v,source=characters[character].mesh){
  const lean=v.kind==='bike'?.55:cycle?.35:v.kind==='sport'?.38:scooter?.1:two?.22:.08;
  const hip=.93;
  const compact=!two&&!c.open&&!c.tall&&c.hipY<.9;
- if(compact)m.scale.multiplyScalar(.89);
+ if(v.cabin)m.scale.multiplyScalar(v.cabin.small?.746:v.cabin.bus?.92:.82);
+ else if(compact)m.scale.multiplyScalar(.89);
  m.position.set(c.x,c.hipY-hip*m.scale.y,c.hipZ);
  m.rotation.set(0,0,0);m.visible=true;m.userData.rider=true;
  poseRider(m,false);
@@ -846,7 +862,7 @@ window.addEventListener('keydown',e=>{
  if(paused)return;if(k==='KeyU'){crew.toggle();return}
  if(passenger){if(k==='KeyE')bank('multi',{op:'leave'});return}
  if(cabin.active){if(cabin.key(k,elapsed))return}
- else if(k==='KeyZ'){const v=driving||nearCabin();if(v)cabin.start(v,!!driving);else toast('Stand beside a bus or car');return}
+ else if(k==='KeyZ'||k==='KeyQ'||(driving?.cabin&&k==='KeyC')){const v=driving||nearCabin();if(v)cabin.start(v,!!driving);else toast('Stand beside a vehicle with passenger seats');return}
  if(k==='KeyN'&&driving){if(driving.kind==='bicycle')gameSfx.play('bell');else environment?.cue('horn',.55,busKind(driving.kind)?.7:1);return}
  if(k==='KeyY'&&!shop.active&&!interiors.active&&!metro.state.active){shop.directory();return}
  if(k==='KeyI'){shop.inventory();return}
@@ -1003,6 +1019,8 @@ function updateTraffic(dt){
  for(const v of world.parked){const p=v.mesh.position;if(v!==driving&&near(p))obstacles.push({x:p.x,z:p.z,r:v.length*.5});}
  const day=Math.max(0,Math.sin((time-6)/12*Math.PI));
  if(combat.patrol?.mesh.visible)obstacles.push({...combat.patrol.mesh.position,r:2.4});
+ for(const v of world.parked)showPassengers(v)
+ for(const v of world.traffic)if(v.ai.active)showPassengers(v)
  world.trafficSys.update(dt,ap,obstacles,{quality,time:elapsed,rain:atmosphere==='rain',night:day<.05});
  for(const v of world.traffic)if(v.ai.active&&v.mesh.visible)detailDriver(v,v.mesh.position.distanceTo(ap));
  world.npcLife.update(dt,ap,elapsed,{hour:time,rain:atmosphere==="rain",driving,toast,village,prefix:identity.prefix});
@@ -1234,7 +1252,7 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  const local=!driving&&!drivingPlane&&depot?.context(player.position);const text=(!driving&&!drivingPlane&&newCity.prompt(player.position))||(local&&("F · "+local.title))||(!driving&&!drivingPlane&&shop.prompt())||parkingPrompt||railPrompt||boardPrompt||teaPrompt||jobText||(drivingPlane?(planeSpeed<5&&startupPlane.position.y<=terrainHeight(startupPlane.position.x,startupPlane.position.z)+2.5?'<kbd>E</kbd> Exit plane · <kbd>W</kbd> Throttle · <kbd>Space</kbd> Climb · <kbd>Ctrl</kbd> Descend':'Land and slow to exit'):driving?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Exit vehicle':''):nearPlane?'<kbd>E</kbd> Fly Mugeena':near?(near.ai?.service?near.ai.service+' · on duty':near.ai&&near.ai.active?'<kbd>E</kbd> Steal the '+near.spec.name+' from its driver':'<kbd>E</kbd> Drive '+near.spec.name):npc?'<kbd>F</kbd> Talk to '+npc.name:'');const display=cabin.active?cabin.prompt():[text,(supported(driving)||nearCabin())?'<kbd>Z</kbd> Cabin':''].filter(Boolean).join(' · ')
  $('#prompt').hidden=!display;const hint=touch?touchHint(display,drivingPlane?'plane':driving||passenger||cabin.riding?'drive':'walk'):display
  if($('#prompt').innerHTML!==hint)$('#prompt').innerHTML=hint
- touchCabin(!started||paused?'':cabin.active?(cabin.riding?(isCoach(cabin.vehicle)?'bus':'car'):'driver'):(supported(driving)||nearCabin())?'near':'')
+ touchCabin(!started||paused?'':cabin.active?(cabin.riding?((isCoach(cabin.vehicle)||cabin.vehicle?.cabin?.walk)?'bus':'car'):'driver'):(supported(driving)||nearCabin())?'near':'')
  if(cabin.riding){$('#travelMode').textContent='PASSENGER';$('#speed').textContent=Math.round(Math.abs(cabin.vehicle.ai?.speed||cabin.vehicle.speed||0)*3.6)}
  $('#jobRole').textContent=shop.role||(job?job.role:activeMission()?'Mission Contract':'Unemployed');$('#jobMoney').textContent='₹'+money;
  if(performance.now()>toastUntil)$('#toast').hidden=true;
@@ -1258,7 +1276,7 @@ const phone=smartphone({players:()=>crew.players(),inventory:shop.inventory,offi
  net,dial,id:()=>playerId,openDialog,closeDialog,localLife,landmarks,route:p=>{waypoint={...p};manualWaypoint=true},toast})
 function renderWorld(dt){
  realism.update(dt,{quality,outdoors:!interiors.active&&!metro.state.active,weather:atmosphere,night:time<6||time>=19,groundY:player.position.y});
- const shell=cabin.vehicle?.mesh,visible=shell?.visible
+ const shell=cabin.vehicle?.cabin?null:cabin.vehicle?.mesh,visible=shell?.visible
  if(shell)shell.visible=false
  try{if(quality==='low')renderer.render(scene,camera);else composer.render(dt)}
  finally{if(shell)shell.visible=visible}
