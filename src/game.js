@@ -608,6 +608,12 @@ function nearCabin(){
  }
  return best
 }
+const outdoorFix=new THREE.Vector3();
+function mapPosition(){
+ const p=activePosition();
+ if(!shop.active&&!interiors.active&&!metro.state.active)outdoorFix.copy(p);
+ return outdoorFix;
+}
 function activePosition(){return drivingPlane?startupPlane.position:driving?driving.mesh.position:player.position;}
 function syncPause(){dragging=false;touchCabin('');paused=!!document.getElementById('touchMenu')?.open||!started||dialogs.some(d=>d.open)||document.hidden;keys.clear();}
 function openDialog(id){const d=$('#'+id);if(!d.open)d.showModal();syncPause();}
@@ -622,7 +628,7 @@ const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>lis
 const places=[...landmarks,...elephantBanks,...world.parking.lots.map(l=>({name:'P · '+l.s.name,x:l.center.x,z:l.center.z})),...world.railway.stations.filter(s=>s.entrance).map(s=>({name:'Rail · '+s.name,x:s.entrance.x,z:s.entrance.z}))];
 if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoola Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};manualWaypoint=true;closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};manualWaypoint=true;closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
-function driveHeight(x,z){return Math.max(terrainHeight(x,z),world.parking.bridgeHeight(x,z));}
+function driveHeight(x,z){return Math.max(world.pavementHeight(x,z,terrainHeight(x,z)),world.parking.bridgeHeight(x,z));}
 function blocked(x,z,r=.32,ignoreVehicle=null){
  if(!driving&&!drivingPlane&&towerWall(player.position,x,z))return true;
  if(!driving&&!drivingPlane&&atSite(player.position)?.grand){
@@ -635,11 +641,11 @@ function blocked(x,z,r=.32,ignoreVehicle=null){
  // Collision: world bounds, open-water barriers, solid structures (CollisionWorld: oriented boxes in a spatial hash) and other vehicles.
  if(x<worldBounds.west+r||x>worldBounds.east-r||z<worldBounds.south+r||z>worldBounds.north-r)return true;
  const nearby=nearestRoad(x,z);if(isWater(x,z)&&nearby.distance>nearby.road.width/2-r&&!Number.isFinite(world.parking.bridgeHeight(x,z)))return true;
- {const py=activePosition().y;if(world.collision.circleHits(x,z,r,py-.4,py+1.75))return true;}
+ {const py=activePosition().y;if(world.collision.circleHits(x,z,r,py-.4,py+(ignoreVehicle?Math.max(1.75,ignoreVehicle.spec.height||0,ignoreVehicle.length>5?3.25:2):1.75)))return true;}
  for(const v of [...depot?.fleet||[],...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol]){if(!v?.mesh.visible||v===ignoreVehicle)continue;const dx=x-v.mesh.position.x,dz=z-v.mesh.position.z,a=-v.mesh.rotation.y;const lx=Math.cos(a)*dx+Math.sin(a)*dz,lz=-Math.sin(a)*dx+Math.cos(a)*dz;if(circleBox(lx,lz,r,{minX:-v.spec.width/2,maxX:v.spec.width/2,minZ:-v.length/2,maxZ:v.length/2}))return true;}
  return false;
 }
-function structureBlocksVehicle(x,z,r=.7){ if(Math.abs(x-2750)<19+r&&Math.abs(z-1340)<16+r)return true; return !!world.collision.circleHits(x,z,r); }
+function structureBlocksVehicle(x,z,r=.7){ if(Math.abs(x-2750)<19+r&&Math.abs(z-1340)<16+r)return true; return false; }
 function findSafeSpawn(){
   // Start on the verge beside the starter car, never on the carriageway.
   const s=world.spawnSpot;
@@ -648,7 +654,13 @@ function findSafeSpawn(){
   for(const c of candidates){const y=terrainHeight(c.x,c.z);if(!isWater(c.x,c.z)&&!blocked(c.x,c.z,.34))return {x:c.x,z:c.z,y};}
   return {x:0,z:650,y:terrainHeight(0,650)};
 }
-function vehicleBlocked(x,z,v){const a=v.mesh.rotation.y,offset=v.length*.34;
+function vehicleBlocked(x,z,v){const a=v.mesh.rotation.y,offset=v.length*.39;
+ const pos=v.mesh.position,dx=x-pos.x,dz=z-pos.z,step=Math.hypot(dx,dz);
+ if(step>.00001 && world.field.clearance(x,z)>1 && !world.parking.area(x,z) &&
+    !Number.isFinite(world.parking.bridgeHeight(x,z))){
+   const grade=(groundHeight(x,z)-groundHeight(pos.x,pos.z))/step;
+   if(grade>(v.kind==='jeep'?.67:.42))return true;
+ }
  for(const p of [-offset,0,offset]){const px=x-Math.sin(a)*p,pz=z-Math.cos(a)*p;
    if(blocked(px,pz,v.spec.width*.45,v))return true;
    if(structureBlocksVehicle(px,pz,Math.max(.7,v.spec.width*.42)))return true;
@@ -976,8 +988,13 @@ function updatePlayer(dt){
   const state={speed:v.speed,steer:v.steer,yaw:v.mesh.rotation.y,wheelbase:v.spec.wheelbase??v.length*.62};const before=v.mesh.rotation.y;const delta=driveStep(state,{forward:forward&&(pedaling||v.fuel>0),backward:backward&&(pedaling||v.fuel>0),left,right,brake:(!pedaling&&!v.fuel)||keys.has('Space')},dt,v.spec.max);v.mesh.rotation.y=state.yaw;
   if(vehicleBlocked(v.mesh.position.x,v.mesh.position.z,v))v.mesh.rotation.y=before;
   const startX=v.mesh.position.x,startZ=v.mesh.position.z;
-  const hit=moveWithCollision(v.mesh.position,delta.dx,delta.dz,(x,z)=>vehicleBlocked(x,z,v));if(hit&&Math.abs(state.speed)>13){world.npcLife.incident("crash",v.mesh.position);say(v.kind==='auto'?'autoCrash':'crash',3);combat.state.health=Math.max(1,combat.state.health-18);combat.state.flash=.35;toast('Collision · −18 HP')}v.speed=hit?state.speed*.25:state.speed;v.steer=state.steer;currentSpeed=Math.abs(v.speed);
-  v.mesh.position.y=driveHeight(v.mesh.position.x,v.mesh.position.z)+(v.roll?0:.08);const sample=Math.max(1,v.length*.35),fx=-Math.sin(v.mesh.rotation.y)*sample,fz=-Math.cos(v.mesh.rotation.y)*sample;const tilt=Math.atan2(driveHeight(v.mesh.position.x+fx,v.mesh.position.z+fz)-driveHeight(v.mesh.position.x-fx,v.mesh.position.z-fz),sample*2);v.visual.rotation.x=THREE.MathUtils.damp(v.visual.rotation.x,tilt,8,dt);
+  const hit=moveWithCollision(v.mesh.position,delta.dx,delta.dz,(x,z)=>vehicleBlocked(x,z,v));if(hit&&Math.abs(state.speed)>13){world.npcLife.incident("crash",v.mesh.position);say(v.kind==='auto'?'autoCrash':'crash',3);if(combat.state.health<=18){
+    keys.clear();$('#reset').onclick();toast('Recovered in town · Health restored');return;
+   }
+   combat.state.health-=18;combat.state.flash=.35;toast('Collision · −18 HP')}v.speed=hit?state.speed*.25:state.speed;v.steer=state.steer;currentSpeed=Math.abs(v.speed);
+  v.mesh.position.y=driveHeight(v.mesh.position.x,v.mesh.position.z)+(v.roll?0:.08);const sample=Math.max(1,v.length*.35),fx=-Math.sin(v.mesh.rotation.y)*sample,fz=-Math.cos(v.mesh.rotation.y)*sample;const front=driveHeight(v.mesh.position.x+fx,v.mesh.position.z+fz),rear=driveHeight(v.mesh.position.x-fx,v.mesh.position.z-fz);
+  v.mesh.position.y=Math.max(v.mesh.position.y,(front+rear)/2+(v.roll?0:.08));
+  const tilt=Math.atan2(front-rear,sample*2);v.visual.rotation.x=THREE.MathUtils.damp(v.visual.rotation.x,tilt,8,dt);
   if(v.roll)rollFromMotion(v,startX,startZ,v.steer);
   else v.wheels.forEach(w=>w.rotation.x-=v.speed*dt/.34);
   v.visual.rotation.z=THREE.MathUtils.damp(v.visual.rotation.z,-v.steer*v.speed*.007,5,dt);player.position.copy(v.mesh.position);player.rotation.y=v.mesh.rotation.y;
@@ -1094,7 +1111,7 @@ function updateMission(){
   $('#missionText').textContent='Keep exploring or take one of the town’s regular jobs.';
  }
  $('#progress').innerHTML=missions.map(m=>'<i class="'+(missionCompleted.has(m.id)?'done':'')+'"></i>').join('');
- $('#distance').textContent=waypoint?waypoint.name+' · '+Math.round(Math.hypot(p.x-waypoint.x,p.z-waypoint.z))+' m':'Free exploration';
+ $('#distance').textContent=waypoint?waypoint.name+' · '+Math.round(Math.hypot(mapPosition().x-waypoint.x,mapPosition().z-waypoint.z))+' m':'Free exploration';
  world.markers.forEach((g,i)=>{g.visible=p.distanceTo(g.position)<90;g.children[0].material.opacity=visited.has(landmarks[i].name)?.18:.6+Math.sin(elapsed*2)*.15;});
 }
 function saveProgress(){scheduleProgress();try{localStorage.setItem(identity.prefix+'perunna-v2-progress',JSON.stringify([...visited]));}catch{}}
@@ -1146,7 +1163,7 @@ atlas.onpointerup=e=>{
 $('#atlasReset').onclick=()=>{Object.assign(view,{zoom:1,x:0,z:0});redraw()};
 $('#atlasClear').onclick=()=>{manualWaypoint=false;waypoint=missionWaypointRef;redraw()};
 function drawMap(canvas,large=false){
- const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=activePosition(),cx=large?view.x:p.x,cz=large?view.z:p.z,scale=large?unit():h/(driving?1050:650);
+ const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=mapPosition(),cx=large?view.x:p.x,cz=large?view.z:p.z,scale=large?unit():h/(driving?1050:650);
  // Vehicle forward is (-sin(yaw), -cos(yaw)). Undo that bearing on the radar.
  const heading=Math.PI+(drivingPlane?startupPlane.rotation.y:driving?driving.mesh.rotation.y:player.rotation.y);
  const rotation=!large&&driving?-heading:0;
@@ -1229,7 +1246,7 @@ function updateCamera(dt){
  const dir=desired.clone().sub(look),dist=dir.length();ray.set(look,dir.normalize());ray.far=dist;let closest=dist;{const dn=dir.clone().normalize(),t=world.collision.rayDistance(look.x,look.y,look.z,dn.x,dn.y,dn.z,dist,.5,['building','wall']);if(t<closest)closest=t-.35;}desired.copy(look).addScaledVector(dir,Math.max(1,closest));desired.y=Math.max(terrainHeight(desired.x,desired.z)+.6,desired.y);camera.position.lerp(desired,1-Math.exp(-7*dt));camera.lookAt(look);
 }
 let uiTimer=0;
-let nextMapDraw=0
+let slowWindows=0,fastWindows=0,nextMapDraw=0
 const keyBar=$('#keys')
 const normalHints=keyBar.innerHTML
 let showingPassengerHints=false
@@ -1249,7 +1266,12 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  $('#lifeFill').style.background=health<=30?'#ff6559':'#67dbac';
  $('#alertState').textContent=wanted?'POLICE '+ '★'.repeat(Math.ceil(wanted/35))+' · '+Math.ceil(wanted)+'s':' ';if(estate.life?.fine)$('#alertState').textContent+=' Fine ₹'+estate.life.fine+(touch?' · More → District':' · L');
  $('#damage').style.opacity=flash;
- const p=activePosition();$('#speed').textContent=Math.round(currentSpeed*3.6);$('#travelMode').textContent=driving?driving.spec.name:'ON FOOT';$('#district').textContent=nearestRoad(p.x,p.z).road.name;const angle=((orbit*180/Math.PI)%360+360)%360;$('#heading').textContent=['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8];if(!touch||elapsed>=nextMapDraw){drawMap($('#minimap'));nextMapDraw=elapsed+.28}if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
+ const p=mapPosition();$('#speed').textContent=Math.round(currentSpeed*3.6);$('#travelMode').textContent=driving?driving.spec.name:'ON FOOT';$('#district').textContent=nearestRoad(p.x,p.z).road.name;const dirs=['N','NE','E','SE','S','SW','W','NW'],bearing=Math.round(-orbit*4/Math.PI);
+ $('#compass').querySelectorAll('span,b').forEach((node,i)=>{
+   const label=dirs[((bearing+i-2)%8+8)%8];
+   if(node.textContent!==label)node.textContent=label;
+ });
+ if(elapsed>=nextMapDraw){drawMap($('#minimap'));nextMapDraw=elapsed+(touch?.28:.16)}if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
  const nearPlane=driving||drivingPlane?null:nearestPlane(),near=driving||drivingPlane?null:nearestVehicle(),npc=!driving&&!drivingPlane&&world.npcs.find(n=>n.mesh.visible&&n.active!==false&&n.mesh.position.distanceTo(player.position)<3.5),jobSite=!driving&&!drivingPlane?nearestJobSite():null;
  const jobText=job&&job.kind==='counter'&&customerWaiting&&jobSite===job.site?'<kbd>F</kbd> Serve customer (+₹'+job.pay+')':jobSite?(job&&job.site===jobSite?'<kbd>F</kbd> Clock out ('+job.role+')':'<kbd>F</kbd> Work here — '+jobSite.role):'';
  const boardMission=activeMission(),availableMission=nextMission(),boardPrompt=missionBoardNearby()?(boardMission?'<kbd>F</kbd> Clock out of '+boardMission.title:availableMission?'<kbd>F</kbd> Accept '+availableMission.title+' · ₹'+availableMission.reward:'All mission contracts complete'):'';
@@ -1294,7 +1316,19 @@ function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){rend
  updatePad?.(paused||cabin.riding,drivingPlane?'plane':driving||passenger?'drive':'walk')
  if(started){updateSoundscape(now);phone.show();crew.show()}if(passenger)followDriver();if(!paused){if(!passenger&&!cabin.riding)updatePlayer(dt);localLife.tick(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);if(cabin.active&&(passenger||(!cabin.riding&&cabin.vehicle!==driving)))cabin.reset();cabin.sync(paused?0:dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);renderWorld(paused?0:dt);
  syncJeepEngine();
- frameCount++;frameTime+=rawDt;if(frameTime>1){$('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+quality.toUpperCase();frameCount=0;frameTime=0;}
+ frameCount++;frameTime+=rawDt;if(frameTime>1){
+  const fps=frameCount/frameTime;
+  if(started&&!paused&&!document.hidden){
+    slowWindows=fps<26?slowWindows+1:0;
+    fastWindows=fps>48?fastWindows+1:0;
+    if(slowWindows>=3||fastWindows>=10){
+      const cap=ratio(quality),old=renderer.getPixelRatio();
+      const next=Math.min(cap,Math.max(cap*.7,old+(slowWindows>=3?-.12:.06)));
+      if(Math.abs(next-old)>.01){renderer.setPixelRatio(next);composer.setPixelRatio(next)}
+      slowWindows=fastWindows=0;
+    }
+  }
+  $('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+quality.toUpperCase();frameCount=0;frameTime=0;}
 }
 updateUI(.2);requestAnimationFrame(frame);
 setInterval(()=>{if(started){syncOnline();}},1000);
