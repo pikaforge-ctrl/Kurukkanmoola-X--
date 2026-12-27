@@ -7,6 +7,10 @@ export function rideUI({press,release}){
  return function update(mode){
   const state=touch?mode:''
   if(state===last)return
+  const compact=state==='near'||state==='driver'
+  root.style.bottom=compact?'calc(138px + env(safe-area-inset-bottom))':'18%'
+  root.style.right=compact?'144px':'10px'
+  root.style.maxWidth=compact?'calc(100vw - 154px)':'min(340px,89vw)'
   last=state;root.replaceChildren()
   if(!state)return
   const commands=state==='near'?[['Z','Cabin']]:state==='driver'?[['Z','Exterior'],['C','View'],['J','Invite']]:

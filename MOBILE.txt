@@ -1,0 +1,7 @@
+Kurukkanmoola X on mobile
+
+Extract the full folder. On Windows with Node.js 24 or newer, run START-LAN.bat on a trusted private network. Keep the server open. On a phone connected to the same Wi-Fi, open the LAN address it displays.
+
+Drag the left stick to move or drive. Push farther to run. Drag the scene to look around. Use handles conversations and nearby tasks. Enter and Exit control vehicles. Hold Brake to stop. In flight use Up and Down for altitude. Open More for inventory, garage, refuelling and other actions.
+
+Landscape gives the widest view. Touch devices start on Low graphics. Raise quality from Pause if your phone has headroom.

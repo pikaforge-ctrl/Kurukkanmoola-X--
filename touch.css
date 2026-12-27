@@ -1,0 +1,46 @@
+#pad,#pad *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad{position:fixed;inset:0;pointer-events:none;z-index:20}
+#pad>div{position:absolute;pointer-events:auto}
+#stick,#pad button,#touchMenu button{background:#092820bb;border:1px solid #fff7;color:white;box-shadow:0 2px 8px #0003;border-radius:50%;padding:0;font:600 12px system-ui}
+#stick{bottom:calc(22px + env(safe-area-inset-bottom));left:calc(19px + env(safe-area-inset-left));width:116px;height:116px;display:grid;place-items:center;background:radial-gradient(circle,#fff2 44%,#08281e55 45%)}
+#stick i{width:46px;height:46px;border-radius:50%;background:#fff9;border:2px solid white}
+#actions,#tools{display:flex;gap:6px}
+#actions{bottom:calc(18px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));width:168px;flex-wrap:wrap;justify-content:flex-end}
+#actions button{width:52px;height:52px}
+#actions button:last-child{background:#edd39c;color:#123229}
+#tools{top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));gap:3px}
+#tools button{border-radius:12px;height:42px;width:48px;font-size:11px}
+#pad button.pressed{background:#fff;color:#152}
+#touchMenu{width:min(360px,94vw);padding:12px}
+#touchMenu button{border-radius:12px;width:47%;margin:1%;height:44px}
+html.touch #world canvas{touch-action:none}
+.touch :is(#keys,#brand,#telemetry,#compass,#phoneKey,#districtKey,#crewKey,#status #pauseButton,#status #weather,#status i,#weatherIcon,#jobRole){display:none!important}
+.touch #status,.touch #jobHud,.touch #socialHud{top:56px;right:8px;gap:3px;padding:2px 5px;min-width:0;font-size:11px}
+.touch #jobHud{top:96px}
+.touch #socialHud{right:124px}
+.touch #mapPanel{left:8px;top:8px;bottom:auto;width:102px;pointer-events:none}
+.touch #minimap{width:100%;height:auto}
+.touch .map-label{display:none}
+.touch #vehicleHud{right:9px;bottom:calc(138px + env(safe-area-inset-bottom));width:126px;padding:6px;font-size:10px;pointer-events:none}
+.touch #vehicleHud :is(#travelMode,#energy,#driveInfo,small){display:none}
+.touch #vehicleHud #speed{font-size:16px;line-height:1}
+.touch #mission{top:99px;left:8px;width:52vw;padding:6px;pointer-events:none}
+.touch #mission h2,.touch #mission p{font-size:11px;margin:0}
+.touch #mission small{display:none}
+.touch #prompt{bottom:calc(165px + env(safe-area-inset-bottom));width:50%;padding:6px;font-size:11px;pointer-events:none}
+.touch #toast{top:33%;width:58%;padding:6px;font-size:12px;pointer-events:none}
+.touch dialog{max-height:90dvh;max-width:95vw;overflow:auto}
+@media(max-height:550px){
+.touch #mission{width:25vw;max-height:74px;overflow:hidden}
+.touch #prompt{bottom:14px;width:38%}
+.touch #vehicleHud{transform:none}
+.touch #start:before{height:16vh}
+}
+@media(max-width:385px){
+.touch #mapPanel{width:62px}
+.touch #socialHud{right:120px}
+#tools button{width:44px}
+#stick{left:7px}
+#actions{right:5px;width:156px}
+#actions button{width:48px;height:48px}
+}
