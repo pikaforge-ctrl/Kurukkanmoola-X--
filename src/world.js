@@ -163,7 +163,7 @@ export function createWorld(scene,{assets,renderer}={}){
   const parking=createParking({railway,roads,scene,createVehicle,nearestRoad,terrainHeight,isWater,collision});
   const railClear=railway.excludesVegetation;
   railway.excludesVegetation=(x,z)=>reserved(x,z)||inFallsArena(x,z)||railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
-  const tea=createTea({scene,collision,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
+  const tea=createTea({scene,collision,W:{terrainHeight,isWater,nearestRoad,parking,railway},time:veg.time});
   const paddy=createPaddy({scene,collision,veg,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
   // Reserve the paved yard before placing trees, rocks and grass.
   const yard=(()=>{const hw=46,hd=15;for(let r=0;r<=700;r+=18)for(let a=0;a<(r?16:1);a++){const ang=a/16*Math.PI*2+r*.3,cx=130+Math.cos(ang)*r,cz=-40+Math.sin(ang)*r*.8;if(town.validFootprint(cx,cz,hw,hd,0,{roadMargin:2.5,slope:2.2,margin:.5}))return {cx,cz,hw,hd};}return null;})();
@@ -191,12 +191,12 @@ export function createWorld(scene,{assets,renderer}={}){
 
   /* ---- traffic, people, tea shop interior, wildlife ---- */
   town.serviceStops=roadside.busStops
-  const trafficSys=createTraffic({stops:roadside.busStops,scene,graph,hub,createVehicle,surfaceHeight,size:60,collision,createRider});
+  const trafficSys=createTraffic({stops:roadside.busStops,scene,graph,hub,createVehicle,surfaceHeight:(x,z)=>roadVis.pavementHeight(x,z,surfaceHeight(x,z)),size:60,collision,createRider});
   const lightField=new LightField(lights).finish(scene,{groundAt:surfaceHeight});lap('lights');
   const atmosphere=new Atmosphere(scene,lightField);
   const extra=[];
   {const hc=roadVis.crossings.filter(c=>Math.hypot(c.x,c.z)<90).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))[0];if(hc)extra.push({role:'police',x:hc.x+hc.tz*(hc.width/2+1.8),z:hc.z-hc.tx*(hc.width/2+1.8),yaw:Math.atan2(-hc.tz,hc.tx)});}
-  for(const r of town.placed.filter(p=>p.type==='temple'))extra.push({role:'priest',x:r.door.x+Math.sin(r.rot)*2.5,z:r.door.z+Math.cos(r.rot)*2.5,yaw:r.rot});
+  for(const r of town.placed.filter(p=>p.type==='temple'))extra.push({role:'priest',x:r.door.x+Math.cos(r.rot)*2.6,z:r.door.z-Math.sin(r.rot)*2.6,yaw:r.rot});
   for(const r of [town.landmarkRecs.college,town.landmarkRecs.science])if(r){extra.push({role:'student',x:r.door.x+Math.sin(r.rot)*3,z:r.door.z+Math.cos(r.rot)*3,yaw:r.rot+Math.PI});extra.push({role:'doctor',x:r.door.x+Math.sin(r.rot)*4+2,z:r.door.z+Math.cos(r.rot)*4,yaw:r.rot});}
   for(const [x,z] of jettyPoints)extra.push({role:'fisherman',x:x+3,z:z+3.5});
   if(town.bus)extra.push({role:'driver',x:town.bus.door.x,z:town.bus.door.z,yaw:town.bus.rot});
@@ -249,6 +249,6 @@ export function createWorld(scene,{assets,renderer}={}){
   }
   Object.assign(counts,{buildings:town.placed.length,teaShops:town.teaShops.length,colliders:collision.all.length,vegetation:veg.count,kitTriangles:Math.round(kitMeshes.reduce((s,m)=>s+m.geometry.index.count/3,0)),kitMeshes:kitMeshes.length,streams:streamStats.streams,waterTriangles:waterSys.stats.water,timing,townStats:town.stats,vegStats});
   lap('done');
-  return {...landscape,update,mapCanvas,counts,railway,parking,bridges:roadVis.bridgeDecks.length,colliders,structures,staticMeshes,roadMaterials,lamps,parked,traffic:trafficSys.vehicles,createRider,npcs,boats,markers,roads,landmarks,
+  return {...landscape,pavementHeight:roadVis.pavementHeight,update,mapCanvas,counts,railway,parking,bridges:roadVis.bridgeDecks.length,colliders,structures,staticMeshes,roadMaterials,lamps,parked,traffic:trafficSys.vehicles,createRider,npcs,boats,markers,roads,landmarks,
     jobSites:town.jobSites,teaShops:town.teaShops,collision,field,yard,spawnSpot,trafficSys,npcLife,interiors,fauna,atmosphere,waterSys,veg,town,setNight,lights,lightField};
 }
