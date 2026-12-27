@@ -860,6 +860,7 @@ window.addEventListener('keydown',e=>{
  const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(k)&&!paused)e.preventDefault();if(e.repeat)return;
  if(k==='Escape'){if(!dialogs.some(d=>d.open)&&started){e.preventDefault();openDialog('pause');}return;}
  if(paused)return;if(k==='KeyU'){crew.toggle();return}
+ if(k==='KeyM'){openDialog('fullMap');return}
  if(passenger){if(k==='KeyE')bank('multi',{op:'leave'});return}
  if(cabin.active){if(cabin.key(k,elapsed))return}
  else if(k==='KeyZ'||k==='KeyQ'||(driving?.cabin&&k==='KeyC')){const v=driving||nearCabin();if(v)cabin.start(v,!!driving);else toast('Stand beside a vehicle with passenger seats');return}
@@ -870,7 +871,7 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyR'&&driving&&driving.kind!=='bicycle'&&Math.abs(driving.speed)<1){driving.fuel=100;toast('Tank filled');return}
  if(k==='KeyP'){phone.open();say('phone');return}if(k==='KeyL'){localLife.open();return}keys.add(k);
  if((k==='KeyJ'||k==='KeyK')&&canFight()&&!atSite(player.position)?.grand)combat.attack(k==='KeyJ'?'punch':'kick');
- if(k==='KeyE')enterExit();if(k==='KeyB'&&!shop.active&&!document.body.dataset.voice)shop.navigate();if(k==='KeyF'&&!shop.active)interact();if(k==='KeyM')openDialog('fullMap');if(k==='KeyV')openDialog('garage');if(k==='KeyH')document.body.classList.toggle('hide-hud');if(k==='KeyT'){const list=['sun','cloud','rain','night'];setWeather(list[(list.indexOf(atmosphere)+1)%4]);}if(k==='KeyC'){firstPerson=!firstPerson;toast(firstPerson?'First-person camera':'Third-person camera');}
+ if(k==='KeyE')enterExit();if(k==='KeyB'&&!shop.active&&!document.body.dataset.voice)shop.navigate();if(k==='KeyF'&&!shop.active)interact();if(k==='KeyV')openDialog('garage');if(k==='KeyH')document.body.classList.toggle('hide-hud');if(k==='KeyT'){const list=['sun','cloud','rain','night'];setWeather(list[(list.indexOf(atmosphere)+1)%4]);}if(k==='KeyC'){firstPerson=!firstPerson;toast(firstPerson?'First-person camera':'Third-person camera');}
  if(k==='Space'&&!driving&&!drivingPlane&&verticalSpeed===0&&player.position.y<driveHeight(player.position.x,player.position.z)+.22){verticalSpeed=5;environment?.cue('hop',.31);}
 });window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();if(started&&!dialogs.some(d=>d.open))openDialog('pause');});document.addEventListener('visibilitychange',syncPause);
 const updatePad=touch?installTouch(renderer.domElement,(dx,dy)=>{
@@ -1229,7 +1230,15 @@ function updateCamera(dt){
 }
 let uiTimer=0;
 let nextMapDraw=0
+const keyBar=$('#keys')
+const normalHints=keyBar.innerHTML
+let showingPassengerHints=false
 function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
+ const isPassenger=!!passenger||cabin.riding
+ if(isPassenger!==showingPassengerHints){
+  showingPassengerHints=isPassenger
+  keyBar.innerHTML=isPassenger?'<span><kbd>E</kbd> Exit</span><span><kbd>M</kbd> Map</span><span><kbd>ESC</kbd> Pause</span>':normalHints
+ }
  const {health,wanted,flash}=combat.state;
  $('#energy b').textContent=Math.ceil(stamina)+'%'
  $('#bar div').style.width=stamina+'%'

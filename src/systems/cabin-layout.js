@@ -34,7 +34,7 @@ export function cabinLayout(spec){
   for(let j=1;j<=rows;j++)for(const s of (small||jeep||k==='suv'||k==='bolero')?[-1,0,1]:sides)add(s*x,z+j*(van?.99:small?.846:.898),j);
  }
  const layout={k,bus,van,truck,jeep,small,w,l,front,end,floor,ceiling,driver,seats,
-   walk:bus||van,minZ:bus?front+1.91:z+.51,maxZ:end-.332,eye:bus?2.537:2.04};
+   walk:bus||van,minZ:bus?front+1.91:van?z+.35:z+.51,maxZ:end-.332,eye:bus?2.537:2.04};
  layouts.set(key,layout);return layout;
 }
 
