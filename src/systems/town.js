@@ -73,14 +73,28 @@ export function buildTown(ctx) {
   const faceRoad = (nx, nz) => Math.atan2(-nx, -nz);
 
   /** Build + register a building whose origin sits at (ox,oz). Returns the record or null. */
+  const forecourts=[];
+  function blocksCrossing(x,z,r){
+    return roads.crossings.some(c=>{
+      const dx=x-c.x,dz=z-c.z;
+      return Math.abs(dx*c.tx+dz*c.tz)<r+.55 && Math.abs(dx*c.tz-dz*c.tx)<c.width/2+1.5+r;
+    });
+  }
   function place(type, plan, ox, oz, rot, o = {}) {
     const [cx, cz] = here(ox, oz, rot, 0, plan.zc), zk = type + '@' + zoneAt(ox, oz); stats.tried[zk] = (stats.tried[zk] || 0) + 1;
     if (!validFootprint(cx, cz, plan.hw, plan.hd, rot, o.valid || {})) return null;
+    if(type==='shopHouse'||type==='hut'){
+      for(const d of [.6,1.5,2.5]){
+        const [x,z]=here(ox,oz,rot,0,plan.hd+d);
+        if(collision.circleHits(x,z,.48))return null;
+      }
+    }
     stats.ok[zk] = (stats.ok[zk] || 0) + 1;
     const hs = [[0, 0], [-plan.hw, -plan.hd], [plan.hw, -plan.hd], [-plan.hw, plan.hd], [plan.hw, plan.hd]].map(([a, b]) => th(...here(ox, oz, rot, a, b)));
     const avg = hs.reduce((s, v) => s + v, 0) / hs.length, mn = Math.min(...hs), opts = {...plan.opts, ...o.opts, skirt: Math.min(3.5, avg - mn + .6)};
     const y = avg + .08, info = bk[type](ox, y, oz, rot, opts);
-    collision.add({x: cx, z: cz, w: plan.hw * 2, d: plan.hd * 2, rot, baseY: y, height: info.h ?? HEIGHT[type] ?? 8, kind: 'building', ref: type});
+    const footprint=collision.add({x: cx, z: cz, w: plan.hw * 2, d: plan.hd * 2, rot, baseY: y, height: info.h ?? HEIGHT[type] ?? 8, kind: 'building', ref: type});
+    if(type==='supermarket'||type==='petrol')forecourts.push({footprint,type,ox,oz,rot,y,info});
     const rec = {type, x: ox, z: oz, cx, cz, rot, hw: plan.hw, hd: plan.hd, zc: plan.zc, y, info}; placed.push(rec);
     const [dx, dz] = here(ox, oz, rot, info.door.x, info.door.z); rec.door = {x: dx, z: dz}; serviceDrop(rec);
     if (type === 'teaShop') teaShops.push({id: teaShops.length, x: dx, z: dz, yaw: rot, bx: ox, bz: oz, name: opts.signName || 'Chaya Kada', y});
@@ -121,7 +135,7 @@ export function buildTown(ctx) {
     const flush = i => { if (runStart === null) return; const a = runStart * pl, b = i * pl, mx = x0 + dx * (a + b) / 2, mz = z0 + dz * (a + b) / 2; collision.add({x: mx, z: mz, w: .32, d: b - a + .2, rot: Math.atan2(dx, dz), baseY: th(mx, mz), height: height + .1, kind: 'wall'}); runStart = null; };
     for (let i = 0; i < n; i++) {
       const ax = x0 + dx * pl * i, az = z0 + dz * pl * i, bx = ax + dx * pl, bz = az + dz * pl, mx = (ax + bx) / 2, mz = (az + bz) / 2;
-      const ok = field.clearance(mx, mz) > .9 && field.clearance(ax, az) > .6 && field.clearance(bx, bz) > .6 && !W.isWater(mx, mz) && W.waterInfo(mx, mz).distance > 2 && !collision.circleHits(mx, mz, .4, -Infinity, Infinity, ['wall', 'pole']) && !collision.circleHits(ax, az, .25, -Infinity, Infinity, ['wall', 'pole']);
+      const ok = !blocksCrossing(mx,mz,pl/2+.25) && field.clearance(mx, mz) > .9 && field.clearance(ax, az) > .6 && field.clearance(bx, bz) > .6 && !W.isWater(mx, mz) && W.waterInfo(mx, mz).distance > 2 && !collision.circleHits(mx, mz, .4, -Infinity, Infinity, ['wall', 'pole']) && !collision.circleHits(ax, az, .25, -Infinity, Infinity, ['wall', 'pole']);
       if (!ok) { flush(i); continue; }
       if (runStart === null) runStart = i;
       const ya = th(ax, az), yb = th(bx, bz), A0 = [ax, ya - .2, az], B0 = [bx, yb - .2, bz], A1 = [ax, ya + height, az], B1 = [bx, yb + height, bz];
@@ -245,13 +259,13 @@ export function buildTown(ctx) {
             if (house && setback > 4.5 && tryKind !== 'hut' && R() < .62) compound(rec, {front: Math.max(2, setback - .5), side: R.range(1.8, 3.8), back: R.range(3, 6)});
             if (tryKind === 'shopHouse' && zone !== 'outer' && R() < .6) for (let k = R.int(1, 3); k > 0; k--) {   // motorcycles and scooters parked on the pavement in front of shops
               const lx = R.range(-plan.hw + 1, plan.hw - 1), lz = plan.hd + R.range(1.1, 1.9), [bx, bz] = here(ox, oz, rot, lx, lz), br = rot + Math.PI / 2 + R.range(-.5, .5);
-              if (field.clearance(bx, bz) < .9 || collision.circleHits(bx, bz, .55) || W.isWater(bx, bz)) continue;
+              if (Math.abs(lx)<1.6 || blocksCrossing(bx,bz,1) || field.clearance(bx, bz) < 1.5 || collision.circleHits(bx, bz, .55) || W.isWater(bx, bz)) continue;
               bk.bike(bx, th(bx, bz) + .02, bz, br, {}); collision.add({x: bx, z: bz, w: .6, d: 1.6, rot: br, baseY: th(bx, bz), height: 1, kind: 'prop'});
             }
             prev = rec; s = sc + plan.hw + (tryKind === 'shopHouse' ? 0 : .5);
             if (tryKind === 'shopHouse' && R() < .12) {   // roadside stall beside shops
-              const sp = pointAt(S, Math.min(end, s + 3)), sx = sp.x + sp.nx * side * (w / 2 + sw - .6), sz = sp.z + sp.nz * side * (w / 2 + sw - .6), sr = faceRoad(sp.nx * side, sp.nz * side);
-              if (zone !== 'rural' && sw > 1.5 && validFootprint(sx, sz, 2.2, 1.6, sr, {roadMargin: 0, margin: .5})) { bk.stall(sx, th(sx, sz) + .38, sz, sr, {}); collision.add({x: sx, z: sz, w: 3.8, d: 3, rot: sr, baseY: th(sx, sz), height: 2.4, kind: 'prop'}); }
+              const sp = pointAt(S, Math.min(end, s + 3)), sx = sp.x + sp.nx * side * (w / 2 + sw + 2.1), sz = sp.z + sp.nz * side * (w / 2 + sw + 2.1), sr = faceRoad(sp.nx * side, sp.nz * side);
+              if (zone !== 'rural' && sw > 1.5 && !blocksCrossing(sx,sz,2.6) && !placed.some(p=>Math.hypot(p.door.x-sx,p.door.z-sz)<5.5) && validFootprint(sx, sz, 2.2, 1.6, sr, {roadMargin: 2.2, margin: .5})) { bk.stall(sx, th(sx, sz) + .38, sz, sr, {}); collision.add({x: sx, z: sz, w: 3.8, d: 3, rot: sr, baseY: th(sx, sz), height: 2.4, kind: 'prop'}); }
             }
           } else if (zone === 'core') { if (attempt >= 1) break; tryKind = 'shopHouse'; } else tryKind = house ? 'hut' : 'villa';
         }
@@ -274,5 +288,29 @@ export function buildTown(ctx) {
     g.box(0, 3, 0, .45, 6, .45, K.r('metal'), [.4, .42, .45], 'px nx pz nz'); K.hoarding(g, 0, 5, 0, 10, 4.5, {}); g.box(0, 5.2, .5, 9.6, .08, .5, K.r('metal'), [.4, .4, .42], 'py');
     collision.add({x, z, w: 1, d: 1, baseY: y, height: 6, kind: 'prop'}); hoardings.push({x, z, yaw});
   }
-  return {stats, placed, teaShops, gardenSpots, jobSites, parkedSpots, pedSpots, standSpots, hoardings, landmarkRecs, bus, PLAN, place, placeNear, compound, jobCounter, validFootprint};
+  // Keep the apron reserved during generation. Only solid fixtures block movement.
+  for(const {footprint,type,ox,oz,rot,y,info} of forecourts){
+    collision.remove(footprint);
+    const solid=(lx,lz,w,d,height,kind='prop')=>{
+      const [x,z]=here(ox,oz,rot,lx,lz);
+      collision.add({x,z,w,d,height,baseY:y,rot,kind,ref:type});
+    };
+    if(type==='supermarket'){
+      const width=(info.hw-3)*2;
+      solid(0,0,width,16,info.h,'building');
+      for(const side of [-1,1])solid(side*(width*1.5/7-.3),11.3,.35,.35,4.3);
+    }else{
+      solid(0,-3.6,6.8,5.2,4,'building');
+      for(const side of [-1,1]){
+        for(const z of [4,8.5])solid(side*5.5,z,.6,.6,5.4);
+        for(const z of [5,7.6])solid(side*4.2,z,.75,.5,1.7);
+      }
+      solid(10.5,14,.3,.3,8);
+    }
+  }
+  const onForecourt=(x,z)=>forecourts.some(({footprint:f})=>{
+    const dx=x-f.cx,dz=z-f.cz;
+    return Math.abs(dx*f.c-dz*f.s)<=f.hw+.6 && Math.abs(dx*f.s+dz*f.c)<=f.hd+.6;
+  });
+  return {onForecourt, stats, placed, teaShops, gardenSpots, jobSites, parkedSpots, pedSpots, standSpots, hoardings, landmarkRecs, bus, PLAN, place, placeNear, compound, jobCounter, validFootprint};
 }

@@ -55,19 +55,34 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
   function spawnWalker(p, pos) {
     for (let a = 0; a < 40; a++) {
       const ed = urbanEdges[(R() * urbanEdges.length) | 0], s = R() * ed.e.len, pt = pointAt(ed.S, s), d = Math.hypot(pt.x - pos.x, pt.z - pos.z); if (d < 35 || d > 230) continue;
-      village.reset(p); p.ed = ed; p.s = s; p.dir = R() < .5 ? 1 : -1; p.side = R() < .5 ? 1 : -1; p.speed = R.range(1.05, 1.55); p.active = true; p.pause = 0; p.mesh.visible = true;
+      village.reset(p); p.connecting=null; p.ed = ed; p.s = s; p.dir = R() < .5 ? 1 : -1; p.side = R() < .5 ? 1 : -1; p.speed = R.range(1.05, 1.55); p.active = true; p.pause = 0; p.mesh.visible = true;
       const q = walkerPos(p, {}); if (!spotOk(q.x, q.z, .3)) { p.active = false; continue; } put(p, q.x, q.z, faceYaw(q.fx, q.fz)); return true;
     } return false;
   }
   function stepWalker(p, dt) {
     if (p.pause > 0) { p.pause -= dt; p.animate(0, p.phase); return; }
-    p.s += p.dir * p.speed * dt; const e = p.ed.e;
+    const oldEdge=p.ed, oldS=p.s, oldSide=p.side, oldDir=p.dir;
+    if(!p.connecting)p.s += p.dir * p.speed * dt; const e = p.ed.e;
     if (p.s <= 0 || p.s >= e.len) {
       const nodeId = p.s <= 0 ? e.a : e.b, node = graph.nodes[nodeId], options = node.edges.map(r => edgeById.get(r.e)).filter(o => o && o !== p.ed);
-      if (!options.length || nodeId === hub?.id) { p.dir = -p.dir; p.s = clamp(p.s, 0, e.len); } else { const o = choosePavement(nodeId,options,p.destination) || R.pick(options); p.ed = o; p.dir = o.e.a === nodeId ? 1 : -1; p.s = p.dir > 0 ? .1 : o.e.len - .1; if (R() < .3) p.side = -p.side; }
+      if (!options.length || nodeId === hub?.id) { p.dir = -p.dir; p.s = clamp(p.s, 0, e.len); } else { const o = choosePavement(nodeId,options,p.destination) || R.pick(options); p.ed = o; p.dir = o.e.a === nodeId ? 1 : -1; p.s = p.dir > 0 ? .1 : o.e.len - .1; const m=p.mesh.position;
+        p.side=1; const a=walkerPos(p,{});
+        p.side=-1; const b=walkerPos(p,{});
+        if(Math.hypot(a.x-m.x,a.z-m.z)<Math.hypot(b.x-m.x,b.z-m.z))p.side=1; }
     }
     const q = walkerPos(p, tmp), m = p.mesh.position, hx = q.x - m.x, hz = q.z - m.z, hl = Math.hypot(hx, hz);
-    if (collision.circleHits(q.x, q.z, .28)) { p.dir = -p.dir; return; }   // never walk through a solid; turn around
+    // Connecting two offset pavements takes time. Never jump directly to the new edge.
+    const step=p.speed*dt;
+    if(hl>step+.001){
+      if(!p.connecting)p.connecting={ed:oldEdge,s:oldS,side:oldSide,dir:oldDir};
+      q.x=m.x+hx*step/hl; q.z=m.z+hz*step/hl;
+    }
+    if (collision.circleHits(q.x,q.z,.28) || (p.connecting && field.clearance(q.x,q.z)<0 && !gapClear(q))) {
+      if(p.connecting && !collision.circleHits(q.x,q.z,.28)) { p.animate(0,p.phase);return; }
+      const prev=p.connecting||{ed:oldEdge,s:oldS,side:oldSide,dir:oldDir};
+      p.ed=prev.ed;p.s=prev.s;p.side=prev.side;p.dir=-prev.dir;p.connecting=null;return;
+    }
+    if(hl<=step+.001)p.connecting=null;
     m.x = q.x; m.z = q.z; m.y = surfaceHeight(q.x, q.z); if (hl > .001) p.mesh.rotation.y += wrap(faceYaw(hx / hl, hz / hl) - p.mesh.rotation.y) * Math.min(1, dt * 6);
     p.phase += dt * p.speed * .48; p.animate(p.speed, p.phase); if (R() < dt * .06) p.pause = R.range(2.5, 7);
   }
@@ -75,9 +90,15 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
   /* ---- pooled zebra-crossing pedestrians: wait for a gap, then cross ---- */
   const crossers = Array.from({length: crosserCount}, () => { const [n_, w] = lineFor('walker'), p = make(roleFor(), 'crosser', n_, w); p.active = false; p.mesh.visible = false; p.mesh.position.set(0, -1000, 0); return p; });
   const gapClear = c => { for (const v of trafficVehicles) { if (!v.ai.active) continue; if (Math.hypot(v.mesh.position.x - c.x, v.mesh.position.z - c.z) < 24 && v.ai.speed > .8) return false; } return true; };
+  const clearCrossings=crossings.filter(c=>{
+    const half=c.width/2+1.5;
+    for(let d=-half;d<=half+.01;d+=.1)
+      if(collision.circleHits(c.x+c.tz*d,c.z-c.tx*d,.34))return false;
+    return true;
+  });
   function spawnCrosser(p, pos) {
     for (let a = 0; a < 30; a++) {
-      const c = crossings[(R() * crossings.length) | 0]; if (!c) return false; const d = Math.hypot(c.x - pos.x, c.z - pos.z); if (d < 28 || d > 170) continue;
+      const c = clearCrossings[(R() * clearCrossings.length) | 0]; if (!c) return false; const d = Math.hypot(c.x - pos.x, c.z - pos.z); if (d < 28 || d > 170) continue;
       const dir = R() < .5 ? 1 : -1, half = c.width / 2 + 1.5; village.reset(p); p.c = c; p.ax = c.tz * dir; p.az = -c.tx * dir; p.half = half; p.t = 0; p.active = true; p.state = 'wait'; p.wait = 0; p.speed = R.range(1.25, 1.6); p.mesh.visible = true;
       put(p, c.x - p.ax * half, c.z - p.az * half, faceYaw(p.ax, p.az)); if (!spotOk(p.mesh.position.x, p.mesh.position.z, .3)) { p.active = false; continue; } return true;
     } return false;

@@ -53,3 +53,31 @@ test('named town map pins lead to clear positions by the correct doors',()=>{
   assert.ok(!L.isWater(pin.x,pin.z),pin.name);
  }
 });
+
+test('pedestrian crossings and building approaches have room for a person', () => {
+  for (const c of w.roadVis.crossings) {
+    const half=c.width/2+1.5;
+    for(let d=-half;d<=half+.001;d+=.1)
+      assert.ok(!collision.circleHits(c.x+c.tz*d,c.z-c.tx*d,.28), 'crossing '+c.edge);
+  }
+  for (const b of town.placed) {
+    if(!b.door)continue;
+    const open=[.8,1.2,1.5,2,2.5].some(d=>!collision.circleHits(
+      b.door.x+d*Math.sin(b.rot),b.door.z+d*Math.cos(b.rot),.32));
+    assert.ok(open, b.type+' approach at '+b.x+','+b.z);
+  }
+});
+
+test('pavement height follows raised walkways and leaves unpaved ground alone', () => {
+  const {pavementHeight,edgeData}=w.roadVis;
+  let raised=0;
+  for(const ed of edgeData.filter(e=>e.curbs)){
+    for(const p of ed.S){
+      const offset=ed.e.width/2+1;
+      const x=p.x+p.nx*offset,z=p.z+p.nz*offset,base=L.surfaceHeight(x,z);
+      if(pavementHeight(x,z,base)>base+.25)raised++;
+    }
+  }
+  assert.ok(raised>100);
+  assert.equal(pavementHeight(1e5,1e5,7),7);
+});
