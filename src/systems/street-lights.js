@@ -23,7 +23,7 @@ export function createSignals(nodes, out, hub, height) {
       main ??= {dx,dz};
       const axis = Math.abs(dx*main.dx + dz*main.dz) > .707 ? 0 : 1;
       const x=p.x-dz*(e.width/2+.55), z=p.z+dx*(e.width/2+.55);
-      lines.set(e.id,{axis,stop,x,z,y:height(x,z),yaw:Math.atan2(dx,dz)});
+      lines.set(e.id,{axis,stop,x,z,y:Math.max(height(x,z),height(p.x,p.z),p.y??-Infinity),yaw:Math.atan2(dx,dz)});
     }
     if (new Set([...lines.values()].map(l=>l.axis)).size===2) {
       junctions.set(node.id,lines);
