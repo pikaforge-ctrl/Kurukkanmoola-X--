@@ -26,12 +26,12 @@ export function createMetroJourney(rail){
   const lift=rail.liftAt(p);if(lift)return {type:'lift',lift};
   const station=rail.stationAt(p);
   if(station)return {type:'ticket',station};
-  for(let t=0;t<2;t++){
+  for(let t=0;t<4;t++){
    const f=rail.trainFrame(now(),t);
    if(!f.service.stopped)continue;
    const l=p.clone().sub(f.center).applyQuaternion(f.q.clone().invert());
-   if(l.x>=1.15&&l.x<=3.4&&Math.abs(l.y-.55)<1.1&&Math.abs(l.z)<1.75)
-    return {type:state.ticket?.direction===t&&state.ticket.from===f.service.index?'board':'needTicket',frame:f,train:t};
+   if(l.x>=-.65&&l.x<=4.2&&Math.abs(l.y-.55)<1.1&&Math.abs(l.z)<2.2)
+    return {type:state.ticket?.direction===t%2&&state.ticket.from===f.service.index?'board':'needTicket',frame:f,train:t};
   }
   return null;
  }

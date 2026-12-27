@@ -303,6 +303,33 @@ export function buildMetroStation({person,frame,station,instance,materials, surf
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,side:T.FrontSide}));
   mesh.position.copy(pos(x,y,z));mesh.quaternion.copy(rot);if(reverse)mesh.rotateY(Math.PI);scene.add(mesh);
   const back=mesh.clone();back.rotateY(Math.PI);back.translateZ(.012);scene.add(back);
+  return tex;
+ }
+ const boards=[];
+ function display(rows,loads){
+  for(const tex of boards){
+   const c=tex.image.getContext('2d');
+   c.fillStyle='#071b2c';c.fillRect(0,0,768,384);
+   c.textAlign='left';c.font='bold 32px Arial';c.fillStyle='#61e8d0';
+   c.fillText(station.name.toUpperCase()+'   /   KMMR',24,44,720);
+   c.font='bold 23px Arial';c.fillStyle='#adcadb';
+   const columns=[24,170,338,614];
+   const print=(values,y)=>values.forEach((v,i)=>c.fillText(v,columns[i],y));
+   print(['TRAIN','PLATFORM','TIME  (MIN:SEC)','RIDERS'],92);
+   rows.forEach(({train,boarding,seconds},i)=>{
+    c.fillStyle=i%2?'#102d43':'#0c2437';c.fillRect(0,108+i*68,768,66);
+    c.fillStyle=boarding?'#62efb3':'#ffca67';c.font='bold 32px monospace';
+    const clock=[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
+    print(['M0'+(train+1),'P'+(train%2+1),(boarding?'DEP ':'ARR ')+clock,String(loads[train])],152+i*68);
+   });
+   tex.needsUpdate=true;
+  }
+ }
+ for(const side of [-1,1]){
+  const tex=sign('',side*6.2,3.95,6,3.9,1.95);
+  tex.image.height=384;boards.push(tex);
+  for(const dx of [-1,1])box(steel,side*6.2+dx,6.8,6,.055,3.8,.055);
+  box(concrete,side*3.8,.63,0,.6,.24,1.8);
  }
  for(const end of [-1,1])sign(station.name.toUpperCase()+'  ·  METRO',0,-3,end*24.12,15,2,end<0);
  for(const side of [-1,1]){
@@ -315,6 +342,7 @@ export function buildMetroStation({person,frame,station,instance,materials, surf
   const l=local(x,z),ax=Math.abs(l.x);
   const ys=[];
   if(ax<=22&&l.z>=-24&&l.z<=24)ys.push(-6);
+  if(ax>=3.5&&ax<=4.1&&Math.abs(l.z)<=.9)ys.push(.75);
   if(ax>=4.1&&ax<=8.2&&Math.abs(l.z)<=23)ys.push(.75);
   if(ax>=8&&ax<=11.1&&l.z>=-15&&l.z<=12.2)ys.push(-6+(l.z+15)/27*6.75);
   if(ax>=8&&ax<=22&&l.z>=-18&&l.z<=-12)ys.push(.75);
@@ -342,7 +370,7 @@ export function buildMetroStation({person,frame,station,instance,materials, surf
   const up=Math.abs(dx)<Math.abs(dx2);
   return forward.clone().multiplyScalar((up?-1:1)*ac.dir);
  }
- return {details,blocks,atCounter,entrance,floorAt,liftAt,local,pos,origin,escalatorAt,access};
+ return {display,details,blocks,atCounter,entrance,floorAt,liftAt,local,pos,origin,escalatorAt,access};
 }
 
 

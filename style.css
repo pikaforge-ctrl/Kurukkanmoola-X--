@@ -142,3 +142,7 @@ body #districtKey { top:134px; left:auto; right:185px; transform:none; }
   body #phoneKey { right:133px; top:170px; }
   #brand { transform:scale(.6); }
 }
+
+.metro-chart{background:#0a2033;color:#e4f5ff;padding:10px;border-radius:8px;margin-bottom:12px;font:600 clamp(11px,2.7vw,14px)/2 system-ui;font-variant-numeric:tabular-nums}
+.metro-chart div{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.metro-chart meter{width:100%;min-width:16px}

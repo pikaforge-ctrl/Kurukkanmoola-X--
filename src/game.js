@@ -173,7 +173,7 @@ function updateSoundscape(now){
  if(now<nextMix)return;
  nextMix=now+180;
  const {x,z}=activePosition();
- const indoors=interiors.active||shop.active||metro.state.active||journey.state.aboard||inside||depot?.active();
+ const indoors=interiors.active||shop.active||metro.state.active||journey.state.aboard!==null||inside||depot?.active();
  environment.fade(mix(time,atmosphere==='rain',forestZone(x,z),Math.hypot(x-FALLS.x,z-FALLS.z),indoors,driving||passenger||drivingPlane,paused));
 }
 function networkBase(){return location.origin;}
@@ -459,7 +459,7 @@ function followDriver(){
 }
 function presence(){
  const {x,y,z}=activePosition()
- return {x,y,z,id:playerId,name:playerName,vehicle:driving?.kind||'',free:!cabin.riding&&!driving&&!drivingPlane&&!inside&&!metro.state.active&&!interiors.active&&!journey.state.aboard}
+ return {x,y,z,id:playerId,name:playerName,vehicle:driving?.kind||'',free:!cabin.riding&&!driving&&!drivingPlane&&!inside&&!metro.state.active&&!interiors.active&&journey.state.aboard===null}
 }
 
 function bank(action,params={}){
@@ -662,7 +662,7 @@ const signals = world.trafficSys?.signals?.heads
     : () => {};
 
 const headlights = headlamps(scene);
-const canFight=()=>!cabin.active&&!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!journey.state.aboard&&!journey.state.lift;
+const canFight=()=>!cabin.active&&!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&journey.state.aboard===null&&!journey.state.lift;
 combat=createCombat({
  scene,world,player,person:()=>characters[character],playerBlocked:blocked,createVehicle,createPerson,box,sign,height:driveHeight,
  toast,onWarning:()=>say('fight'),
@@ -786,6 +786,23 @@ function openMetroMenu(ctx){
   });
  }else{
   const station=ctx.station;title.textContent=station.name+' · Tickets · ₹'+money;
+  const chart=document.createElement('div');chart.className='metro-chart';
+  list.before(chart);
+  function refresh(){
+   const rail=world.railway;
+   chart.replaceChildren();
+   for(const {train,boarding,seconds} of rail.departures(station.index,journey.now())){
+    const count=rail.commuters.loads[train];
+    const row=document.createElement('div'),bar=document.createElement('meter');
+    bar.max=24;bar.value=count;
+    const clock=[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
+    row.append('M0'+(train+1)+' · P'+(train%2+1)+' · '+(boarding?'Departs ':'Arrives ')+clock,bar,count+' riders');
+    chart.append(row);
+   }
+  }
+  refresh();
+  const timer=setInterval(refresh,1000);
+  $('#railMenu').addEventListener('close',()=>{clearInterval(timer);chart.remove()},{once:true});
   for(const dest of world.railway.stations){
    if(dest.index===station.index)continue;
    const b=document.createElement('button');const fare=metroFare(world.railway.route,station,dest);
@@ -799,7 +816,7 @@ function openMetroMenu(ctx){
 function metroInteract(){
  const ctx=journey.context(player.position);if(!ctx)return false;
  if(ctx.type==='lift'||ctx.type==='ticket')openMetroMenu(ctx);
- else if(ctx.type==='board'){journey.board(ctx);orbit=0;pitch=.03;journey.update(0,player.position,new Set(),orbit);toast('Aboard KMMR.');}
+ else if(ctx.type==='board'){journey.board(ctx);orbit=0;pitch=.03;journey.update(0,player.position,new Set(),orbit);verticalSpeed=0;toast('Aboard M0'+(ctx.train+1)+' · 0 switches track while stopped');}
  else if(ctx.type==='sit'){if(journey.sit())toast('Seated · E to stand');}
  else if(ctx.type==='stand'){journey.stand();orbit=0;}
  else if(ctx.type==='alight'){journey.alight(player.position);verticalSpeed=0;toast('Exited metro.');}
@@ -860,6 +877,7 @@ window.addEventListener('keydown',e=>{
  const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(k)&&!paused)e.preventDefault();if(e.repeat)return;
  if(k==='Escape'){if(!dialogs.some(d=>d.open)&&started){e.preventDefault();openDialog('pause');}return;}
  if(paused)return;if(k==='KeyU'){crew.toggle();return}
+ if(k==='Digit0'&&journey.state.aboard!==null){toast(world.railway.switchTrack(journey.now(),journey.state.aboard));return}
  if(k==='KeyM'){openDialog('fullMap');return}
  if(passenger){if(k==='KeyE')bank('multi',{op:'leave'});return}
  if(cabin.active){if(cabin.key(k,elapsed))return}
@@ -1277,7 +1295,7 @@ loadModelManifest().then(async m=>{manifest=m;for(const key of ['male','female']
 let previous=null;
 const localLife=district({scene,world,box,sign,combat,toast,bank,addMoney,openDialog,closeDialog,
  position:activePosition,car:()=>driving,status:()=>estate.life,balance:()=>money,route:w=>{manualWaypoint=!!w;waypoint=w},
- weather:()=>atmosphere,setWeather,audio:()=>[ambienceCtx,ambienceMaster],outside:()=>!drivingPlane&&!interiors.active&&!metro.state.active&&!journey.state.aboard&&!inside&&!depot?.active()})
+ weather:()=>atmosphere,setWeather,audio:()=>[ambienceCtx,ambienceMaster],outside:()=>!drivingPlane&&!interiors.active&&!metro.state.active&&journey.state.aboard===null&&!inside&&!depot?.active()})
 import {smartphone} from './phone.js'
 const phone=smartphone({players:()=>crew.players(),inventory:shop.inventory,office:shop.office,market:()=>shop.navigate(),
  news:()=>[$('#clock').textContent+' · '+$('#weather').textContent,$('#onlineCount').textContent,$('#missionTitle').textContent,$('#missionText').textContent],

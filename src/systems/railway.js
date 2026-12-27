@@ -65,7 +65,7 @@ export function makeRailRoute(surfaceHeight,waterLevelAt,isWater){
 export const METRO_CONFIG={maxSpeed:70/3.6,dwell:30,acceleration:1};
 export function metroSchedule(train=0,stops=null){
  const ds=stops?stops.map(s=>s.distance):Array.from({length:18},(_,i)=>i*1200);
- const length=21600,dir=train===0?1:-1;
+ const length=21600,dir=train%2?-1:1;
  const order=Array.from({length:18},(_,i)=>dir===1?i:(18-i)%18);
  const legs=order.map((index,i)=>{
   const next=order[(i+1)%18],distance=((ds[next]-ds[index])*dir+length)%length;
@@ -75,7 +75,7 @@ export function metroSchedule(train=0,stops=null){
   return {index,distance,peak,accel,seconds:distance/peak+accel};
  });
  const cycle=legs.reduce((n,l)=>n+l.seconds+METRO_CONFIG.dwell,0);
- let start=train?-120:0;
+ let start=(train%2?-120:0)+(train>=2?cycle/2:0);
  const arrivals=[];
  for(const leg of legs){arrivals[leg.index]=start;start+=METRO_CONFIG.dwell+leg.seconds;}
  return {ds,dir,length,legs,cycle,arrivals};
@@ -96,6 +96,24 @@ export function metroService(time,train=0,stops=null){
  }
  return {index:0,stopped:true,remaining:METRO_CONFIG.dwell,distance:0,direction:dir,speed:0};
 }
+export function departures(schedules,index,time){
+ return schedules.map(({cycle,arrivals},train)=>{
+  const elapsed=((time-arrivals[index])%cycle+cycle)%cycle;
+  const boarding=elapsed<METRO_CONFIG.dwell;
+  const seconds=Math.ceil(boarding?METRO_CONFIG.dwell-elapsed:cycle-elapsed);
+  return {train,boarding,seconds};
+ }).sort((a,b)=>Number(b.boarding)-Number(a.boarding)||a.seconds-b.seconds);
+}
+
+// Each siding stays outside its own main line and rejoins before the next stop.
+export function branchOffset(distance,stops){
+ const d=(distance%21600+21600)%21600;
+ const next=stops.findIndex(s=>s.distance>d);
+ const start=stops[next<0?stops.length-1:next-1].distance;
+ const end=next<0?21600:stops[next].distance;
+ const u=Math.max(0,Math.min(1,(Math.min(d-start,end-d)-100)/120));
+ return 3.8*u*u*(3-2*u);
+}
 export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isWater,collision,field}) {
   const route=makeRailRoute(surfaceHeight,waterLevelAt,isWater);
   const root=new THREE.Group();scene.add(root);
@@ -109,15 +127,50 @@ export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isW
     batches.get(mat).push(dummy.matrix.clone());
   }
   function offset(f,x,y,z=0){return f.p.clone().addScaledVector(f.right,x).addScaledVector(f.up,y).addScaledVector(f.forward,z);}
+  const schedules=Array.from({length:4},(_,t)=>metroSchedule(t,route.stops));
+  const branches=new Map();
+  function switchTrack(time,t){
+    const svc=metroService(time,t,route.stops);
+    if(!svc.stopped)return 'Track locked until the next stop';
+    const departure=time+svc.remaining;
+    if(Math.abs((branches.get(t)??-Infinity)-departure)<.1){
+      branches.delete(t);return 'Main track selected';
+    }
+    branches.set(t,departure);
+    return 'Outer passing track selected for this leg';
+  }
+  function lane(time,t,d,svc){
+    const departure=branches.get(t);
+    if(departure===undefined||svc.stopped)return 2.2;
+    const arrival=time+svc.remaining;
+    const leg=schedules[t].legs.find(l=>l.index===svc.index);
+    return 2.2+(Math.abs(arrival-leg.seconds-departure)<.1?branchOffset(d,route.stops):0);
+  }
+  const deckCells=new Map();
+  const cell=(x,z)=>Math.floor(x/32)+','+Math.floor(z/32);
   const identity=new THREE.Quaternion();
   const n=Math.ceil(route.length/8), step=route.length/n;
   for(let i=0;i<n;i++){
     const f=route.frame((i+.5)*step);
-    instance(concrete,offset(f,0,-.85),[11.2,1.2,step+.25],f.rotation);
+    const d=(i+.5)*step,shift=branchOffset(d,route.stops);
+    const width=shift>0?16:11.2;
+    for(const dx of [-13,0,13])for(const dz of [-13,0,13]){
+      const key=cell(f.p.x+dx,f.p.z+dz);
+      if(!deckCells.has(key))deckCells.set(key,new Map());
+      deckCells.get(key).set(i,{f,width});
+    }
+    if(shift>0)for(const side of [-1,1]){
+      const slope=side*(branchOffset(d+4,route.stops)-branchOffset(d-4,route.stops))/8;
+      const q=f.rotation.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.atan(slope)));
+      const x=side*(2.2+shift);
+      for(const rail of [-.79,.79])instance(steel,offset(f,x+rail,.04),[.14,.19,step+.27],q);
+      for(const z of [-3,-1,1,3])instance(tie,offset(f,x+slope*z,-.19,z),[3.2,.18,.24],q);
+    }
+    instance(concrete,offset(f,0,-.85),[width,1.2,step+.25],f.rotation);
     for(const track of [-2.2,2.2]){
       for(const side of [-1,1])instance(steel,offset(f,track+side*.79,.04),[.14,.19,step+.22],f.rotation);
     }
-    for(const side of [-1,1])instance(steel,offset(f,side*5.3,-.1),[.12,.2,step+.22],f.rotation);
+    for(const side of [-1,1])instance(steel,offset(f,side*(width/2-.3),-.1),[.12,.2,step+.22],f.rotation);
     if(i%5===0&&!route.stops.some(s=>f.p.distanceToSquared(route.at(s.distance))<28**2)){
       const p=f.p, ground=surfaceHeight(p.x,p.z);
       // Leave roads and existing buildings clear of columns.
@@ -156,7 +209,7 @@ export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isW
   function part(group,mat,x,y,z,w,h,d){
     const m=new THREE.Mesh(boxGeo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);group.add(m);
   }
-  for(let t=0;t<2;t++){
+  for(let t=0;t<4;t++){
     const cars=[];
     for(let c=0;c<3;c++){
       const car=new THREE.Group();root.add(car);cars.push(car);
@@ -214,7 +267,7 @@ export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isW
        }
        const cv=document.createElement('canvas');cv.width=512;cv.height=96;
        const ctx=cv.getContext('2d');ctx.fillStyle='#14272c';ctx.fillRect(0,0,512,96);
-       ctx.fillStyle='#ffb34b';ctx.textAlign='center';ctx.font='bold 42px Arial';ctx.fillText('KMMR  •  CITY LINE',256,64);
+       ctx.fillStyle='#ffb34b';ctx.textAlign='center';ctx.font='bold 42px Arial';ctx.fillText('M0'+(t+1)+'  •  CITY LINE',256,64);
        const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
        const label=new THREE.Mesh(new THREE.PlaneGeometry(1.55,.29),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
        label.position.set(0,3.18,end*6.88);if(end<0)label.rotation.y=Math.PI;car.add(label);
@@ -223,8 +276,14 @@ export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isW
     trains.push(cars);
   }
   const commuters=createCommuters({stations,route,root,trains,person,
-    schedules:[metroSchedule(0,route.stops),metroSchedule(1,route.stops)]});
+    schedules});
+  let lastSecond;
   function update(time,viewer){
+    if(lastSecond!==Math.floor(time)){
+      lastSecond=Math.floor(time);
+      for(const s of stations)if(!viewer||viewer.distanceToSquared(s.architecture.origin)<150**2)
+        s.architecture.display(departures(schedules,s.index,time),commuters.loads);
+    }
     for(const s of stations)s.architecture.details.visible=!viewer||viewer.distanceToSquared(s.architecture.origin)<150**2;
     for(const d of doorPanels){
      const svc=metroService(time,d.t,route.stops);
@@ -233,9 +292,9 @@ export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isW
     trains.forEach((cars,t)=>{
       const service=metroService(time,t,route.stops);
       cars.forEach((car,c)=>{
-        const dir=t===0?1:-1;
+        const dir=service.direction;
         const f=route.frame(service.distance+dir*(1-c)*14);
-        car.position.copy(f.p).addScaledVector(f.right,dir*2.2).addScaledVector(f.up,.17);
+        car.position.copy(f.p).addScaledVector(f.right,dir*lane(time,t,service.distance+dir*(1-c)*14,service)).addScaledVector(f.up,.17);
 
         car.quaternion.copy(f.rotation);
         if(dir<0)car.rotateY(Math.PI);
@@ -247,6 +306,14 @@ export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isW
   
   function floorAt(x,z,y=Infinity){
    let h=-Infinity;
+   const nearby=deckCells.get(cell(x,z));
+   if(nearby)for(const {f,width} of nearby.values()){
+     const dx=x-f.p.x,dz=z-f.p.z;
+     const along=dx*f.forward.x+dz*f.forward.z;
+     const top=f.p.y+along*f.forward.y+.14;
+     if(Math.abs(along)<=4.15&&Math.abs(dx*f.right.x+dz*f.right.z)<=width/2&&y>=top-.75)
+       h=Math.max(h,top);
+   }
    for(const s of stations)if(Math.abs(s.x-x)<180&&Math.abs(s.z-z)<180)h=Math.max(h,s.architecture.floorAt(x,z,y));
    return h;
   }
@@ -259,10 +326,10 @@ export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isW
   }
   function trainFrame(time,t){
    const service=metroService(time,t,route.stops),f=route.frame(service.distance);
-   const dir=t===0?1:-1;
+   const dir=service.direction;
    const q=f.rotation.clone();
    if(dir<0)q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI));
-   const center=f.p.clone().addScaledVector(f.right,dir*2.2).addScaledVector(f.up,.17);
+   const center=f.p.clone().addScaledVector(f.right,dir*lane(time,t,service.distance,service)).addScaledVector(f.up,.17);
    return {service,center,q};
   }
   function escalatorAt(p){
@@ -282,5 +349,5 @@ export function createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isW
   function blocks(x,z,y,r){
    return stations.some(s=>Math.abs(s.x-x)<180&&Math.abs(s.z-z)<180&&s.architecture.blocks(x,z,y,r));
   }
-  return {route,stations,commuters,blocks,update,floorAt,liftAt,stationAt,trainFrame,escalatorAt,excludesVegetation,service:(time,t)=>metroService(time,t,route.stops),near(p){return stations.find(s=>s.entrance&&Math.hypot(p.x-s.entrance.x,p.z-s.entrance.z)<5)||null;}};
+  return {departures:(i,time)=>departures(schedules,i,time),switchTrack,route,stations,commuters,blocks,update,floorAt,liftAt,stationAt,trainFrame,escalatorAt,excludesVegetation,service:(time,t)=>metroService(time,t,route.stops),near(p){return stations.find(s=>s.entrance&&Math.hypot(p.x-s.entrance.x,p.z-s.entrance.z)<5)||null;}};
 }
