@@ -1,0 +1,36 @@
+#pfGarage{width:min(1110px,96vw);max-width:96vw;max-height:94dvh;padding:0;background:#10151b;color:#eff3f6;border:1px solid #43505c;border-radius:16px;overflow:auto;text-align:left;font:14px/1.35 system-ui}
+#pfGarage::backdrop{background:#050a10d9}
+#pfGarage header,#pfGarage .pfBar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px}
+#pfGarage header{border-bottom:1px solid #354450}
+#pfGarage header i{font:italic 1000 23px Arial;color:#ff454a}
+#pfGarage section{display:grid;grid-template-columns:1fr 315px}
+#pfGarage main{min-width:0;background:radial-gradient(ellipse at 50% 40%,#51606a,#17202a 66%)}
+#pfGarage aside{padding:16px;display:grid;align-content:start;gap:10px;background:#12191f}
+#pfGarage .pfTitle{padding:22px 24px 0}
+#pfGarage h2{margin:4px 0;font:italic 900 clamp(24px,3vw,40px) Arial;color:white}
+#pfGarage small,#pfGarage label,#pfGarage span,#pfCompare{font-size:12px;color:#b5c7d4;letter-spacing:.035em}
+#pfStage{height:clamp(210px,36vh,370px)}
+#pfStage canvas{position:static;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#pfGarage label{display:grid;gap:4px;margin:0}
+#pfGarage select,#pfGarage input,#pfGarage button,#pfMobile button,#pfLaunchPad{display:block;color:white;background:#24303b;border:1px solid #415361;border-radius:7px;min-width:0;max-width:100%;height:36px;font:600 13px system-ui;margin:0;padding:5px 10px;cursor:pointer}
+#pfGarage input,#pfGarage select{width:100%;box-sizing:border-box}
+#pfGarage .pfPair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pfGarage button:hover,#pfMobile button:active{background:#404d5b}
+#pfGarage #pfLaunch,#pfLaunchPad{background:#d32e3a;border:none;font-weight:bold}
+#pfGarage #pfLaunch{height:44px}
+#pfGarage #pfService{height:auto;min-height:36px}
+#pfGarage #pfService[hidden]{display:none}
+#pfStats{display:grid;grid-template-columns:repeat(5,1fr);padding:10px 22px;gap:14px 5px}
+#pfStats div{display:grid;border-top:1px solid #becad333;padding-top:6px}
+#pfStats b{font-size:20px}
+#pfCompare{padding:12px 22px}
+#pfLaunchPad,#pfMobile,#pfDash{position:fixed;z-index:90}
+#pfLaunchPad{top:23%;right:12px}
+#pfDash{bottom:8%;left:50%;transform:translateX(-50%);background:#101820ef;border-bottom:3px solid #f83241;font:600 13px monospace;color:#fff;padding:9px 14px;max-width:75vw;pointer-events:none}
+#pfMobile{bottom:2%;left:2%;right:2%;display:flex;gap:5px;flex-wrap:wrap;justify-content:center;touch-action:none}
+#pfMobile button{touch-action:none;min-height:44px;min-width:44px}
+#pfLaunchPad[hidden],#pfMobile[hidden],#pfDash[hidden]{display:none!important}
+#pfGarage aside label{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+#pfGarage input[type=color]{padding:0 3px;min-width:64px}
+#pfGarage #pfService[hidden]{display:none!important}
+@media(max-width:760px){#pfGarage section{grid-template-columns:1fr}#pfGarage header span{display:none}#pfStats{grid-template-columns:repeat(5,1fr);padding:8px}#pfStats b{font-size:15px}#pfGarage small{font-size:10px}#pfDash{bottom:26%;font-size:11px}}

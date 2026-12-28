@@ -125,6 +125,12 @@ function heightAtVertex(x,z){let h=landBase(x,z);const r=nearestRoad(x,z,true),w
 export const TERRAIN_STEP=25,NX=480,NZ=332;
 export const heights=new Float32Array((NX+1)*(NZ+1));
 for(let iz=0;iz<=NZ;iz++)for(let ix=0;ix<=NX;ix++)heights[iz*(NX+1)+ix]=heightAtVertex(-6000+ix*TERRAIN_STEP,-4150+iz*TERRAIN_STEP);
+// KMX earthworks, confined to the dirt courses and jump lane.
+for(const [cx,cz,rise,rx,rz] of [[4825,2000,9,70,55],[4775,2225,6,55,50],[5200,1975,7,80,45],[4400,2350,3,32,32],[4500,2350,4,32,32],[5150,2350,6,45,32]]){
+ for(let z=cz-100;z<=cz+100;z+=25)for(let x=cx-100;x<=cx+100;x+=25){
+ let d=Math.hypot((x-cx)/rx,(z-cz)/rz)
+ if(d<1)heights[(z+4150)/25*(NX+1)+(x+6000)/25]+=rise*(1+Math.cos(d*Math.PI))/2
+ }}
 export function terrainHeight(x,z){const u=clamp((x+6000)/25,0,NX-.000001),v=clamp((z+4150)/25,0,NZ-.000001),ix=Math.floor(u),iz=Math.floor(v),fx=u-ix,fz=v-iz,k=iz*(NX+1)+ix;const a=heights[k],b=heights[k+1],c=heights[k+NX+1],d=heights[k+NX+2];return fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);}
 export function surfaceHeight(x,z){if(Math.abs(Math.hypot(x,z)-39)<=6.4)return Math.max(terrainHeight(0,0),nearestRoad(0,0,true).height)+.24;const r=nearestRoad(x,z,true);return r.distance<=r.road.width/2+.4?Math.max(terrainHeight(x,z),r.height+.15):terrainHeight(x,z);}
 export function forestZone(x,z){return (x<-2200&&(z<400||z>1700))||(z>2500&&x>2800)||(x>4900&&z>0);}

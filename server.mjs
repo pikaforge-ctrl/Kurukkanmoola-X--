@@ -1,4 +1,6 @@
 import {publish} from './ride-state.mjs'
+import {raceDesk} from './pf-server.mjs'
+const pfDesk=raceDesk()
 import {relay} from './voice.mjs';
 import {economy} from './economy.mjs'
 import {openBank} from './storage.mjs'
@@ -53,7 +55,7 @@ const players = new Map();
 const messages = new Map();
 const bills=new Map();
 
-const allowedVehicles = new Set([
+const allowedVehicles = new Set(['kart',
   'hatch',
   'highrange',
   'taxi',
@@ -197,6 +199,10 @@ const server = createServer(async (req, res) => {
       });
     }
 
+    if(url.pathname==='/api/pf-rental'&&req.method==='POST'){
+      const q=await body(req)
+      return json(res,200,pfDesk.request(q,players.get(String(q.id))))
+    }
     // Register or update player
     if (url.pathname === '/api/player' && req.method === 'POST') {
       const p = await body(req);
@@ -207,12 +213,15 @@ const server = createServer(async (req, res) => {
         });
       }
 
-      const vehicle = sanitizeVehicle(p.vehicle);
+      const motorsport=typeof p.vehicle?.kind==='string'&&p.vehicle.kind.startsWith('kmx')
+      const vehicle = motorsport?pfDesk.packet(p.id,p.vehicle):sanitizeVehicle(p.vehicle)
+      if(motorsport&&!vehicle)return json(res,403,{error:'Unverified rental'})
 
       const record = {
         id: String(p.id),
         name: String(p.name).slice(0, 18),
         gender: p.gender || 'other',
+        kmx:p.kmx&&Number.isInteger(p.kmx.id)&&Number.isSafeInteger(p.kmx.slot)&&Number.isFinite(p.kmx.progress)?{id:p.kmx.id,slot:p.kmx.slot,progress:Math.max(0,Math.min(1,p.kmx.progress))}:null,
         riding:p.riding===true,
         traveller: ['male','female'].includes(p.traveller) ? p.traveller : null,
         outfit: sanitizeOutfit(p.outfit),

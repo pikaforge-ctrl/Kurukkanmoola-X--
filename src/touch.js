@@ -21,7 +21,7 @@ export function installTouch(canvas,look,syncPause){
  menu.addEventListener('close',syncPause)
  function close(){menu.close();syncPause()}
  const stick=pad.firstChild, knob=stick.firstChild, held=new Map()
- const send=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,key:code.replace(/^Key/,''),cancelable:true}))
+ const send=(code,down,altKey=code==='KeyN')=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,altKey,key:code.replace(/^Key/,''),cancelable:true}))
  function hold(el,start,move,end){
    let id=null
    el.addEventListener('pointerdown',e=>{
@@ -77,14 +77,19 @@ export function installTouch(canvas,look,syncPause){
  for(const [letter,label] of Object.entries({I:'Inventory',V:'Garage',L:'District',U:'Crew',G:'Gestures',T:'Weather',R:'Refuel',B:'Market'})){
    button(menu,label,()=>{close();send('Key'+letter,true);send('Key'+letter,false)})
  }
+ const raceTools=document.createElement('div')
+ menu.append(raceTools)
+ for(const [label,key] of [['Race office','KeyY'],['Lights','KeyO'],['4WD','KeyQ'],['Road permit','KeyJ'],['Recover','KeyK']]){
+  button(raceTools,label,()=>{close();send(key,true);send(key,false)})
+ }
  let mode
  return (paused,next)=>{
    if(paused!==pad.hidden){pad.hidden=paused;clear()}
    if(mode===next)return
-   clear();mode=next
+   clear();mode=next;raceTools.hidden=mode!=='race'
    const actions=pad.children[1]
    actions.replaceChildren()
-   const extra=mode==='walk'?[['Punch','KeyJ'],['Kick','KeyK'],['Duck','KeyX']]:mode==='plane'?[['Down','ControlLeft']]:[['Horn','KeyN']]
+   const extra=mode==='walk'?[['Punch','KeyJ'],['Kick','KeyK'],['Duck','KeyX']]:mode==='plane'?[['Down','ControlLeft']]:mode==='race'?[['Race','KeyY']]:[['Horn','KeyN']]
    for(const [label,key] of [...extra,['Use','KeyF'],[mode==='walk'?'Enter':'Exit','KeyE'],[mode==='walk'?'Jump':mode==='plane'?'Up':'Brake','Space']])button(actions,label,key)
  }
 }

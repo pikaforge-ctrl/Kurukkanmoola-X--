@@ -14,6 +14,6 @@ export function driveStep(state,input,dt,maxSpeed){
  state.speed=clamp(state.speed,-maxSpeed*.3,maxSpeed);
  const target=((input.left?1:0)-(input.right?1:0))*.48;
  state.steer+=(target-state.steer)*(1-Math.exp(-8*dt));
- state.yaw+=state.steer*state.speed/Math.max(2.1,state.wheelbase)*dt/(1+Math.abs(state.speed)*.026);
+ state.yaw+=(input.surfaceGrip??1)*state.steer*state.speed/Math.max(2.1,state.wheelbase)*dt/(1+Math.abs(state.speed)*.026);
  return {dx:-Math.sin(state.yaw)*state.speed*dt,dz:-Math.cos(state.yaw)*state.speed*dt};
 }

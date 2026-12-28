@@ -11,7 +11,7 @@ const noise=(x,y,z=0)=>{const h=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.
   p=c=>l(l(h(i,j,c),h(i+1,j,c),u),l(h(i,j+1,c),h(i+1,j+1,c),u),v);return l(p(k),p(k+1),w)};
 
 // Procedural albedo, normal and roughness maps from one tiling height field
-function surface(base,size=128){
+export function surface(base,size=128){
   const H=new Float32Array(size*size),at=(x,y)=>H[((y+size)%size)*size+(x+size)%size];
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){const a=x/size*Math.PI*2,b=y/size*Math.PI*2;
     H[y*size+x]=[2,5,11].reduce((s,f)=>s+noise(Math.cos(a)*f+9,Math.sin(a)*f+Math.cos(b)*f,Math.sin(b)*f)/f,0)*1.3;}
@@ -25,13 +25,13 @@ function surface(base,size=128){
 }
 
 // Alpha-masked leaf cluster
-function leafTexture(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+export function leafTexture(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
   for(let i=0;i<90;i++){g.save();g.translate(40+rnd()*176,40+rnd()*176);g.rotate(rnd()*6.3);g.fillStyle=`hsl(${85+rnd()*35},${45+rnd()*25}%,${22+rnd()*22}%)`;
     g.beginPath();g.ellipse(0,0,24,10,0,0,6.3);g.fill();g.restore();}
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 
 // Cheap subsurface scattering: leaves glow when the sun is behind them
-function translucent(m){if(!m||m.userData.sss)return;m.userData.sss=true;
+export function translucent(m){if(!m||m.userData.sss)return;m.userData.sss=true;
   const before=m.onBeforeCompile,key=m.customProgramCacheKey();
   m.onBeforeCompile=(sh,r)=>{before.call(m,sh,r);sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0
@@ -40,7 +40,7 @@ function translucent(m){if(!m||m.userData.sss)return;m.userData.sss=true;
   m.customProgramCacheKey=()=>key+'|sss';m.needsUpdate=true;}
 
 // Recursive (fractal) tree: branch parts and leaf cards merged into one geometry each
-function treeGeometry(){const wood=[],leaves=[],up=new THREE.Vector3(0,1,0);
+export function treeGeometry(){const wood=[],leaves=[],up=new THREE.Vector3(0,1,0);
   const grow=(from,dir,len,rad,depth)=>{const to=from.clone().addScaledVector(dir,len),g=new THREE.CylinderGeometry(rad*.65,rad,len,5,1,true);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,dir));g.translate(...from.clone().add(to).multiplyScalar(.5).toArray());wood.push(g);
     if(!depth){for(let i=0;i<3;i++){const p=new THREE.PlaneGeometry(1.7,1.7);p.rotateX((rnd()-.5)*1.6);p.rotateY(i*1.05+rnd());p.translate(to.x,to.y,to.z);leaves.push(p);}return;}
@@ -103,9 +103,9 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
   // Post pass: ambient occlusion + raymarched ground fog
   for(const t of [composer.renderTarget1,composer.renderTarget2]){t.depthTexture=new THREE.DepthTexture(t.width,t.height);t.dispose();}
   const pass=new ShaderPass({uniforms:{tDiffuse:{value:null},tDepth:{value:null},invProj:{value:new THREE.Matrix4()},camWorld:{value:new THREE.Matrix4()},
-      proj:{value:new THREE.Matrix4()},sunDir:{value:new THREE.Vector3()},time,fog:{value:0},ground:{value:0},day:{value:1}},
+      previousVP:{value:new THREE.Matrix4()},blur:{value:0},proj:{value:new THREE.Matrix4()},sunDir:{value:new THREE.Vector3()},time,fog:{value:0},ground:{value:0},day:{value:1}},
     vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform sampler2D tDiffuse,tDepth;uniform mat4 invProj,camWorld,proj;uniform vec3 sunDir;uniform float time,fog,ground,day;varying vec2 vUv;
+    fragmentShader:`uniform sampler2D tDiffuse,tDepth;uniform mat4 invProj,camWorld,proj,previousVP;uniform float blur;uniform vec3 sunDir;uniform float time,fog,ground,day;varying vec2 vUv;
     vec3 viewAt(vec2 uv){vec4 q=invProj*vec4(vec3(uv,texture2D(tDepth,uv).x)*2.-1.,1.);return q.xyz/q.w;}
     float hash(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
     float vn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -114,6 +114,21 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
     vec3 unit(vec3 a){float l=length(a);return l>1e-6?a/l:vec3(0.,0.,1.);}
     void main(){
       float depth=texture2D(tDepth,vUv).x;vec3 P=viewAt(vUv),world=(camWorld*vec4(P,1.)).xyz,col=safe(texture2D(tDiffuse,vUv).rgb);
+      // Depth-reprojected camera shutter. Keep the cockpit and nearby bodywork crisp.
+      if(blur>0.001 && depth<1. && -P.z>9.){
+        vec4 last=previousVP*vec4(world,1.);
+        if(last.w>0.){
+          vec2 delta=(last.xy/last.w*.5+.5-vUv)*blur;
+          delta*=min(1.,.021/max(length(delta),.00001))*smoothstep(9.,22.,-P.z);
+          float weights=1.;
+          for(int i=1;i<=5;i++){
+            vec2 st=clamp(vUv+delta*float(i)*.2,vec2(.001),vec2(.999));
+            float keep=1.-smoothstep(.06,.24,abs(viewAt(st).z-P.z)/max(1.,-P.z));
+            col+=safe(texture2D(tDiffuse,st).rgb)*keep;weights+=keep;
+          }
+          col/=weights;
+        }
+      }
       float jitter=hash(vUv*917.);
       if(depth<1.&&-P.z<60.){vec3 N=unit(cross(dFdx(P),dFdy(P)));float occ=0.;
         for(int i=0;i<10;i++){float a=float(i)*2.4+jitter*6.28,r=(float(i)+1.)/10.;
@@ -127,15 +142,22 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
       gl_FragColor=vec4(safe(col),1.);}`});
   pass.uniforms.time=time;
   composer.insertPass(pass,1);
-  const u=pass.uniforms;
+  const u=pass.uniforms,previous=new THREE.Matrix4(),lastPos=new THREE.Vector3(),lastQ=new THREE.Quaternion()
+  let valid=false;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
-  return {pass,group,update(dt,{quality,outdoors,weather,night,groundY}){
+  return {pass,group,update(dt,{quality,outdoors,weather,night,groundY,speed=0}){
     time.value+=dt;mistTime.value+=dt;mist.visible=quality!=='low';
     for(const c of bank){const near=Math.hypot(c.x-camera.position.x,c.z-camera.position.z)<(quality==='high'?800:550);for(const m of c.meshes)m.visible=near;}
     if(water){const mud=water.material.userData.uniforms.uMud;mud.value+=((weather==='rain'?1:0)-mud.value)*Math.min(1,dt*.3);}dust.visible=outdoors&&quality!=='low'&&weather!=='rain';
     if(quality==='low')return;
     camera.updateMatrixWorld();
+    const rolling=outdoors&&quality==='high'&&dt>0&&dt<.1&&speed>7
+    u.previousVP.value.copy(previous)
+    u.blur.value=valid&&rolling&&lastPos.distanceTo(camera.position)<6&&lastQ.angleTo(camera.quaternion)<.22?
+      THREE.MathUtils.smoothstep(speed,7,29)*Math.min(.65,.009/dt):0
+    previous.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    lastPos.copy(camera.position);lastQ.copy(camera.quaternion);valid=rolling
     u.tDepth.value=composer.readBuffer.depthTexture;
     u.invProj.value.copy(camera.projectionMatrixInverse);u.proj.value.copy(camera.projectionMatrix);u.camWorld.value.copy(camera.matrixWorld);
     u.fog.value=!outdoors?0:weather==='rain'?.006:weather==='cloud'?.0035:.0018;

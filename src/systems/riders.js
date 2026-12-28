@@ -46,6 +46,7 @@ class Builder {
 
 /** seat geometry per vehicle family: x (+ = right), hip height/z, torso length, steering wheel position, whether the cab is open */
 export function seat(kind, spec) {
+  if(kind==='kart')return {x:0,hipY:.34,hipZ:.19,torso:.42,wheelY:.6,wheelZ:-.28,shirt:'#c82136'}
   const c=cabinLayout(spec);
   if(c)return seatedPose(c,c.driver);
   const L = spec.length, W = spec.width;

@@ -62,6 +62,24 @@ for(const [id,[name,color,length,width,max]] of Object.entries(fleet)){
  else if(length)vehicleTypes.push({id,name,color,length,width,max});
 }
 export function createVehicle(type='hatch',color){
+ if(type==='kart'){
+  const meshRoot=new THREE.Group(),visual=new THREE.Group(),wheels=[],spec={name:'KMX 125 Kart',id:'kart',width:1.42,length:2.05,max:26,wheelbase:1.36}
+  meshRoot.add(visual)
+  const body=mat('#d31f2d',.43,.22)
+  rounded(visual,1.08,.12,1.82,0,.17,0,M.black,.04)
+  rounded(visual,1.35,.22,.3,0,.26,-.91,body,.08)
+  rounded(visual,.42,.33,.64,0,.34,-.58,body,.08)
+  rounded(visual,.54,.48,.15,0,.49,.38,M.black,.06)
+  rounded(visual,.72,.3,.38,0,.35,.74,M.steel,.04)
+  for(let x of [-.59,.59]){
+   for(let z of [-.68,.68])wheels.push(wheel(visual,x,z,.18,.23))
+   rounded(visual,.21,.26,.81,x,.26,0,body,.05);box(visual,.23,.055,.68,x,.29,0,M.lamp)
+  }
+  beam(visual,[0,.25,-.52],[0,.6,-.28],.035,M.steel)
+  mesh(new THREE.TorusGeometry(.16,.022,6,16),M.black,visual,0,.6,-.28).rotation.x=-.5
+  batchRigid(visual,wheels)
+  return {mesh:meshRoot,visual,wheels,spec,speed:0,steer:0,radius:.8,length:2.05,kind:type,lights:[]}
+ }
  const patrol=type==='suv'&&color==='#f3f4ed';
  if(patrol)type='bolero';
  const spec=type==='highrange'?{...highrangeSpec,name:fleet.highrange[0],color:fleet.highrange[1]}:vehicleTypes.find(v=>v.id===type)||vehicleTypes[0];

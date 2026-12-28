@@ -1,3 +1,4 @@
+import {reserve} from './kmx-layout.js';
 import {createMahadeva} from './mahadeva.js';
 import {buildCity} from './new-city.js';
 import {reserved} from './new-plan.js';
@@ -162,7 +163,7 @@ export function createWorld(scene,{assets,renderer}={}){
   const veg=new Vegetation(scene,assets);
   const parking=createParking({railway,roads,scene,createVehicle,nearestRoad,terrainHeight,isWater,collision});
   const railClear=railway.excludesVegetation;
-  railway.excludesVegetation=(x,z)=>reserved(x,z)||inFallsArena(x,z)||railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
+  railway.excludesVegetation=(x,z)=>reserve(x,z)||reserved(x,z)||inFallsArena(x,z)||railClear(x,z)||parking.clear(x,z)||!!parking.area(x,z,6);
   const tea=createTea({scene,collision,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
   const paddy=createPaddy({scene,collision,veg,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
   // Reserve the paved yard before placing trees, rocks and grass.
