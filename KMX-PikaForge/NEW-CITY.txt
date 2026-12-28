@@ -1,0 +1,83 @@
+NEW CITY   /   Local edition 3
+
+Extract the entire ZIP, then run START-WINDOWS.bat with Node.js 24 installed.
+Keep the server window open while playing. Use a separate folder for this build.
+The local server uses its own save files. This ZIP contains no previous player database.
+
+FIND NEW CITY
+From Eco Park take the east road to X 2800 and follow decreasing Z.
+From East Highway turn at X 2800, Z -350 toward increasing Z.
+Press F on foot to open a venue menu, C to change camera and Esc to close.
+Use the staircase on the left inside each main hall to reach its gallery.
+
+TOWER LIFTS
+Walk into the open arches at the base of a tower. Press F, choose a level,
+walk around and press F again to return. Arrivals use first-person view.
+The top of a bell tower has a bell control. All visitor levels have railings.
+The spires, roof cavities and dome caps are decorative.
+
+Building                 Tower centres (X, Z)                         Highest deck
+St Mary's Basilica       (2768,1598) (2768,1642)                         20 m
+Grand Juma Masjid        (2832,1502) (2832,1458)                         25 m
+                         (2868,1502) (2868,1458)
+Mahadeva Temple          (2750,1318)                                     15 m
+
+DAILY FESTIVAL PROGRAMME
+The fictional schedule repeats every game day. It does not follow real dates.
+Leave time progression enabled for automatic transitions. At a hall use F to
+start a rehearsal or select Resume automatic schedule to clear a manual override.
+The night weather preset moves the clock to 21:30.
+
+05–07   Vishu        Temple              14–17   Pooram       Temple
+07–09   Perunnal     Basilica            17–19   Ramadan      Mosque
+09–11   Eid          Mosque              19–21   Utsavam      Temple
+11–14   Onam         Temple              21–24   Christmas    Basilica
+
+For an errand, accept the task in the hall, go to the named shop, press F
+to collect the item and return to deliver it. One errand can be active at once.
+Shops offer selected items for ₹20 in game currency. Use items from the shop
+menu. Volunteer deliveries are unpaid. Visit each venue to fill your passport.
+Bag contents, festival controls and stamps are local to this browser.
+
+PERFORMANCE AND SCOPE
+The nearest active courtyard hosts animated visitors. Quality caps are 10, 22
+or 36. The game reduces the number on slow frames and at distance. Try Low
+quality for integrated graphics. Lower settings reduce distant street detail.
+The visitors are ambient local characters, without multiplayer synchronization.
+Festival displays and errands are simplified game activities. Smaller shops use
+shared interiors. Rendering speed depends on your system.
+
+X       Z       VENUE
+
+2750    1900    Green Valley Villa   ഹരിത ഭവനം
+2850    1900    Garden Cafe   ചായക്കട
+2750    1760    Art Museum   കലാ മ്യൂസിയം
+2850    1760    Kerala Arts Academy   കലാലയം
+2750    1620    St Mary's Basilica   സെന്റ് മേരീസ് ബസിലിക്ക
+2850    1620    Parish Hall   പാരിഷ് ഹാൾ
+2750    1480    Malabar Kitchen   മലബാർ ഭക്ഷണശാല
+2850    1480    Grand Juma Masjid   ജുമാ മസ്ജിദ്
+2750    1340    Mahadeva Temple   മഹാദേവ ക്ഷേത്രം
+2850    1340    Oottupura   ഊട്ടുപുര
+2750    1200    Mittayi Theruvu   മിഠായി തെരുവ്
+2850    1200    Nila Bakery   ബേക്കറി
+2750    1060    Central Market   ചന്ത
+2850    1060    Textile House   വസ്ത്രാലയം
+2750     920    City Library   വായനശാല
+2850     920    Town Hall   നഗരസഭ
+2750     780    Cooperative Bank   സഹകരണ ബാങ്ക്
+2850     780    Post Office   തപാൽ ഓഫീസ്
+2750     640    Akshaya Centre   അക്ഷയ കേന്ദ്രം
+2850     640    Ration Shop   റേഷൻ കട
+2750     500    Milma Booth   മിൽമ
+2850     500    Spice Exchange   സുഗന്ധവ്യഞ്ജനങ്ങൾ
+2750     360    University   സർവകലാശാല
+2850     360    Student Canteen   കാന്റീൻ
+2750     220    Medical College   മെഡിക്കൽ കോളേജ്
+2850     220    Pharmacy   മരുന്നുകട
+2750      80    Cyber Park   ഐടി പാർക്ക്
+2850      80    Conference Hall   സമ്മേളന ഹാൾ
+2750     -60    Bus Waiting Hall   യാത്രക്കാരുടെ വിശ്രമകേന്ദ്രം
+2850     -60    Tea House   ചായക്കട
+2750    -200    Boat Club   വള്ളംകളി ക്ലബ്
+2850    -200    Lake Inn   കായൽ ഭവൻ

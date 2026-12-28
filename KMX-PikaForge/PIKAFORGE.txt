@@ -1,0 +1,33 @@
+KURUKKANMOOLA X    /    PIKAFORGE    /    KMX 35
+
+Extract into a fresh folder. Install Node.js 24 or later and run game/START-WINDOWS.bat. Leave the server window open. The local save database lives one level above game. Keep your earlier installation and saves separate.
+
+FIRST DRIVE
+Press N outside KMX to mark the main gate. Inside the park, stop and press N again. Choose a class and model, drag to rotate, pin a comparison or adjust the setup. Start park rental puts you in the vehicle at the service apron. Rentals are free and replace your previous one. Setups save locally in this browser. Stop and use N for a full wash, repair and refuel for 10 rupees. Y opens park events.
+
+WASD or arrows drive. Space brakes. E exits or enters. C cycles chase, close, cockpit or helmet, bonnet, bumper, wheel and trackside replay. Replay requires recorded movement and a stop outside a race. Use the mouse to orbit in chase view.
+Z toggles manual shifting. [ and ] shift down and up. Q toggles four-wheel drive on compatible models. Left Shift assists wheelies on bikes. O changes lights. Comma, period and slash control signals and hazards. Shift+M sounds the horn.
+K recovers a stopped vehicle inside the park outside a race. For public roads stop an enduro, rally car or 4x4 within 42 m of the main gate and press J for a rental permit.
+Touch and controller support cover basic driving. On a controller use the left stick and triggers, Y for garage, D-pad left or right to browse, A to rent and B to close. Keep a keyboard available for advanced actions.
+
+WHAT CHANGED
+The 35 models in ten classes share procedural construction by family. Dimensions, wheelbase, power, gearing, grip, suspension and trim vary. Only selected or active models are built. Paint, number, livery, rims, tyres, springs, final drive and engine are configurable. Garage estimates describe the setup and are not measured track records.
+The fleet uses the existing world, roads, traffic, park activities and multiplayer server. It adds animated steering and suspension, riders and drivers, surface response, wear, heat, dirt, lights, synthesized engine audio and cockpit views. Use Low for the lightest scene. Medium and High enable dynamic shadows and post-processing. Ultra uses the High world settings with additional vehicle materials including transmissive glass. Choose quality before collecting a vehicle.
+
+SCOPE
+This is a playable procedural fleet. Related models share silhouettes and parts. Interiors, rider poses and instruments are simplified. Collision uses approximate volumes and ground sampling. Severe impacts and uneven ground can still cause clipping. There is no full crash deformation, ragdoll, winch, terrain rut simulation or detailed tyre fluid model. Audio is synthesized locally. The build does not include a complete sampled spatial sound library, ray-traced lighting, full skeletal IK or a compressed production asset pipeline.
+The server checks rental control, permits and race checkpoint sequence and timing. Motion still comes from clients. Rentals are temporary and the LAN system assumes trusted players. Remote animation is approximate. Hardware controller, touch, full multiplayer race sessions and all terrain combinations have not been verified.
+
+BROWSER MEASUREMENTS
+Headless Chromium with SwiftShader software rendering. A stationary KMX view, one warm-up and three timed draws per setting with synchronous pixel readback. These are diagnostic render rates. The 30 and 60 FPS gameplay goals remain unverified on real GPUs.
+
+Low       864 x 570     0.50 FPS
+Medium   1036 x 684     0.33 FPS
+High     1152 x 760     0.32 FPS
+Ultra    1152 x 760     0.08 FPS
+
+Low through High used the same loaded vehicle. Ultra ran separately with Ultra vehicle materials while other tests were running. Results are not directly comparable. A longer session switching presets after all 35 rentals lost its WebGL context. Its invalid results were discarded. Start with Low on constrained systems. Reload after a context loss.
+
+VERIFICATION
+All 35 models launched from the garage and advanced under throttle in automated browser checks. The fleet guide contains 35 unique garage captures. The screenshots include the cockpit and seven exterior views at the service apron. Rapid switching produced occasional rejected player updates. The final build waits for outstanding network posts before replacing a rental. The complete browser switching sequence has not been repeated after this change.
+All 154 automated tests passed. Separate HTTP checks passed for all 35 model payloads, rental conflict rejection and two-client park state.

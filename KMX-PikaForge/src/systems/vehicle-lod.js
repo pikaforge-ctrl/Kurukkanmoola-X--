@@ -1,0 +1,38 @@
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+/**
+ * Vehicle level of detail. A detailed vehicle is ~34 separate meshes (wheels, lamps, glass, doors...), i.e. ~34 draw calls, so a street
+ * with 30 vehicles in view would cost 1000+ calls. Beyond ~80 m a vehicle is swapped for ONE merged box model in the vehicle's paint colour.
+ */
+const HEIGHT = {hatch: 1.5, taxi: 1.5, suv: 1.75, jeep: 1.75, van: 2.1, bus: 3.4, swift: 3.1, private: 3.0, truck: 2.8, mini: 2.4, load: 2.8, tanker: 2.8, garbage: 2.8, tractor: 2.4, auto: 1.8, goodsauto: 1.8};
+const TWO = ['bike', 'sport', 'scooter', 'moped', 'bicycle'], cache = new Map();
+let material = null;
+
+function paint(geo, color) { const c = new THREE.Color(color), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; }
+function box(w, h, d, x, y, z, color) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return paint(g, color); }
+
+function proxyGeometry(kind, spec) {
+  let g = cache.get(kind); if (g) return g;
+  const L = spec.length, W = spec.width, H = HEIGHT[kind] || 1.6, body = spec.color, glass = '#26363c', dark = '#1a1a1c', parts = [];
+  if (TWO.includes(kind)) { parts.push(box(.45, .5, L * .8, 0, .62, 0, body), box(.14, .6, .6, 0, .3, -L * .38, dark), box(.14, .6, .6, 0, .3, L * .38, dark), box(.55, .08, .08, 0, 1.0, -L * .24, dark)); }
+  else {
+    parts.push(box(W, H * .52, L, 0, .35 + H * .26, 0, body));                                   // body
+    if (['bus', 'swift', 'private', 'van'].includes(kind)) parts.push(box(W * .96, H * .22, L * .96, 0, H * .72, 0, glass));
+    else if (['truck', 'mini', 'load', 'tanker', 'garbage'].includes(kind)) parts.push(box(W * .92, H * .38, L * .26, 0, H * .74, -L * .31, glass));
+    else if (kind === 'tractor' || kind === 'auto' || kind === 'goodsauto') parts.push(box(W * .8, H * .3, L * .5, 0, H * .78, L * .05, kind === 'tractor' ? dark : '#222'));
+    else parts.push(box(W * .84, H * .3, L * .5, 0, H * .78, L * .06, glass));                    // car cabin
+    for (const sx of [-1, 1]) for (const sz of [-.34, .34]) parts.push(box(.2, .6, .6, sx * (W / 2 - .05), .3, sz * L, dark));   // wheels
+  }
+  g = mergeGeometries(parts, false); parts.forEach(p => p.dispose()); cache.set(kind, g); return g;
+}
+export function makeProxy(v) {
+  material = material || new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6, metalness: .1});
+  const m = new THREE.Mesh(proxyGeometry(v.kind, v.spec), material); m.visible = false; m.castShadow = false; v.mesh.add(m); return m;
+}
+/** Switch a vehicle between its detailed model and the single-mesh proxy. d = distance to the camera/player. */
+export function lodVehicle(v, d, near = 80) {
+  if (!v.visual || typeof v.mesh.add !== 'function') return; const far = d > near;
+  if (far && !v.proxy) v.proxy = makeProxy(v);
+  v.visual.visible = !far; if (v.proxy) v.proxy.visible = far;
+}

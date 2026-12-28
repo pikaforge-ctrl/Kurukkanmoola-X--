@@ -1,0 +1,16 @@
+KURUKKANMOOLA X   /   MARKET & ESTATES
+Extract the entire folder. With Node.js 24 installed, run START-WINDOWS.bat.
+Press B to mark the entrance. Walk up and press E. Drag to look and use WASD to walk.
+Press E near shelves to add items. The right counter offers NPC checkout, player requests and work. Player cashiers open Player queue within 30 seconds. Join Voice before requesting a bill.
+Sales staff can help the central shopper. Speech recognition depends on browser and microphone permission. Player chat uses the existing Voice service.
+Each completed game hour pays Rs 50 (250 seconds with the clock running). Roles rotate after eight hours. Leaving ends work and clears unpaid items.
+Visit Maya in the left office. Apartment listings represent upper floors of shop houses and location listings represent hut sites. Use My properties to see total sales and payroll for your supermarket. Other players see Sold. Return to the front wall and press E to leave.
+
+SHARED SERVER
+Run one server. All players must join that same address. Keep the same browser profile, server address and port. Your private account key lives in the browser. Clearing site data loses access. A display name is not a login.
+The first connection imports your existing wallet once. Old browser-only deeds cannot establish exclusive ownership and are not imported. Grocery inventory stays local.
+Every completed grocery payment and NPC bill credits the owner even offline. Each full staff hour transfers Rs 50 from owner to worker. Owners can go into debt. Working at your own store nets zero wages. Unowned stores pay staff from the game. After a server restart, clock in again.
+
+HOST NOTES
+Use Node 24. The server saves Kurukkanmoola-X.sqlite beside the extracted folder. Back it up with the server stopped. For hosted play set KX_DATABASE to a writable persistent disk path outside the served folder. Ephemeral hosting loses data on redeploy.
+Use a trusted group. Existing wallet imports and non-retail game rewards rely on client data. Set KX_IMPORT_WALLET=0 before launch to start new accounts at zero. Use HTTPS for remote access.

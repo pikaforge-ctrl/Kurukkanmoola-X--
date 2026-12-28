@@ -1,0 +1,117 @@
+KURUKKANMOOLA MOTORSPORTS PARK  /  KMX
+Revision 3 | Rendering update | Playable development build based on Kurukkanmoola-Fenced.zip
+
+Extract the full archive to a new folder. With Node.js 24 or later installed,
+run game/START-WINDOWS.bat. Keep the server open. Use a separate parent
+folder if you want a separate save database.
+
+Press Y outside KMX to set GPS, or use V and choose the park. Follow the
+Eastern Bypass to X 3700, Z 1500, then drive east to the sliding gate at
+X 4100, Z 1500. The 1.96 km² enclosure occupies X 4100–5500 and Z 1350–2750.
+KMX-map.svg is a north-up circuit guide. The old WORLD-MAP.png is historical.
+
+Drive inside and press Y or tap the race banner. To change vehicles, stop,
+press E to leave and E beside the next vehicle. A free kart and five other
+vehicles are near the rental row at X 4690–4720, Z 1478. Choose the mode
+before selecting an event. Follow the turquoise rings in order. W/S control
+speed, A/D steer and Space brakes. Y opens recovery, restart and retirement.
+Service is available from the menu between events.
+
+Practice is free. Club races cost ₹25. The cup costs ₹50 and runs three laps
+on loops or one sprint on open courses. Paid finishes award ₹180 for first
+or ₹60 otherwise. The wallet uses the existing economy. Times and reputation
+are local to the browser. For LAN heats, use the same server, event and
+30-second start slot with clocks in sync. Online progress is client-reported.
+Race control uses the local clock and position updates, so ranks can lag.
+Avoid competitive or prize use of LAN times.
+
+Graphics presets
+High enables the full outdoor pipeline, including depth-reprojected camera
+motion blur when driving above 7 m/s. Use T to compare sun, overcast, rain
+and night. Medium skips motion blur, reduces shadow resolution and limits
+the distance at which recursive tree geometry replaces simplified crowns.
+Low bypasses the composer, dynamic shadows, animated surface flow and
+height displacement. Choose this preset first on integrated graphics.
+
+Rendering changes
+* Periodic noise generates albedo, tangent-space normals, roughness,
+  cavity occlusion and height maps. Asphalt relief stays within 4 mm and
+  dirt within 11 mm of the fitted base mesh. Relief is visual only.
+* A two-phase flow map animates rain films by varying roughness and
+  darkening damp patches. This is a shader approximation, not a fluid
+  simulation. Spray, dust and tyre smoke share 32 fading sprites.
+* Near trees use recursive branches and alpha-tested leaf clusters with
+  approximate subsurface scattering for backlit leaves. Far trees use
+  simplified crowns. No planting positions or track layouts changed.
+* The existing Three.js filmic ACES transform, filtered shadow maps,
+  screen-space ambient occlusion, volumetric ground mist and bloom are
+  reused. KMX structures and nearby trees now cast and receive shadows.
+* The camera shutter is screen-space, with a depth rejection threshold
+  and a camera-cut reset. It affects the driving camera across the game.
+  It does not model individual wheel or limb velocities.
+
+Previous grounds revision
+* Every track, shoulder, paved apron and painted ribbon follows the triangles
+  of the terrain. Kerbs, jump markers and bridge decking use the same grid.
+  The racing paths retain their previous dimensions and coordinates.
+* The planting pass checks crowns against a 10 m buffer beyond the courses.
+  Plantation rows and shrubs remain outside the driving surface. Trees near
+  the portal were moved out of the approach sight line.
+* New aggregate textures, contrast shoulders, tyre traces, trackside rails,
+  distance signs, drag walls, stunt chevrons, drift rings, kart blocks and
+  course markers differentiate the eight zones. Grip now responds to the
+  dirt course beneath a vehicle in free drive as well as in races.
+* The paddock has marked service lanes, more staff and vehicles, pit tools,
+  waiting areas, garage details, illuminated fixtures and grandstand trusses.
+  The display near X 4830 Z 1610 shows personal bests and live race timing.
+  Meet bays and sponsor panels have been added near the entrance road.
+
+Implementation and boundaries
+* The 4,500 m centre line, 14 m asphalt, 402 m strip, drift eight, 4×4,
+  rally, motocross, kart and jump courses use timed checkpoints. AI follows
+  fixed paths and acts as non-contact pace cars. Drift points use speed
+  and steering. The jump has a simple ballistic launch. Dirt events
+  use different grip modifiers. Banked physics, realistic suspension, water
+  crossings, stunt loops and dedicated distance judging remain unfinished.
+* The site includes a single automatic gate, barriers, proximity detection,
+  branded walls, covered stand, pit row, open-front service buildings,
+  guards, display vehicles, flags and night lighting. Building signs identify
+  planned services. Most rooms, staff and displays are scenery. Detailed
+  interiors, pass checks, animated service traffic, working emergency crews,
+  full wall murals, CCTV, custom stadium audio and functioning floodlights
+  throughout the site remain unfinished. The kart is a free loan.
+* LAN heats have no authoritative referee or persistent results table.
+  Custom race creation, spectator mode, multi-event championships and global
+  rankings remain unfinished. GPS approaches the gate from the bypass.
+  General free-pin routing from inside the site has no internal road graph.
+* Static components use spatially grouped instances, deferred construction,
+  capped smoke and skid marks. Quality settings adjust secondary detail.
+  No verified mobile or Intel UHD frame rate. Browser captures were reviewed using the debug camera.
+
+Changed and added files
+src/kmx-layout.js    Site bounds, geometry and checkpoint rules
+src/kmx-park.js      Park mesh batches, gate, structures, vehicle fleet and effects
+src/kmx-render.js    Procedural maps, wet asphalt, tree detail and particles
+src/systems/realism.js   Reusable tree helpers and motion blur in the post pass
+src/kmx-detail.js    Circuit furniture, track markings, tree placement and timing display
+src/kmx-surface.js   Triangle splitting, material textures and road proximity index
+src/kmx.js           Race office, heats, scoring, service and AI
+src/game.js          Map, GPS, driving, HUD, controls and presence
+src/world-layout.js  Local earthworks within the new site
+src/world.js         Vegetation exclusion
+src/entities.js and src/systems/riders.js   Kart model and seating
+src/physics.js       Optional grip input
+server.mjs           Kart and race progress in player state
+tests/kmx.test.mjs   Scene, gate, course and paid finish tests
+KMX-map.svg, KMX-logo.svg, kmx-map.mjs   Map, transparent vector mark and generator
+
+Checks
+117 Node tests passed, including the existing regression suite. The test
+runner resolved @libsql/client from a local installation. Run npm ci before
+npm test for development. Scene checks used Three.js with a stub canvas,
+sampled the width of all courses and the perimeter, and simulated a paid
+drag finish. A separate local server check exchanged kart and race data
+between two simulated clients. Before visual displacement, the surface test sampled all 224,317 generated triangle centroids against
+the terrain with a maximum vertical error of 0.035 mm relative to each
+layer offset. Full browser driving,
+NPC behaviour, real multi-device racing and hardware performance are unverified.
