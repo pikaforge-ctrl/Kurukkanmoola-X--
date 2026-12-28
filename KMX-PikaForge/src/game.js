@@ -1165,6 +1165,24 @@ function drawMap(canvas,large=false){
   const [x,y]=point(l.x,l.z);if(x<0||x>w||y<0||y>h)continue;
   c.strokeStyle='#10151c';c.lineWidth=3;c.fillStyle=visited.has(l.name)?'#51e2c2':'#fff';
   c.beginPath();c.arc(x,y,large?4:3,0,7);c.stroke();c.fill();
+  if(large&&l===kmxGate){
+   const title='Kurukkanmoola X Motorsport Park'
+   c.save()
+   c.font='bold 13px Arial'
+   const width=Math.ceil(c.measureText(title).width)+56
+   const left=Math.max(4,Math.min(w-width-4,x-52))
+   const top=y+42<h?y+14:y-40
+   c.strokeStyle='#ffcb57';c.lineWidth=2
+   c.beginPath();c.moveTo(x,y);c.lineTo(x,top+13);c.stroke()
+   c.beginPath();c.arc(x,y,10,0,Math.PI*2);c.stroke()
+   c.fillStyle='#10161d';c.fillRect(left,top,width,26)
+   c.fillStyle='#ffcb57';c.fillRect(left,top,43,26)
+   c.fillStyle='#10161d';c.fillText('KMX',left+7,top+18)
+   c.fillStyle='#fff';c.fillText(title,left+49,top+18)
+   boxes.push([left,left+width,top+13,l])
+   c.restore()
+   continue
+  }
   if(!large)continue;
   const len=c.measureText(l.name).width,X=x+len+10>w?x-len-9:x+9;
   if(boxes.some(([a,b,t])=>X<b+6&&X+len>a-6&&Math.abs(y-t)<18))continue;
