@@ -79,12 +79,12 @@ export const cues = {
   home:['elderly_woman','female_villager'], dark:['villager_night']
 };
 
-export function createDialogue(inline=false){
+export function createDialogue(){
   const volume=document.querySelector('#dialogueVolume'), toggle=document.querySelector('#dialogueSubs');
   const caption=document.createElement('div');
   caption.id='spokenLine';
   caption.lang='ml';
-  if(!inline)caption.popover='manual';
+  caption.popover='manual';
   caption.setAttribute('role','status');
   document.body.append(caption);
   let current;
@@ -96,7 +96,6 @@ export function createDialogue(inline=false){
     if(current)current.audio.volume=volume.value/100;
     caption.textContent=current&&toggle.checked?subtitles[current.id]:'';
     caption.hidden=!caption.textContent;
-    if(inline)return;
     if(caption.textContent)caption.showPopover?.();
     else caption.hidePopover?.();
   }

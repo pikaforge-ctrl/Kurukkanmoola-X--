@@ -119,7 +119,7 @@ function coachPath(trip,phase,t){
 
 export function createCommuters({stations,route,root,trains,person,schedules}){
  const trips=planTrips(route,schedules);
- const active=new Map(),pool=roles.map(()=>[]),occupied=trains.map(()=>new Set()),loads=trains.map(()=>0);
+ const active=new Map(),pool=roles.map(()=>[]),occupied=[new Set(),new Set()];
  const card=new T.BoxGeometry(.145,.09,.014),paper=new T.MeshBasicMaterial({color:'#ffdc64'});
 
  function create(trip){
@@ -128,7 +128,6 @@ export function createCommuters({stations,route,root,trains,person,schedules}){
   return {mesh,ticket};
  }
  function update(time,viewer){
-  loads.fill(0);
   for(const set of occupied)set.clear();
   for(const trip of trips){
    const event=tripPhase(trip,time);
@@ -145,7 +144,6 @@ export function createCommuters({stations,route,root,trains,person,schedules}){
    const inCar=event&&trip.pass&&t>=trip.board&&t<trip.leave+5;
    const car=trains[trip.train][trip.car];
    const station=stations[t>=trip.leave?trip.to:trip.from],a=station.architecture;
-   if(inCar&&t<trip.leave)loads[trip.train]++;
    if(inCar&&trip.car===1)occupied[trip.train].add(trip.seat);
    let actor=active.get(trip);
    // Render drivers relative to their car park, including hillside lots that
@@ -207,5 +205,5 @@ export function createCommuters({stations,route,root,trains,person,schedules}){
   });
   return best;
  }
- return {loads,update,nearest,active,occupied,trips};
+ return {update,nearest,active,occupied,trips};
 }

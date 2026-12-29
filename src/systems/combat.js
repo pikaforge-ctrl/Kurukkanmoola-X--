@@ -124,6 +124,8 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
         const lamp=material(side<0?0xff163b:0x168aff);
         box(patrol.mesh,.61,.15,.26,side*.33,1.93,0,lamp);
         patrol.bars.push(lamp);
+        box(patrol.mesh,.035,.21,3.85,side*1.002,.695,0,black);
+        sign(patrol.mesh,'POLICE',1.25,.28,side*1.027,.705,0,'#142345','#ffffff').rotation.y=side*Math.PI/2;
         const officer=createPerson('police');
         box(officer.visual,.32,.09,.35,0,1.88,-.025,black);
         box(officer.visual,.085,.08,.03,.11,1.37,-.14,gold);
@@ -188,7 +190,6 @@ export function createCombat({scene,world,player,person,createVehicle,createPers
     if(!n||!clear(player.position,n.mesh.position))return;
     const r=n.reaction||react(n,n.role==='police'?'fight':random()<.48?'flee':random()<.7?'fight':'fire');
     r.action=null;push(r,player.position,n.mesh.position,kind==='kick'?1.13:.94);
-    world.npcLife?.incident?.("attack",n.mesh.position,n,other=>react(other,"fight"));
     r.hits++;r.hurt=.85;r.ttl=12;
     if(r.hits>=2||n.role==='police'){
       if(!state.wanted)dispatch();

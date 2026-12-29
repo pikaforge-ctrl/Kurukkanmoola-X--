@@ -1,0 +1,51 @@
+KURUKKANMOOLA X    /    HIGH RANGE 5
+
+Extract the full game folder to a new location. Use Node.js 24 and
+START-WINDOWS.bat. Keep the previous game folder for older saves.
+
+Follow Kannadikal Switchback to High Range Pass. Look for Cascade Bridge,
+the green Elamala gate and Highland camp. The 1.58 km estate track
+returns to the paved pass. Stop at Elamala harvest shed and press O,
+then sell the sack at Spice exchange. A Jeep handles mud best.
+
+C changes between first and third person. H toggles the HUD.
+F8 on foot enters and leaves the free camera. WASD moves the camera,
+the arrows look around, Q lowers it and E raises it. Hold left Shift
+for faster movement. The camera stays within 125 m of your character.
+The simulation continues while you look around.
+
+Esc opens settings. T cycles weather. Snowfall is a fictional weather
+option with an animated snow mask on high ground. It does not change
+driving physics. Rain changes grip and surface reflections.
+
+Graphics
+Low skips the post-processing pipeline. Use it on integrated graphics.
+Medium and High use the existing HDR effects, depth-based ambient
+occlusion, fog and bloom. High includes speed-dependent camera blur.
+Ultra adds jittered temporal filtering with reprojected history, subtle
+focus blur, sun shafts, screen-space wet reflections and automatic
+render resolution. Reflections only have access to visible pixels.
+Initial shader compilation and changes of graphics mode can hitch.
+
+Rendering scope
+The height grid and collision sampler share five octaves of gradient
+noise in the hills. The terrain and cliffs use slope and height masks
+and triplanar detail. The packed procedural detail map is 1024 square.
+The game mixes existing texture sets, procedural relief and vertex color.
+It does not include a full six-map material set for every object.
+Pine branches are generated on crossed alpha cards. Foliage uses
+wind and approximate backlighting. Lighting uses the existing HDR
+environment, ambient fill, soft directional shadows and local lamps.
+Ultra uses a second, close shadow cascade in daylight and a small
+screen-space bounce term. Off-screen geometry does not contribute to
+that term. There is no full dynamic global illumination system.
+Distance and frustum checks limit rendering. A general occlusion
+culler and on-demand texture streaming are not included.
+Water retains the game's flow normals, foam, depth coloring and
+reflections. No new physically simulated refraction solver is included.
+The terrain, architecture and plants remain stylized. Intersections,
+reused textures, card silhouettes and distant object pop-in can occur.
+Cottages are exterior models. The road layout preserves the previous
+route and existing missions. See ELAMALA.txt for estate details.
+Older performance reports and previews refer to earlier builds.
+

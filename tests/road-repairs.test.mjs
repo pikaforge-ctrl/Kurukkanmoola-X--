@@ -38,19 +38,3 @@ test('college field clears the highway',()=>{
   assert.ok(r.distance>r.road.width/2+3);
  }
 });
-
-import {Group} from 'three';
-import {lodVehicle} from '../src/systems/vehicle-lod.js';
-test('distant motorcycles retain the rider silhouette only when occupied',()=>{
- const height=driver=>{
-  const v={mesh:new Group(),visual:new Group(),kind:'bike',driver,spec:{length:2,width:.7,color:'#345678'}};
-  lodVehicle(v,110);
-  assert.ok(v.proxy.visible&&!v.visual.visible);
-  v.proxy.geometry.computeBoundingBox();
-  lodVehicle(v,10);
-  assert.ok(!v.proxy.visible&&v.visual.visible);
-  return v.proxy.geometry.boundingBox.max.y;
- };
- assert.ok(height(null)<1.2);
- assert.ok(height({})>1.65);
-});

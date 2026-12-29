@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {FALLS} from '../world-layout.js';
+import {waveHeightScale, waterType} from './water-manager.js';
 import {turbulenceTexture, PlanarReflection, createKurinjiFalls} from './waterfall.js';
 import {mulberry32, clamp, TAU} from '../kit/util.js';
 
@@ -7,14 +8,17 @@ import {mulberry32, clamp, TAU} from '../kit/util.js';
  * shallow/deep colour and opacity (banks show the bed, rivers are dark in the middle), shoreline foam, rapids foam (fast flow)
  * and wave displacement that fades near the bank so the plane never pokes through the terrain. All of it is cheap vertex data. */
 export function createWaterMaterial(waterTex, {fall = false, shared = {}} = {}) {
-  const uniforms = {uTime: {value: 0}, uNormal: {value: waterTex.normal}, uFoam: {value: waterTex.foam}, uShallow: {value: new THREE.Color('#8b8a52')}, uDeep: {value: new THREE.Color('#17352a')}, uMud: {value: 0}, ...shared};
-  const m = new THREE.MeshStandardMaterial({color: '#2a6b72', roughness: .08, metalness: 0, transparent: true, opacity: 1, depthWrite: false, envMapIntensity: 1.25});
+  const uniforms = {uTime: {value: 0}, uNormal: {value: waterTex.normal}, uFoam: {value: waterTex.foam}, uShallow: {value: new THREE.Color('#8b8a52')}, uDeep: {value: new THREE.Color('#17352a')}, uMud: {value: 0}, uStorm: {value: 1}, ...shared};
+  const m = new THREE.MeshStandardMaterial({side: THREE.DoubleSide, color: '#2a6b72', roughness: .08, metalness: 0, transparent: true, opacity: 1, depthWrite: false, envMapIntensity: 1.25});
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec2 aFlow; attribute float aDepth;
+attribute vec2 aFlow; attribute float aDepth; attribute float aWave; uniform float uStorm;
 uniform float uTime; varying vec2 vWXZ; varying vec2 vFlow; varying float vDepth; varying float vY; varying vec3 vWP;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-vWXZ = position.xz; vFlow = aFlow; vDepth = aDepth; vY = position.y; vWP = position;
+vWXZ = position.xz; vFlow = aFlow; vDepth = aDepth; vY = position.y;
+{ vec2 d = vec2(0.82, 0.57); float p = dot(d, position.xz) * 0.1030030 - uTime * 0.9, a = aWave * uStorm * 0.65; transformed.xz += d * a * .8 * cos(p); transformed.y += a * sin(p); }
+{ vec2 d = vec2(-0.35, 0.94); float p = dot(d, position.xz) * 0.1698158 - uTime * 1.25, a = aWave * uStorm * 0.35; transformed.xz += d * a * .8 * cos(p); transformed.y += a * sin(p); }
+vWP = transformed;
 float amp = smoothstep(0.02, 0.9, aDepth) * (${fall ? '0.0' : '1.0'});
 float spd = length(aFlow);
 transformed.y += (sin(position.x * .27 + uTime * 1.25 + position.z * .19) + sin(position.z * .43 - uTime * 1.6 + position.x * .11)) * .035 * amp * (1.0 + spd * .6);
@@ -74,6 +78,7 @@ if (uReflectOn > .5) {
   diffuseColor.a = max(diffuseColor.a, k * smoothstep(0., .3, vDepth));
 }
 outgoingLight = min(outgoingLight, vec3(1.6));   // keep sun glints soft: very bright ones bloom into blobs or turn black in the post pass
+if (!gl_FrontFacing) { outgoingLight = mix(vec3(.03, .15, .14), vec3(.45, .66, .68), turb); diffuseColor.a = .42; }   // seen from below
 #include <opaque_fragment>`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor + uMud * .1, .85, foam);`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
@@ -123,7 +128,7 @@ export class WaterSystem {
       if (any) tiles.set(tx + ':' + tz, [tx, tz]);
     }
     for (const [tx, tz] of tiles.values()) {
-      const pos = [], flow = [], depth = [], idx = [], vid = new Map(), nx = TILE / STEP + 1, infoCache = new Float32Array(nx * nx).fill(NaN);
+      const pos = [], flow = [], depth = [], wave = [], idx = [], vid = new Map(), nx = TILE / STEP + 1, infoCache = new Float32Array(nx * nx).fill(NaN);
       const dist = (i, j) => { const k = j * nx + i; if (Number.isNaN(infoCache[k])) infoCache[k] = W.waterInfo(tx + i * STEP, tz + j * STEP).distance; return infoCache[k]; };
       const vert = (i, j) => {
         const k = j * nx + i; let v = vid.get(k); if (v !== undefined) return v;
@@ -136,7 +141,7 @@ export class WaterSystem {
           const gx = W.terrainHeight(x + 4, z) - W.terrainHeight(x - 4, z), gz = W.terrainHeight(x, z + 4) - W.terrainHeight(x, z - 4), gl = Math.hypot(gx, gz) || 1, sp = clamp(2.2 + gl / 8 * 5, 2.2, 6.5);
           level = th + 1.1; d = .03 + .2 * clamp(-wi.distance / 14, 0, 1); fx = -gx / gl * sp; fz = -gz / gl * sp; cascades.push([x, th, z]);
         }
-        v = pos.length / 3; pos.push(x, level, z); depth.push(d); flow.push(onRiver ? fx : .06 * Math.cos(z * .003), onRiver ? fz : .04 * Math.sin(x * .004)); vid.set(k, v); return v;
+        v = pos.length / 3; pos.push(x, level, z); depth.push(d); wave.push(nearFalls || level !== wi.level ? 0 : waveHeightScale(waterType(wi.name), d)); flow.push(onRiver ? fx : .06 * Math.cos(z * .003), onRiver ? fz : .04 * Math.sin(x * .004)); vid.set(k, v); return v;
       };
       for (let j = 0; j < nx - 1; j++) for (let i = 0; i < nx - 1; i++) {
         const dd = Math.min(dist(i, j), dist(i + 1, j), dist(i, j + 1), dist(i + 1, j + 1)); if (dd > 9) continue;
@@ -149,7 +154,7 @@ export class WaterSystem {
       }
       if (!idx.length) continue;
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1));
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1)); g.setAttribute('aWave', new THREE.Float32BufferAttribute(wave, 1));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, k) => k % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.material); m.renderOrder = 2; m.userData.center = {x: tx + TILE / 2, z: tz + TILE / 2}; this.root.add(m); this.tiles.push(m); this.stats.water += idx.length / 3;
     }

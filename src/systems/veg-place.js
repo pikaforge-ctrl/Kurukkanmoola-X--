@@ -1,3 +1,4 @@
+import {plantations} from './estate.js';
 import {mulberry32, hash2, TAU} from '../kit/util.js';
 import {pointAt} from './roads-core.js';
 import {zoneAt} from './town.js';
@@ -113,7 +114,7 @@ export function populateVegetation(ctx) {
   }
 
   /* ---- F. rubber plantations (planted in rows) ---- */
-  for (const [cx, cz, w, d, ang] of [[-2900, 1130, 330, 240, .42], [-1750, 1460, 280, 230, -.3], [-3350, 400, 300, 260, .1], [1750, -1750, 260, 220, .6]]) {
+  for (const [cx, cz, w, d, ang] of plantations) {
     const ca = Math.cos(ang), sa = Math.sin(ang);
     for (let i = -w / 2; i < w / 2; i += 5.2) for (let j = -d / 2; j < d / 2; j += 4.2) {
       const x = cx + i * ca - j * sa + R.range(-.4, .4), z = cz + i * sa + j * ca + R.range(-.4, .4);
@@ -141,3 +142,4 @@ export function populateVegetation(ctx) {
   }
   return stats;
 }
+

@@ -53,35 +53,11 @@ export function buildRoads({B, K, graph, hub, field = null}) {
   // true where a pavement strip at lateral offsets (o0..o1 from the centre line) would lie on another carriageway or the roundabout
   const onOtherRoad = (p, o0, o1) => { if (Math.hypot(p.x - hx, p.z - hz) < hubClear) return true; if (!field) return false;
     for (const o of [o1, (o0 + o1) / 2]) if (field.clearance(p.x + p.nx * o * p.m, p.z + p.nz * o * p.m) < .3) return true; return false; };
-  // Index the same two triangles drawn for each pavement slab, including bends and skipped junctions.
-  const paving = new Map();
-  function addSlab(...q) {
-    const xs=q.map(p=>p[0]), zs=q.map(p=>p[2]);
-    for(let i=Math.floor(Math.min(...xs)/8);i<=Math.floor(Math.max(...xs)/8);i++)
-      for(let j=Math.floor(Math.min(...zs)/8);j<=Math.floor(Math.max(...zs)/8);j++){
-        const key=i*4096+j;
-        if(!paving.has(key)) paving.set(key,[]);
-        paving.get(key).push(q);
-      }
-  }
-  function triangleY(a,b,c,x,z) {
-    const dx=b[0]-a[0], dz=b[2]-a[2], ex=c[0]-a[0], ez=c[2]-a[2];
-    const det=dx*ez-dz*ex;
-    if(Math.abs(det)<1e-8)return -Infinity;
-    const u=((x-a[0])*ez-(z-a[2])*ex)/det, v=(dx*(z-a[2])-dz*(x-a[0]))/det;
-    return u>=-1e-6&&v>=-1e-6&&u+v<=1.000001 ? a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]) : -Infinity;
-  }
-  function pavementHeight(x,z,base) {
-    const slabs=paving.get(Math.floor(x/8)*4096+Math.floor(z/8));
-    if(slabs)for(const [a,b,c,d] of slabs)base=Math.max(base,triangleY(a,b,c,x,z),triangleY(a,c,d,x,z));
-    return base;
-  }
   const ribbon = (mat, S, o0, o1, up, col, {uvScale = TILE, rect = null, skip = null} = {}) => {
     const wr = mat === 'road' ? W : mat === 'mark' ? Mk : mat === 'atlas' ? A : mat === 'atlasS' ? AS : B.world(mat);
     for (let i = 0; i < S.length - 1; i++) {
       const a = S[i], b = S[i + 1]; if (skip && skip(a, b, i)) continue;
       const q0 = P3(a, o0, up), q1 = P3(a, o1, up), q2 = P3(b, o1, up), q3 = P3(b, o0, up), v0 = a.s / uvScale, v1 = b.s / uvScale, jitter = 1 + (rnd() - .5) * .06;
-      if(mat==='atlasS' && (up===.38||up===.3))addSlab(q0,q1,q2,q3);
       wr.use(mat).quad(q0, q1, q2, q3, rect || [0, v0, (o1 - o0) / uvScale, v1], jitter === 1 ? col : scaleRGB(col, jitter));
     }
   };
@@ -97,9 +73,10 @@ export function buildRoads({B, K, graph, hub, field = null}) {
     edgeData.push(ed);
 
     // ---- surface -------------------------------------------------------------------------------------------------
-    if (dirt) ribbon('shoulder', S, -w / 2 - .8, w / 2 + .8, .14, [.62, .5, .4]);
+    if (hill && e.name==='High Range Pass') for(const d of [-1,1]) ribbon('mark',S,d*w*.45-.07,d*w*.45+.07,.23,[.97,.97,.93]);
+    if (dirt) ribbon('shoulder', S, -w / 2 - (w===4.15?.12:.8), w / 2 + (w===4.15?.12:.8), .14, [.62, .5, .4]);
     else if (lane) { ribbon('atlas', S, -w / 2, w / 2, .2, [.72, .72, .7], {rect: conc, uvScale: 4}); if (!curbs) { ribbon('shoulder', S, -w / 2 - 1.1, -w / 2, .11, [1, 1, 1]); ribbon('shoulder', S, w / 2, w / 2 + 1.1, .11, [1, 1, 1]); } }
-    else { ribbon('road', S, -w / 2, w / 2, .2, t === 'highway' || t === 'primary' ? [1, 1, 1.02] : [.95, .93, .9]); if (!curbs) { ribbon('shoulder', S, -w / 2 - 1.1, -w / 2, .11, [1, 1, 1]); ribbon('shoulder', S, w / 2, w / 2 + 1.1, .11, [1, 1, 1]); } }
+    else { ribbon('road', S, -w / 2, w / 2, .2, t === 'highway' || t === 'primary' ? [1, 1, 1.02] : hill ? [.49,.52,.56] : [.95, .93, .9]); if (!curbs) { ribbon('shoulder', S, -w / 2 - 1.1, -w / 2, .11, [1, 1, 1]); ribbon('shoulder', S, w / 2, w / 2 + 1.1, .11, [1, 1, 1]); } }
 
     // ---- pavements, kerbs, drains (urban only, never on bridges) --------------------------------------------------
     if ((curbs && !dirt) || (urban && lane)) {
@@ -198,5 +175,5 @@ export function buildRoads({B, K, graph, hub, field = null}) {
     const tri = [[cx, townY + .3, cz], [cx + c0 * (R0 - .45), townY + .3, cz + s0 * (R0 - .45)], [cx + c1 * (R0 - .45), townY + .3, cz + s1 * (R0 - .45)]];
     A.use('atlas').tri(tri[0], tri[2], tri[1], wuv, wuv, wuv, [.26, .46, .2]);
   }
-  return {pavementHeight, edgeData, junctions, crossings, bridgeDecks, nodeInfo, padOf};
+  return {edgeData, junctions, crossings, bridgeDecks, nodeInfo, padOf};
 }

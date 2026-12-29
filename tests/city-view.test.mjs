@@ -25,3 +25,14 @@ test('Street transition is monotone and projection updates only on change',()=>{
  cityView(camera,fog,{x:0,y:85,z:0},'medium',false)
  assert.equal(camera.far,16000);assert.equal(updates,2)
 })
+test('Night monsoon limits distant geometry while driving and restores normal range',()=>{
+ const camera={far:16000,updateProjectionMatrix(){}},fog={density:0}
+ const p={x:-2400,y:380,z:2810}
+ cityView(camera,fog,p,'low',false,true)
+ assert.equal(camera.far,365)
+ assert.ok(fog.density>.004)
+ cityView(camera,fog,p,'low',false,false)
+ assert.equal(camera.far,16000)
+ cityView(camera,fog,p,'low',true,true)
+ assert.equal(camera.far,16000)
+})

@@ -1,4 +1,3 @@
-import {publish} from './ride-state.mjs'
 import {raceDesk} from './pf-server.mjs'
 const pfDesk=raceDesk()
 import {relay} from './voice.mjs';
@@ -25,7 +24,6 @@ const mime = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
-  '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg'
 };
 
@@ -77,7 +75,7 @@ const allowedVehicles = new Set(['kart',
   'scooter',
   'moped',
   'bicycle',
-  'goodsauto','tea','timber','milk','post','mm540','bolero',
+  'goodsauto',
   'plane'
 ]);
 
@@ -116,6 +114,10 @@ function sanitizeVehicle(vehicle) {
   }
 
   const kind = String(vehicle.kind || '').toLowerCase();
+
+  if (kind === 'boat') {
+    return {kind, id: Math.max(0, Math.min(31, Math.trunc(safeNumber(vehicle.id)))), x: safeNumber(vehicle.x), y: safeNumber(vehicle.y), z: safeNumber(vehicle.z), yaw: safeNumber(vehicle.yaw)};
+  }
 
   if (!allowedVehicles.has(kind)) {
     return null;
@@ -217,7 +219,7 @@ const server = createServer(async (req, res) => {
       const vehicle = motorsport?pfDesk.packet(p.id,p.vehicle):sanitizeVehicle(p.vehicle)
       if(motorsport&&!vehicle)return json(res,403,{error:'Unverified rental'})
 
-      const record = {
+      players.set(String(p.id), {
         id: String(p.id),
         name: String(p.name).slice(0, 18),
         gender: p.gender || 'other',
@@ -236,12 +238,10 @@ const server = createServer(async (req, res) => {
         vehicle,
 
         last: Date.now()
-      }
-      publish(players,record,p)
-      players.set(record.id,record)
+      });
 
       return json(res, 200, {
-        ok: true, ride:record.ride
+        ok: true
       });
     }
 

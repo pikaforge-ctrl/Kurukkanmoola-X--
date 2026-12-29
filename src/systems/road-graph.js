@@ -61,7 +61,7 @@ export function buildRoadGraph(chains, {minWidth = 2.5} = {}) {
 
 /** Point + tangent at distance s along an edge (polyline). */
 export function edgePoint(e, s, out = {}) {
-  s = Math.max(0, Math.min(e.len, s)); let k = 1; while (k < e.cum.length - 1 && e.cum[k] < s) k++;
+  s = Math.max(0, Math.min(e.len, s)); let k=1,hi=e.cum.length-1; while(k<hi){const mid=(k+hi)>>1;if(e.cum[mid]<s)k=mid+1;else hi=mid}
   const a = e.pts[k - 1], b = e.pts[k], l = e.cum[k] - e.cum[k - 1] || 1, t = (s - e.cum[k - 1]) / l, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
   out.x = a[0] + (b[0] - a[0]) * t; out.z = a[1] + (b[1] - a[1]) * t; out.y = a[2] + (b[2] - a[2]) * t; out.tx = dx; out.tz = dz;
   return out;

@@ -1,14 +1,14 @@
 KURUKKANMOOLA X    /    PIKAFORGE    /    KMX 35
 
-Use Node.js 24 or later and run START-WINDOWS.bat from the repository root. Leave the server window open. The local save database lives one level above game. Keep your earlier installation and saves separate.
+Extract into a fresh folder. Install Node.js 24 or later and run game/START-WINDOWS.bat. Leave the server window open. The local save database lives one level above game. Keep your earlier installation and saves separate.
 
 FIRST DRIVE
-Press N on foot or Shift+N in a vehicle to mark the gate. N keeps its normal horn or bell function when driving outside the park. Inside KMX, use Alt+N for the regular vehicle horn. Shift+Y opens the shop directory while driving inside KMX. Inside the park, stop and press N again. Choose a class and model, drag to rotate, pin a comparison or adjust the setup. Start park rental puts you in the vehicle at the service apron. Rentals are free and replace your previous one. Setups save locally in this browser. Stop and use N for a full wash, repair and refuel for 10 rupees. Y opens park events.
+Press N outside KMX to mark the main gate. Inside the park, stop and press N again. Choose a class and model, drag to rotate, pin a comparison or adjust the setup. Start park rental puts you in the vehicle at the service apron. Rentals are free and replace your previous one. Setups save locally in this browser. Stop and use N for a full wash, repair and refuel for 10 rupees. Y opens park events.
 
 WASD or arrows drive. Space brakes. E exits or enters. C cycles chase, close, cockpit or helmet, bonnet, bumper, wheel and trackside replay. Replay requires recorded movement and a stop outside a race. Use the mouse to orbit in chase view.
 Z toggles manual shifting. [ and ] shift down and up. Q toggles four-wheel drive on compatible models. Left Shift assists wheelies on bikes. O changes lights. Comma, period and slash control signals and hazards. Shift+M sounds the horn.
 K recovers a stopped vehicle inside the park outside a race. For public roads stop an enduro, rally car or 4x4 within 42 m of the main gate and press J for a rental permit.
-On touchscreens, use the usual driving stick and the Race button in a rental. More includes lights, 4WD, permits and recovery. Touch and controller support cover basic driving. On a controller use the left stick and triggers, Y for garage, D-pad left or right to browse, A to rent and B to close. Keep a keyboard available for advanced actions.
+Touch and controller support cover basic driving. On a controller use the left stick and triggers, Y for garage, D-pad left or right to browse, A to rent and B to close. Keep a keyboard available for advanced actions.
 
 WHAT CHANGED
 The 35 models in ten classes share procedural construction by family. Dimensions, wheelbase, power, gearing, grip, suspension and trim vary. Only selected or active models are built. Paint, number, livery, rims, tyres, springs, final drive and engine are configurable. Garage estimates describe the setup and are not measured track records.
@@ -30,4 +30,4 @@ Low through High used the same loaded vehicle. Ultra ran separately with Ultra v
 
 VERIFICATION
 All 35 models launched from the garage and advanced under throttle in automated browser checks. The fleet guide contains 35 unique garage captures. The screenshots include the cockpit and seven exterior views at the service apron. Rapid switching produced occasional rejected player updates. The final build waits for outstanding network posts before replacing a rental. The complete browser switching sequence has not been repeated after this change.
-The standalone build passed 154 automated tests. Separate HTTP checks passed for all 35 model payloads, rental conflict rejection and two-client park state.
+All 154 automated tests passed. Separate HTTP checks passed for all 35 model payloads, rental conflict rejection and two-client park state.

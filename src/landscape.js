@@ -1,3 +1,4 @@
+import {skin} from './ridge-materials.js'
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials as M} from './materials.js';
@@ -24,7 +25,7 @@ function mountainArea(x,z){
 function instanced(geo,material,points,parent){const mesh=new THREE.InstancedMesh(geo,material,points.length);points.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.rotation.set(0,p[3]||0,0);dummy.scale.set(p[4]||1,p[5]||p[4]||1,p[6]||p[4]||1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p[7]){color.set(p[7]);mesh.setColorAt(i,color);}});mesh.computeBoundingSphere();mesh.receiveShadow=true;parent.add(mesh);return mesh;}
 export function buildLandscape(scene,colliders){
  const time={value:0},terrainMeshes=[],waterMeshes=[],forestMeshes=[],stats={terrainTriangles:0,farTrees:0,nearTrees:0,grassClumps:0,teaBushes:0};
- const groundMaterial=M.grass.clone();groundMaterial.vertexColors=true;groundMaterial.color.set('#c4e1b1');groundMaterial.normalScale.setScalar(.55);groundMaterial.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\nvec4 grassA=texture2D(map,vMapUv);vec4 grassB=texture2D(map,vec2(-vMapUv.y,vMapUv.x)*.73+vec2(.43,.21));diffuseColor*=mix(grassA,grassB,.4);\n#endif\ndiffuseColor.rgb *= vec3(.9,1.17,.8);');};
+ const groundMaterial=M.grass.clone();groundMaterial.vertexColors=true;groundMaterial.color.set('#c4e1b1');groundMaterial.normalScale.setScalar(.55);skin(groundMaterial,'ground');
  // World-space UVs keep the photographed grass at metre scale, not 70 m tiles.
  for(const t of [groundMaterial.map,groundMaterial.normalMap,groundMaterial.roughnessMap])if(t){t.repeat.set(1,1);t.needsUpdate=true;}
  for(let iz=0;iz<NZ;iz+=20)for(let ix=0;ix<NX;ix+=20){const sx=Math.min(20,NX-ix),sz=Math.min(20,NZ-iz),pos=[],uv=[],colors=[],indices=[];
@@ -37,7 +38,18 @@ export function buildLandscape(scene,colliders){
  const cells=new Map();for(const c of colliders){for(let iz=Math.floor((c.minZ-8)/100);iz<=Math.floor((c.maxZ+8)/100);iz++)for(let ix=Math.floor((c.minX-8)/100);ix<=Math.floor((c.maxX+8)/100);ix++){const k=ix+':'+iz;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(c);}}
  function clear(x,z,margin=3){const r=nearestRoad(x,z,true);return !isWater(x,z)&&r.distance>r.road.width/2+margin&&!(cells.get(Math.floor(x/100)+':'+Math.floor(z/100))||[]).some(c=>x>c.minX-margin&&x<c.maxX+margin&&z>c.minZ-margin&&z<c.maxZ+margin);}
 
-
+ // Tea rows follow the actual hillside at each bush, not a stack of flat boxes.
+ const teaGeometry=new THREE.IcosahedronGeometry(1,0),teaPoints=[];const teaRandom=rng(90210);
+ for(let patch=0;patch<36;patch++){const cx=-4700+patch%6*270,cz=660+Math.floor(patch/6)*195;for(let row=0;row<18;row++)for(let col=0;col<48;col++){const x=cx+col*2.6,z=cz+row*5+Math.sin(col*.08+patch)*8;if(!clear(x,z,5))continue;teaPoints.push([x,terrainHeight(x,z)+.65,z,teaRandom()*6.28,1.65,.85,1.65,patch%2?'#49642e':'#5d7736']);}}
+ // Keep one draw per visible plantation cell rather than submitting the entire district.
+ const teaCells=new Map(),teaMaterial=new THREE.MeshStandardMaterial({color:'white',roughness:.98})
+ for(const pt of teaPoints){
+  const key=Math.floor(pt[0]/360)+':'+Math.floor(pt[2]/360)
+  if(!teaCells.has(key))teaCells.set(key,[])
+  teaCells.get(key).push(pt)
+ }
+ for(const points of teaCells.values())instanced(teaGeometry,teaMaterial,points,scene).castShadow=false
+ stats.teaBushes=teaPoints.length;
 
 
  // Low-poly Kerala mountain wildlife, placed as static scenic encounters.

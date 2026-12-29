@@ -11,8 +11,8 @@ export function cityFar(p,quality,exempt=false){
  const nearLimit=quality==='low'?520:720
  return Math.round(1/(weight/nearLimit+(1-weight)/16000))
 }
-export function cityView(camera,fog,p,quality,exempt){
- const far=cityFar(p,quality,exempt)
+export function cityView(camera,fog,p,quality,exempt,storm=false){
+ const far=storm&&!exempt?Math.min(cityFar(p,quality,exempt),quality==="low"?365:quality==="medium"?610:960):cityFar(p,quality,exempt)
  if(camera.far!==far){
   camera.far=far
   camera.updateProjectionMatrix()
