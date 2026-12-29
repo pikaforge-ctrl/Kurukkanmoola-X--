@@ -1,0 +1,7 @@
+Cascade Bridge and mountain
+Extract to a fresh folder. With Node 24 installed, run game/START-WINDOWS.bat.
+Follow the road between Cliff Cafe and Cardamom Estate. Use C for first or third person, F8 on foot for free camera, WASD and arrows to move and look, Q/E for height and Shift for speed. H toggles the HUD. T changes weather. Esc opens settings.
+Ultra adds detail at higher GPU cost. Try Low on integrated graphics.
+The walking surface follows the mountain mesh. Water and decorative rocks are scenery. Indirect lighting and water refraction are approximate. Trees use layered foliage cards.
+
+Use O at mountain stops. In vehicles with light controls use Shift+O instead.

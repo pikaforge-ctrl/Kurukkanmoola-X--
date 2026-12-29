@@ -1,0 +1,15 @@
+HIGH RANGE PASS   /   PikaForge 35 expansion
+Extract the archive into a fresh folder and run game/START-WINDOWS.bat with Node.js 24 or later. Leave the server window open. Keep earlier saves and installations separate.
+
+From Churuli follow Kannadikal Switchback to the eastern hairpin (-3560, 3020). Take High Range Pass through the checkpost to Dam Road (1150, 2050). Reverse the route for a steep climb. The existing timber observation tower is at Churuli View Point.
+
+Stop within 23 metres of a marked stop. O performs the action shown. Press ] to change food selection. Use the usual enter/exit control for a hired jeep. Inspection opens the gate for 32 seconds. Carry cardamom from the estate to Spice exchange. Pick up a tea load at Tea factory and arrive by vehicle at Tea depot to earn 350 rupees. Meals restore stamina. The jeep, cargo, inspection and vehicle conditions last for the current session. Currency uses the existing wallet.
+
+The pass uses procedural scenery, simplified animal models, local fog, particle spray and timed rockfalls. Sightseeing stops are free roam. The campsite has a short timber trail. The factory job is a repeatable delivery. No separate photography mode, full fluid simulation or new multiplayer synchronization of hazards is included. Existing previews and reports cover the base release.
+
+HIGH RANGE 2   /   Route checks
+The 5.43 km pass now has a new waterfall stop before the gorge, bridge rails, sloped entrances, vegetation detail, culverts and animated water. Rain increases runoff and reduces grip. Slow down for potholes. Brakes fade when hot and recover as they cool. Use Low quality for reduced vegetation range and fewer distant details.
+
+161 automated tests passed locally. Checks included spline-guided wet driving in both directions at 30 and 60 simulation steps per second. Chromium sampling checked static collisions at approximately one-metre intervals in both lanes and the centre approach to each stop. These checks do not cover every AI encounter, multiplayer session or hardware configuration. Water and suspension are lightweight simulations.
+
+Across 364 route samples in rain, the pass scenery alone averaged 41 / 55 / 71 visible render objects for Low / Medium / High (previously 132 / 276 / 276). Counts exclude the base world, use placeholder NPCs and precede camera frustum culling. They do not measure frame rate.

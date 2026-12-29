@@ -1,3 +1,4 @@
+import {grade} from '../cinema.js'
 // Realism layer: AO, volumetric fog, leaf translucency, fractal trees, displaced rocks, particles.
 import * as THREE from 'three';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
@@ -103,9 +104,9 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
   // Post pass: ambient occlusion + raymarched ground fog
   for(const t of [composer.renderTarget1,composer.renderTarget2]){t.depthTexture=new THREE.DepthTexture(t.width,t.height);t.dispose();}
   const pass=new ShaderPass({uniforms:{tDiffuse:{value:null},tDepth:{value:null},invProj:{value:new THREE.Matrix4()},camWorld:{value:new THREE.Matrix4()},
-      previousVP:{value:new THREE.Matrix4()},blur:{value:0},proj:{value:new THREE.Matrix4()},sunDir:{value:new THREE.Vector3()},time,fog:{value:0},ground:{value:0},day:{value:1}},
+      historyTex:{value:null},historyOK:{value:0},raining:{value:0},ultra:{value:0},previousVP:{value:new THREE.Matrix4()},blur:{value:0},proj:{value:new THREE.Matrix4()},sunDir:{value:new THREE.Vector3()},time,fog:{value:0},ground:{value:0},day:{value:1}},
     vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform sampler2D tDiffuse,tDepth;uniform mat4 invProj,camWorld,proj,previousVP;uniform float blur;uniform vec3 sunDir;uniform float time,fog,ground,day;varying vec2 vUv;
+    fragmentShader:`uniform sampler2D tDiffuse,tDepth,historyTex; uniform float historyOK,raining,ultra;uniform mat4 invProj,camWorld,proj,previousVP;uniform float blur;uniform vec3 sunDir;uniform float time,fog,ground,day;varying vec2 vUv;
     vec3 viewAt(vec2 uv){vec4 q=invProj*vec4(vec3(uv,texture2D(tDepth,uv).x)*2.-1.,1.);return q.xyz/q.w;}
     float hash(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
     float vn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -130,15 +131,18 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
         }
       }
       float jitter=hash(vUv*917.);
-      if(depth<1.&&-P.z<60.){vec3 N=unit(cross(dFdx(P),dFdy(P)));float occ=0.;
+      if(depth<1.&&-P.z<60.){vec3 N=unit(cross(dFdx(P),dFdy(P)));float occ=0.;vec3 bounced=vec3(0.);
         for(int i=0;i<10;i++){float a=float(i)*2.4+jitter*6.28,r=(float(i)+1.)/10.;
           vec4 c=proj*vec4(P+vec3(cos(a)*r,sin(a)*r,0.)+N*r*.6,1.);vec3 S=viewAt(c.xy/c.w*.5+.5),d=S-P;
-          occ+=max(dot(N,unit(d))-.15,0.)*(1.-smoothstep(.5,1.8,length(d)));}
-        col*=1.-clamp(occ*.16,0.,.5)*(1.-smoothstep(40.,60.,-P.z));}
+          float visibleSurface=max(dot(N,unit(d))-.15,0.)*(1.-smoothstep(.5,1.8,length(d)));
+          occ+=visibleSurface;
+          if(ultra>.5)bounced+=min(vec3(1.4),safe(texture2D(tDiffuse,c.xy/c.w*.5+.5).rgb))*visibleSurface;}
+        col+=bounced*col*.046;col*=1.-clamp(occ*.16,0.,.5)*(1.-smoothstep(40.,60.,-P.z));}
       vec3 ro=camWorld[3].xyz,ray=world-ro;float len=min(length(ray),220.),stp=len/12.,sum=0.;vec3 dir=unit(ray);
       for(int i=0;i<12;i++){vec3 q=ro+dir*stp*(float(i)+jitter);sum+=exp(-max(q.y-ground,0.)/9.)*(.3+vn(q.xz*.035+time*.08))*stp;}
       float amount=(1.-exp(-sum*fog))*(depth<1.?1.:.4),glow=pow(max(dot(dir,sunDir),0.),8.);
       col=mix(col,(vec3(.55,.64,.66)+vec3(.55,.35,.12)*glow)*day,amount);
+      ${grade}
       gl_FragColor=vec4(safe(col),1.);}`});
   pass.uniforms.time=time;
   composer.insertPass(pass,1);

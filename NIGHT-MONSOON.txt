@@ -1,0 +1,21 @@
+HIGH RANGE 3   /   Night monsoon drive test
+
+Select Night monsoon in Atmosphere or press T until it appears. It starts at 22:00. Turn off time progression to hold that hour. Use Low on integrated graphics.
+
+Changes
+The car's projected width now governs lateral clearance in traffic. Oncoming vehicles can pass when their footprints clear each other. The pass has a smaller AI population budget to reduce queues, and stopped opposing traffic no longer blocks a clear lane. Rain falls past the driver. Night storms use a shorter camera range with fog to reduce rendering outside the visible road.
+
+Route verification
+An automated country jeep drove both ways in Chrome at 22:00 with rain active. The driver steered, accelerated, braked, followed traffic and stopped for inspection. Both directions reached segment endpoint 363. The game registered zero vehicle movement collision responses on these two runs. Mean active AI counts were 6.86 downhill and 6.84 uphill. Each traversal covered 5.43 km. Route verification ran physics and traffic at 30 steps per simulated second, rendering selected frames to accelerate the trip. It cannot predict all possible traffic encounters.
+
+Frame timing
+Headless Google Chrome on Intel UHD Graphics, ANGLE D3D11. Low quality, 1280 x 720 viewport. Each row represents 12 seconds of normal game rendering after traffic warmup. FPS is the browser animation frame count divided by elapsed wall time. These are section samples, not a route-wide FPS average or a guarantee for other devices.
+
+Direction     Start                           FPS   Frames    p95 frame time   Final internal size
+Downhill      Toward tea factory              47.4    569         33.4 ms         736 x 413
+Uphill        From jeep stand toward hotel    55.0    661         33.3 ms         960 x 540
+
+Low can reduce internal resolution after two slow seconds in a night storm, preserving the HUD's native resolution. It restores the normal scale after sustained headroom or when leaving these conditions. The two full trips preceded this final rendering-only adjustment. The two normal-speed samples include it. Two downhill frames exceeded 50 ms. Prior test runs showed wide variability including a severe stall that did not recur on the last run. The exact cause of that stall was not isolated.
+
+The route check uses the jeep's actual motion and the game traffic and collision systems with an automated driver. The driver follows the left lane with steering and throttle controls. It does not test every vehicle, traffic seed, multiplayer condition or deliberate crash.
+Regression suite on this build: 163 passed, 0 failed.

@@ -1,0 +1,14 @@
+KURUKKANMOOLA X  /  CASCADE BRIDGE
+
+Extract the archive into a new folder. With Node.js 24 installed,
+run START-WINDOWS.bat inside game.
+
+From Cliff cafe, drive towards Cardamom estate. Cross the gorge on
+High Range Pass. Cascade Bridge is about 294 metres along the road
+from the removed roadside waterfall. Follow the map marker to the
+middle of the crossing. The two lanes remain open.
+
+On foot press F8 for the free camera. Use WASD to move, Q and E to
+descend and rise, and the arrows to look around. Fly out over the
+downstream side and turn back towards the road to see both drops.
+Press F8 again to return. The water and rocks are scenery.

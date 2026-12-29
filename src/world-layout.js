@@ -1,3 +1,4 @@
+import {alpine} from './relief.js'
 import {places} from './new-plan.js';
 // Kurukkanmoola X master-world coordinates. 1 unit = 1 metre.
 import {townNetwork,outerLoopPoints} from './town-plan.js';
@@ -109,18 +110,71 @@ road([[2750,2700],[3160,2490],[3510,2070],[3700,1490],[3620,920],[3700,-650],[36
 road([[5600,400],[5660,180],[5660,-260],[5600,-500]],8,'Harbour Link');
 road([[-3400,600],[-3630,340],[-3850,100],[-4000,-320],[-4200,-1000],[-4050,-1620],[-3800,-2200]],7,'Plantation Drive','secondary');
 road([[-2800,1800],[-2230,2130],[-1510,2240],[-720,2020],[0,1450],[800,1350]],9,'North Ridge Parkway');
- // Reconcile shared junctions, then propagate grade constraints through the graph.
+
+// Keep both junctions exact for the routing graph.
+const ridge=[[-3560,3020],[-3280,3090],[-3070,2850],[-2700,2690],[-2340,2870],[-1990,3150],[-1530,3210],[-1190,2920],[-840,2750],[-420,2860],[-80,2650],[370,2520],[720,2260],[1150,2050]];
+const pass=[];
+for(let i=0;i<ridge.length-1;i++){
+ const a=ridge[Math.max(i-1,0)],b=ridge[i],c=ridge[i+1],d=ridge[Math.min(i+2,ridge.length-1)];
+ for(let j=0;j<16;j++){
+  const t=j/16;
+  pass.push(b.map((v,k)=>v+.5*t*((c[k]-a[k])+t*((2*a[k]-5*v+4*c[k]-d[k])+t*(3*(v-c[k])+d[k]-a[k])))));
+ }
+}
+road([...pass,ridge.at(-1)],7.6,'High Range Pass','hill',.115);
+// A one-lane working estate road. Both mouths are exact pass vertices.
+const mainSegments=list.filter(r=>r.name==='High Range Pass')
+const estateKnots=[mainSegments[94].a,[-2306,2966],[-2290,3038],[-2365,3105],[-2352,3184],[-2245,3260],[-2370,3340],[-2310,3480],[-2210,3505],[-2110,3440],[-2005,3470],[-1980,3380],[-2125,3285],[-2080,3220],mainSegments[114].a]
+const track=[]
+for(let i=0;i<estateKnots.length-1;i++){
+ const [a,b,c,d]=[-1,0,1,2].map(k=>estateKnots[clamp(i+k,0,estateKnots.length-1)])
+ const n=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/6)
+ for(let k=0;k<n;k++){
+ const t=k/n
+ track.push(b.map((v,j)=>v+.5*t*((c[j]-a[j])+t*((2*a[j]-5*v+4*c[j]-d[j])+t*(3*(v-c[j])+d[j]-a[j])))))
+ }
+}
+road([...track,estateKnots.at(-1)],4.15,'Elamala Estate Track','forest',.145)
+// Reconcile shared junctions, then propagate grade constraints through the graph.
 const nodes=new Map();function node(p,h){const key=p.map(v=>v.toFixed(4)).join(':');if(!nodes.has(key))nodes.set(key,{height:h,edges:[]});const n=nodes.get(key);n.height=Math.max(n.height,h);return n;}
 for(const r of list){r.na=node(r.a,r.ya);r.nb=node(r.b,r.yb);const drop=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1])*r.grade;r.na.edges.push([r.nb,drop]);r.nb.edges.push([r.na,drop]);}
 const queue=[...nodes.values()];for(let i=0;i<queue.length;i++){const n=queue[i];for(const [other,drop] of n.edges)if(other.height<n.height-drop-.000001){other.height=n.height-drop;queue.push(other);}}
+// Short, level intersection aprons, then propagate the grade cap again.
+for(const [x,z] of [ridge[0],ridge.at(-1),estateKnots[0],estateKnots.at(-1)]){
+ const center=nodes.get([x,z].map(v=>v.toFixed(4)).join(':'))
+ const apron=[...nodes].filter(([key])=>{const [a,b]=key.split(":").map(Number);return Math.hypot(a-x,b-z)<25}).map(([,n])=>n);const level=Math.max(...apron.map(n=>n.height));for(const n of apron){n.height=level;if(n!==center){n.edges.push([center,0]);center.edges.push([n,0])}}
+ center.height=level
+ for(const [n] of center.edges)n.height=level
+}
+for(let i=0;i<queue.length;i++){const n=queue[i];for(const [other,drop] of n.edges)if(other.height<n.height-drop-.000001){other.height=n.height-drop;queue.push(other)}}
 for(const r of list){r.ya=r.na.height;r.yb=r.nb.height;delete r.na;delete r.nb;}
 export const roads=list;
 // Continuous polylines (one per road() call) with final heights: used for ribbons, junction detection and traffic.
-export const roadChains=(()=>{const m=new Map();for(const r of list){let c=m.get(r.chain);if(!c){c={id:r.chain,name:r.name,type:r.type,width:r.width,pts:[r.a],ys:[r.ya]};m.set(r.chain,c);}c.pts.push(r.b);c.ys.push(r.yb);}return [...m.values()];})();
+export const roadChains=(()=>{const m=new Map();for(const r of list){let c=m.get(r.chain);if(!c){c={id:r.chain,name:r.name,type:r.type,width:r.width,pts:[r.a],ys:[r.ya]};m.set(r.chain,c);}c.pts.push(r.b);c.ys.push(r.yb);}return [...m.values()].sort((a,b)=>Number(a.name==="High Range Pass")-Number(b.name==="High Range Pass"));})();
+
+export const stops=['Forest checkpost','Sunset lookout','Glass skywalk','Cliff café','Cascade Bridge','Cardamom estate','Highland camp','Windmill ridge','Workers quarters','Tea factory','Chayakkada','Spice exchange','Hill chocolates','Little church','Kurishupalli','Kerala hotel','Jeep taxi stand','Tyre service','Motor workshop','Tea depot'].map((name,j)=>{
+ const i=[10,22,34,46,76,94,118,142,166,190,202,214,226,250,262,274,286,298,310,346][j],c=roadChains.at(-1),[x,z]=c.pts[i],[a,b]=c.pts[i+1],rot=Math.atan2(z-b,a-x);
+ landmarks.push({x,z,name,kind:'view',description:'High Range Pass · O for local actions'});
+ return {name,x,z,rot,i,y:c.ys[i]};
+});
+export const estateRoad=roadChains.find(c=>c.name==='Elamala Estate Track')
+export const harvest=estateRoad.pts[Math.round(estateRoad.pts.length*.54)]
+landmarks.push({name:'Elamala harvest shed',x:harvest[0],z:harvest[1],kind:'view',description:'Pick cardamom and deliver it to Spice exchange'})
 const buckets=new Map(),bucketSize=160;
 for(const r of roads){for(let iz=Math.floor((Math.min(r.a[1],r.b[1])-160)/bucketSize);iz<=Math.floor((Math.max(r.a[1],r.b[1])+160)/bucketSize);iz++)for(let ix=Math.floor((Math.min(r.a[0],r.b[0])-160)/bucketSize);ix<=Math.floor((Math.max(r.a[0],r.b[0])+160)/bucketSize);ix++){const key=ix+':'+iz;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(r);}}
 export function nearestRoad(x,z,localOnly=false){let found=roads[0],distance=Infinity,t=0;const local=buckets.get(Math.floor(x/bucketSize)+':'+Math.floor(z/bucketSize));for(const r of local|| (localOnly?[]:roads)){const p=project(x,z,r.a,r.b);if(p.d<distance){found=r;distance=p.d;t=p.t;}}return {road:found,distance,t,height:mix(found.ya,found.yb,t)};}
-function heightAtVertex(x,z){let h=landBase(x,z);const r=nearestRoad(x,z,true),w=waterInfo(x,z);const blend=Math.min(140,24+Math.abs(r.height-h)*.9);if(r.distance<r.road.width/2+blend&&w.distance>0)h=mix(r.height,h,smooth(r.road.width/2+3,r.road.width/2+blend,r.distance));return h;}
+function heightAtVertex(x,z){let h=landBase(x,z);const r=nearestRoad(x,z,true),w=waterInfo(x,z);if(r.road.name==='Elamala Estate Track'&&w.distance>0){
+ const rise=8*Math.sin(x*.043+z*.018)+5*Math.cos(z*.086)
+ h=mix(r.height,h+rise,smooth(26,100,r.distance))
+ return h
+}
+if(r.road.name==='High Range Pass'&&w.distance>25&&r.distance>36){
+ const side=(r.road.b[0]-r.road.a[0])*(z-r.road.a[1])-(r.road.b[1]-r.road.a[1])*(x-r.road.a[0])
+ h+=smooth(90,370,r.distance)*smooth(50,190,w.distance)*(62+alpine(x,z))*(1-smooth(600,1150,r.distance))
+ const shoulder=side<0?52+35*Math.cos(x*.012)+12*Math.sin(z*.038):14*Math.sin(x*.02)
+ h+=shoulder*smooth(36,110,r.distance)*(1-smooth(130,330,r.distance))*smooth(25,90,w.distance)
+}
+const blend=Math.min(140,24+Math.abs(r.height-h)*.9);if(r.distance<r.road.width/2+blend&&w.distance>0)h=mix(r.height,h,smooth(r.road.width/2+3,r.road.width/2+blend,r.distance));return h;}
 // Exactly the same triangle interpolation is used by collision and terrain mesh.
 export const TERRAIN_STEP=25,NX=480,NZ=332;
 export const heights=new Float32Array((NX+1)*(NZ+1));
@@ -131,6 +185,16 @@ for(const [cx,cz,rise,rx,rz] of [[4825,2000,9,70,55],[4775,2225,6,55,50],[5200,1
  let d=Math.hypot((x-cx)/rx,(z-cz)/rz)
  if(d<1)heights[(z+4150)/25*(NX+1)+(x+6000)/25]+=rise*(1+Math.cos(d*Math.PI))/2
  }}
+
+// Grade small forecourts, retaining the longitudinal slope and stream bed.
+for(const s of stops){
+ if(s===stops[4])continue // Bridge deck spans the gorge without a forecourt.
+ 
+ for(let z=Math.round(s.z/25)*25-50;z<=s.z+50;z+=25)for(let x=Math.round(s.x/25)*25-50;x<=s.x+50;x+=25){
+ const k=(z+4150)/25*(NX+1)+(x+6000)/25;
+ heights[k]=mix(nearestRoad(x,z,true).height,heights[k],smooth(27,55,Math.hypot(x-s.x,z-s.z)));
+ }
+}
 export function terrainHeight(x,z){const u=clamp((x+6000)/25,0,NX-.000001),v=clamp((z+4150)/25,0,NZ-.000001),ix=Math.floor(u),iz=Math.floor(v),fx=u-ix,fz=v-iz,k=iz*(NX+1)+ix;const a=heights[k],b=heights[k+1],c=heights[k+NX+1],d=heights[k+NX+2];return fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);}
 export function surfaceHeight(x,z){if(Math.abs(Math.hypot(x,z)-39)<=6.4)return Math.max(terrainHeight(0,0),nearestRoad(0,0,true).height)+.24;const r=nearestRoad(x,z,true);return r.distance<=r.road.width/2+.4?Math.max(terrainHeight(x,z),r.height+.15):terrainHeight(x,z);}
 export function forestZone(x,z){return (x<-2200&&(z<400||z>1700))||(z>2500&&x>2800)||(x>4900&&z>0);}

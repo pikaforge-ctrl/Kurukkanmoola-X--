@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials as M} from './materials.js';
 import {terrainHeight,surfaceHeight,waterInfo,isWater,nearestRoad,forestZone,heights,NX,NZ,TERRAIN_STEP} from './world-layout.js';
-import {parkTerrainTint} from './motorsport/terrainPreparation.js';
+import {inside as insidePark} from './kmx-layout.js';
 const dummy=new THREE.Object3D(),color=new THREE.Color();
 const smoothstep=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
 const cDry=new THREE.Color('#b9b274'),cLush=new THREE.Color('#4c7a3a'),cMud=new THREE.Color('#8d8a6a'),cBed=new THREE.Color('#6d7552'),cLaterite=new THREE.Color('#b0845a'),cRock=new THREE.Color('#8a8579');
@@ -15,7 +15,7 @@ function terrainTint(x,z,y,slope,n,out,wear){
   if(wi.distance<0)out.copy(cBed);else if(wi.distance<16)out.lerp(cMud,smoothstep(16,0,wi.distance)*.7);
   if(!forest){const town=Math.max(0,1-Math.hypot(x/1150,z/880));if(town>0)out.lerp(cLaterite,town*(.08+.3*n*n));}
   if(slope>.5)out.lerp(cRock,smoothstep(.5,.95,slope)*.85);
-  parkTerrainTint(x,z,out);
+  if(insidePark({x,z}))out.lerp(cLush,.18);
   const road=nearestRoad(x,z,true);
   const verge=1-smoothstep(0,32,road.distance-road.road.width*.5);
   const bank=1-smoothstep(0,30,wi.distance);
@@ -105,7 +105,15 @@ export function buildLandscape(scene,colliders){
  // Tea rows follow the actual hillside at each bush, not a stack of flat boxes.
  const teaGeometry=new THREE.IcosahedronGeometry(1,0),teaPoints=[];const teaRandom=rng(90210);
  for(let patch=0;patch<36;patch++){const cx=-4700+patch%6*270,cz=660+Math.floor(patch/6)*195;for(let row=0;row<18;row++)for(let col=0;col<48;col++){const x=cx+col*2.6,z=cz+row*5+Math.sin(col*.08+patch)*8;if(!clear(x,z,5))continue;teaPoints.push([x,terrainHeight(x,z)+.65,z,teaRandom()*6.28,1.65,.85,1.65,patch%2?'#49642e':'#5d7736']);}}
- const tea=instanced(teaGeometry,new THREE.MeshStandardMaterial({color:'white',roughness:.98}),teaPoints,scene);tea.castShadow=false;stats.teaBushes=teaPoints.length;
+ // Keep one draw per visible plantation cell rather than submitting the entire district.
+ const teaCells=new Map(),teaMaterial=new THREE.MeshStandardMaterial({color:'white',roughness:.98})
+ for(const pt of teaPoints){
+  const key=Math.floor(pt[0]/360)+':'+Math.floor(pt[2]/360)
+  if(!teaCells.has(key))teaCells.set(key,[])
+  teaCells.get(key).push(pt)
+ }
+ for(const points of teaCells.values())instanced(teaGeometry,teaMaterial,points,scene).castShadow=false
+ stats.teaBushes=teaPoints.length;
 
 
  // Low-poly Kerala mountain wildlife, placed as static scenic encounters.

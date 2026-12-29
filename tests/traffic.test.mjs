@@ -69,3 +69,15 @@ test('hijack: the vehicle leaves the pool, loses its driver and a replacement jo
   assert.ok(!traffic.vehicles.includes(v) && traffic.vehicles.includes(info.replacement)); assert.ok(driver.gone && !v.driver, 'driver removed'); assert.equal(v.ai.active, false);
   assert.equal(traffic.hijack(v), null, 'cannot hijack twice');
 });
+test('High Range traffic stays populated but does not flood the Dam Road junction',()=>{
+ const {L,graph,collision}=world
+ const hub=graph.nodes.find(n=>Math.hypot(n.x,n.z)<2)
+ const traffic=createTraffic({scene:{add(){}},graph,hub,createVehicle:fakeVehicle,surfaceHeight:L.surfaceHeight,size:40,collision})
+ const p={x:1125,z:2062}
+ let peak=0
+ for(let i=0;i<900;i++){
+  traffic.update(.05,p,[{...p,r:2,halfWidth:.94,yaw:1.9}],{time:i*.05,rain:true,night:true,quality:'low'})
+  peak=Math.max(peak,traffic.stats().active)
+ }
+ assert.ok(peak>0&&peak<=7)
+})

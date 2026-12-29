@@ -97,9 +97,10 @@ export function buildRoads({B, K, graph, hub, field = null}) {
     edgeData.push(ed);
 
     // ---- surface -------------------------------------------------------------------------------------------------
-    if (dirt) ribbon('shoulder', S, -w / 2 - .8, w / 2 + .8, .14, [.62, .5, .4]);
+    if (hill && e.name==='High Range Pass') for(const d of [-1,1]) ribbon('mark',S,d*w*.45-.07,d*w*.45+.07,.23,[.97,.97,.93]);
+    if (dirt) ribbon('shoulder', S, -w / 2 - (w===4.15?.12:.8), w / 2 + (w===4.15?.12:.8), .14, [.62, .5, .4]);
     else if (lane) { ribbon('atlas', S, -w / 2, w / 2, .2, [.72, .72, .7], {rect: conc, uvScale: 4}); if (!curbs) { ribbon('shoulder', S, -w / 2 - 1.1, -w / 2, .11, [1, 1, 1]); ribbon('shoulder', S, w / 2, w / 2 + 1.1, .11, [1, 1, 1]); } }
-    else { ribbon('road', S, -w / 2, w / 2, .2, t === 'highway' || t === 'primary' ? [1, 1, 1.02] : [.95, .93, .9]); if (!curbs) { ribbon('shoulder', S, -w / 2 - 1.1, -w / 2, .11, [1, 1, 1]); ribbon('shoulder', S, w / 2, w / 2 + 1.1, .11, [1, 1, 1]); } }
+    else { ribbon('road', S, -w / 2, w / 2, .2, t === 'highway' || t === 'primary' ? [1, 1, 1.02] : hill ? [.49,.52,.56] : [.95, .93, .9]); if (!curbs) { ribbon('shoulder', S, -w / 2 - 1.1, -w / 2, .11, [1, 1, 1]); ribbon('shoulder', S, w / 2, w / 2 + 1.1, .11, [1, 1, 1]); } }
 
     // ---- pavements, kerbs, drains (urban only, never on bridges) --------------------------------------------------
     if ((curbs && !dirt) || (urban && lane)) {

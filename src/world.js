@@ -1,3 +1,4 @@
+import {skin} from './ridge-materials.js'
 import {reserve} from './kmx-layout.js';
 import {createMahadeva} from './mahadeva.js';
 import {buildCity} from './new-city.js';
@@ -210,7 +211,7 @@ export function createWorld(scene,{assets,renderer}={}){
 
   /* ---- flush the batched kit geometry into meshes with their materials ---- */
   const asphalt=M.road.clone();for(const f of ['map','normalMap','roughnessMap'])if(asphalt[f]){asphalt[f]=asphalt[f].clone();asphalt[f].repeat.set(1,1);}
-  asphalt.vertexColors=true;asphalt.side=THREE.DoubleSide;roadMaterials.push(asphalt);
+  asphalt.vertexColors=true;asphalt.side=THREE.DoubleSide;skin(asphalt,'road');roadMaterials.push(asphalt);
   const padMat=asphalt.clone();padMat.polygonOffset=true;padMat.polygonOffsetFactor=-1;padMat.polygonOffsetUnits=-1;roadMaterials.push(padMat);
   const shoulderMat=M.soil.clone();shoulderMat.vertexColors=true;shoulderMat.side=THREE.DoubleSide;
   const markMat=new THREE.MeshStandardMaterial({map:assets.wear,vertexColors:true,alphaTest:.35,roughness:.85,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});

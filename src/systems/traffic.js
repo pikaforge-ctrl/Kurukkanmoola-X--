@@ -95,9 +95,11 @@ export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfac
     pool.splice(i, 1); if (v.driver) { v.driver.removeFromParent(); v.driver = null; }
     const nv = makeVehicle(pool.length); pool.push(nv); info.replacement = nv; return info;
   }
+  const passEdges=drivable.filter(e=>e.name==='High Range Pass')
   let spawnTimer = 0;
   function update(dt, player, obstacles, opts = {}) {
-    const quality = opts.quality || 'medium', target = quality === 'low' ? 23 : quality === 'high' ? 60 : 40, range = quality === 'low' ? 360 : quality === 'high' ? 640 : 500, rainK = opts.rain ? .72 : 1, nightK = opts.night ? .88 : 1;
+    const upland=passEdges.length&&player.x>-3650&&player.x<1230&&player.z>1950&&player.z<3320
+    const quality = opts.quality || 'medium', target = upland ? (quality==='low'?7:11) : quality === 'low' ? 23 : quality === 'high' ? 60 : 40, range = quality === 'low' ? 360 : quality === 'high' ? 640 : 500, rainK = opts.rain ? .72 : 1, nightK = opts.night ? .88 : 1;
     spawnTimer -= dt; let active = 0; for (const v of pool) if (v.ai.active) active++;
     if (spawnTimer <= 0) { spawnTimer = .35; for (const v of pool) { if (!v.ai.active) { if (active < target && spawn(v, player, range)) active++; } else if (!v.cabinOpen && (Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) > range + 140 || v.ai.stuck > 22)) { despawn(v); active--; } } }
     const act = pool.filter(v => v.ai.active), tmp = {};
@@ -109,8 +111,9 @@ export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfac
         const sEnd = st.dir > 0 ? (a && a.hubEnd ? e.len - a.sMin : e.len) : (a && !a.hubEnd ? a.sMin : 0), toEnd = st.dir > 0 ? sEnd - st.s : st.s - sEnd;
         const nodeId = st.dir > 0 ? e.b : e.a, atHub = a && ((st.dir > 0) === (a.hubEnd === 1));
         let gap = 1e9, leadSpeed = 0;   // leaders: vehicles, pedestrians, the player
-        for (const o of act) { if (o === v) continue; const dx = o.mesh.position.x - pos.x, dz = o.mesh.position.z - pos.z, ahead = dx * fx + dz * fz; if (ahead < 0 || ahead > 40) continue; const lat = Math.abs(dx * fz - dz * fx); if (lat > 2.3 + st.lane * .3) continue; if (o.ai.fx * fx + o.ai.fz * fz < -.3 && o.ai.speed > .5) continue; const g = ahead - (v.length + o.length) * .5; if (g < gap) { gap = g; leadSpeed = o.ai.speed * (o.ai.fx * fx + o.ai.fz * fz > 0 ? 1 : 0); } }
-        for (const ob of obstacles) { const dx = ob.x - pos.x, dz = ob.z - pos.z, ahead = dx * fx + dz * fz; if (ahead < -.5 || ahead > 30) continue; const lat = Math.abs(dx * fz - dz * fx); if (lat > ob.r + 1.2 + v.spec.width * .5) continue; const g = ahead - v.length * .5 - ob.r; if (g < gap) { gap = g; leadSpeed = 0; } }
+        for (const o of act) { if (o === v) continue; const dx = o.mesh.position.x - pos.x, dz = o.mesh.position.z - pos.z, ahead = dx * fx + dz * fz; if (ahead < 0 || ahead > 40) continue; const lat = Math.abs(dx * fz - dz * fx); if (lat > 2.3 + st.lane * .3) continue; if (o.ai.fx * fx + o.ai.fz * fz < -.3 && (o.ai.speed > .5 || lat>(o.spec.width+v.spec.width)*.5+.3)) continue; const g = ahead - (v.length + o.length) * .5; if (g < gap) { gap = g; leadSpeed = o.ai.speed * (o.ai.fx * fx + o.ai.fz * fz > 0 ? 1 : 0); } }
+        for (const ob of obstacles) { const dx = ob.x - pos.x, dz = ob.z - pos.z, ahead = dx * fx + dz * fz; if (ahead < -.5 || ahead > 30) continue; const lat = Math.abs(dx * fz - dz * fx); const across=ob.halfWidth==null?ob.r+1.2:ob.halfWidth+.36+ob.r*Math.abs(fx*Math.cos(ob.yaw)-fz*Math.sin(ob.yaw))
+          if (lat > across + v.spec.width * .5) continue; const g = ahead - v.length * .5 - ob.r; if (g < gap) { gap = g; leadSpeed = 0; } }
         if (gap < 1e8) { const safe = Math.max(0, gap - 2.4) * 1.1; want = Math.min(want, Math.max(leadSpeed * .9, Math.min(want, safe))); if (gap < 3.2) want = Math.min(want, leadSpeed * .5); }
         const signal=signals.junctions.get(nodeId)?.get(e.id);
         const distance=signal ? toEnd-signal.stop-v.length*.5 : -1;
@@ -130,6 +133,7 @@ export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfac
           }
         }
         if (atHub && toEnd < 30) { want = Math.min(want, 5 + Math.max(0, toEnd - 6) * .25); const m = nodeRes.get(hubId); if (toEnd < 14 && m) for (const [o] of m) if (o !== v && o.ai.active && o.ai.mode === 'ring' && angDiff(o.ai.ringA, a.angle) < .9 && st.wait < 6) { want = 0; st.wait += dt; } }
+        if(e.name==='High Range Pass'&&opts.pass)want=opts.pass.limit(pos,player,fx,fz,want);
         if(st.stopUntil > opts.time) want=0;
         const acc = want > st.speed ? 2.6 : 7.5; st.speed += clamp(want - st.speed, -acc * dt, acc * dt); if (st.speed < .05 && want === 0) st.speed = 0;
         const ds = Math.min(st.speed * dt,stopping?distance:Infinity); st.s += st.dir * ds; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 11);
