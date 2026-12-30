@@ -496,7 +496,7 @@ function bank(action,params={}){
   estate=r;crewState(r)
   if(r.gift)toast('Free home • '+r.gift+' • B → Estates → My properties')
   if(!r.allowed&&inside)shop.exit()
-  if(!r.error && (action==='wage'||(action==='legacy'&&params.amount>0)))gameSfx.play('reward',.46);
+  if(!r.error && (action==='mission'||action==='wage'||(action==='legacy'&&params.amount>0)))gameSfx.play('reward',.46);
   registry=r.deeds;money=r.balance
   return r
  }
@@ -521,7 +521,13 @@ function nearestJobSite(){let best=null,d=Infinity;for(const s of world.jobSites
 function randomRoadPoint(cx,cz,minR,maxR){for(let tries=0;tries<30;tries++){const r=roads[Math.floor(Math.random()*roads.length)];if(!r||r.width<4)continue;const t=Math.random(),x=r.a[0]+(r.b[0]-r.a[0])*t,z=r.a[1]+(r.b[1]-r.a[1])*t,d=Math.hypot(x-cx,z-cz);if(d>=minR&&d<=maxR&&!isWater(x,z))return {x,z};}return {x:cx+(Math.random()-.5)*maxR,z:cz+(Math.random()-.5)*maxR};}
 function hireJob(site){job={role:site.role,kind:site.kind,pay:site.pay,site,vehicleKinds:site.vehicleKinds||null};customerWaiting=false;customerTimer=3+Math.random()*4;farePoint=null;toast('Hired as '+site.role+'. '+(site.kind==='counter'?'Stay at the counter — a customer will arrive soon.':'Get into the '+site.vehicleKinds[0]+' nearby and press E to start driving.'));}
 function clockOutJob(){toast('Clocked out as '+job.role+'. Earned today: ₹'+money+'.');job=null;customerWaiting=false;farePoint=null;fareMarker.visible=false;}
-function serveCustomer(){const amt=job.pay+Math.round(Math.random()*job.pay*.5);addMoney(amt);recordMissionEvent('served');customerWaiting=false;customerTimer=4+Math.random()*6;toast('Served a customer. +₹'+amt);}
+async function payJob(amount,event,message){
+ const missionId=activeMissionId
+ if(!await addMoney(amount))return
+ if(activeMissionId===missionId)recordMissionEvent(event)
+ toast(message+' +₹'+amount)
+}
+function serveCustomer(){const amt=job.pay+Math.round(Math.random()*job.pay*.5);payJob(amt,'served','Served a customer.');customerWaiting=false;customerTimer=4+Math.random()*6;}
 function updateJob(dt){
  if(!job)return;
  if(job.kind==='counter'){
@@ -535,7 +541,7 @@ function updateJob(dt){
    fareMarker.position.set(farePoint.x,terrainHeight(farePoint.x,farePoint.z)+1.6,farePoint.z);
    if(Math.hypot(v.mesh.position.x-farePoint.x,v.mesh.position.z-farePoint.z)<9){
     if(fareStage==='pickup'){fareStage='dropoff';if(busKind(v.kind))say('bus');farePoint=randomRoadPoint(v.mesh.position.x,v.mesh.position.z,150,700);toast('Passenger aboard — drive to the drop-off marker.');}
-    else{const fare=job.pay+Math.round(Math.random()*job.pay*.6);addMoney(fare);recordMissionEvent('fare');toast('Trip complete! +₹'+fare);farePoint=null;}
+    else{const fare=job.pay+Math.round(Math.random()*job.pay*.6);payJob(fare,'fare','Trip complete!');farePoint=null;}
    }
   }else if(farePoint){farePoint=null;fareMarker.visible=false;}
  }
@@ -1134,13 +1140,37 @@ function waypointForObjective(objective,p){
  let best=null,d=Infinity;for(const s of sites){const n=Math.hypot(p.x-s.x,p.z-s.z);if(n<d){d=n;best=s;}}
  return best?{name:objective.event==='served'?'Nearest counter job':'Taxi or bus depot',x:best.x,z:best.z}:null;
 }
+let claimingMission=false,retryMissionAt=0
+async function claimMission(mission){
+ claimingMission=true
+ try{
+  const result=await bank('mission',{missionId:mission.id})
+  if(result.error){
+   retryMissionAt=Date.now()+5000
+   toast(result.error)
+   return
+  }
+  if(activeMissionId!==mission.id)return
+  missionCompleted.add(mission.id)
+  activeMissionId=null
+  missionStepKey=''
+  missionWaypointRef=null
+  saveMissionState()
+  say('paid',4)
+  toast('Mission complete: '+mission.title+' · +₹'+mission.reward)
+ }finally{claimingMission=false}
+}
 function updateMission(){
  const p=activePosition();for(const l of landmarks)if(!visited.has(l.name)&&Math.hypot(p.x-l.x,p.z-l.z)<10){visited.add(l.name);toast('Discovered: '+l.name);saveProgress();}
  let mission=activeMission();
  if(mission){
   const state=missionProgressFor(mission);
   for(const objective of mission.objectives){if(objective.kind!=='landmark'||state.landmarks.includes(objective.target))continue;const target=landmarks.find(l=>l.name===objective.target);if(target&&Math.hypot(p.x-target.x,p.z-target.z)<10){state.landmarks.push(objective.target);toast('Mission stop checked: '+target.name);saveMissionState();}}
-  if(mission.objectives.every(o=>objectiveComplete(mission,o))){missionCompleted.add(mission.id);say('paid',4);bank("sync");activeMissionId=null;saveMissionState();addMoney(mission.reward);toast('Mission complete: '+mission.title+' · +₹'+mission.reward);mission=null;missionStepKey='';missionWaypointRef=null;}
+  if(mission.objectives.every(o=>objectiveComplete(mission,o))){
+   if(!claimingMission&&Date.now()>=retryMissionAt)claimMission(mission)
+   $('#missionText').textContent=claimingMission?'Confirming reward…':'Reward pending. Retrying shortly…'
+   return
+  }
  }
  mission=activeMission();
  if(mission){

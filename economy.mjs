@@ -1,3 +1,4 @@
+import {missions} from './src/missions.js'
 import {multiplayer} from './multiplayer.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash} from 'node:crypto'
@@ -123,6 +124,17 @@ export function economy(path,now=Date.now,journal=null){
     brokers.delete(key);passes.delete(key)
     run('INSERT OR REPLACE INTO deeds(property,owner) VALUES(?,?)',key,me)
     add(me,-prices.get(key));return
+   }
+   if(action==='mission'){
+    const mission=missions.find(m=>m.id===q.missionId)
+    if(!mission)return 'Unknown mission'
+    // A lost response may cause another claim with a fresh request nonce.
+    life.paidMissions??=[]
+    if(!life.paidMissions.includes(mission.id)&&!life.progress?.completed?.includes(mission.id)){
+     add(me,mission.reward)
+     life.paidMissions.push(mission.id)
+    }
+    return
    }
    if(action==='legacy'){
     if(!Number.isSafeInteger(q.amount)||q.amount>320||q.amount< -1000000)return 'Invalid amount'

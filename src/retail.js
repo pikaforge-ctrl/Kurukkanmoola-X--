@@ -161,7 +161,7 @@ export function retail({travel,saveId,hour=()=>12,say=()=>{},status=()=>({agent:
  function voice(){close(d.id);document.querySelector('#micMenu').click()}
  function talk(){
   const j=order%goods.length,line='I need '+goods[j][0]+'. Which aisle?'
-  buyer.visual?.speak?.(3);page('Customer • '+line)
+  shopper.visual?.speak?.(3);page('Customer • '+line)
   if(window.speechSynthesis)btn('Hear customer',()=>speechSynthesis.speak(new SpeechSynthesisUtterance(line)))
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
   function answer(i){if(i===Math.floor(j/4)){order++;page('Thank you!')}else page('Please try again')}
