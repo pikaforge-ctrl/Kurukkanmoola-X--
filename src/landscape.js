@@ -93,9 +93,18 @@ export function buildLandscape(scene,colliders){
  // World-space UVs keep the photographed grass at metre scale, not 70 m tiles.
  for(const t of [groundMaterial.map,groundMaterial.normalMap,groundMaterial.roughnessMap])if(t){t.repeat.set(1,1);t.needsUpdate=true;}
  for(let iz=0;iz<NZ;iz+=20)for(let ix=0;ix<NX;ix+=20){const sx=Math.min(20,NX-ix),sz=Math.min(20,NZ-iz),pos=[],uv=[],colors=[],wear=[],indices=[];
-  for(let j=0;j<=sz;j++)for(let i=0;i<=sx;i++){const x=-6000+(ix+i)*25,z=-4150+(iz+j)*25,y=heights[(iz+j)*(NX+1)+ix+i];pos.push(x,y,z);uv.push(x/5,z/5);const n=.5+.5*Math.sin(x*.005+Math.cos(z*.009))*Math.cos(z*.006);const bi=(iz+j)*(NX+1)+ix+i,hxp=heights[Math.min(bi+1,heights.length-1)],hxm=heights[Math.max(bi-1,0)],hzp=heights[Math.min(bi+NX+1,heights.length-1)],hzm=heights[Math.max(bi-NX-1,0)],slope=Math.max(Math.abs(hxp-hxm),Math.abs(hzp-hzm))/50;terrainTint(x,z,y,slope,n,color,wear);color.multiplyScalar(.82+n*.27);colors.push(color.r,color.g,color.b);}
-  for(let j=0;j<sz;j++)for(let i=0;i<sx;i++){const a=j*(sx+1)+i,b=a+1,c=a+sx+1,d=c+1;indices.push(a,c,b,b,c,d);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute('groundWear',new THREE.Float32BufferAttribute(wear,2));g.setIndex(indices);g.computeVertexNormals();const m=new THREE.Mesh(g,groundMaterial);m.receiveShadow=true;m.userData.terrain=true;scene.add(m);terrainMeshes.push(m);stats.terrainTriangles+=indices.length/3;
+  const w=sx*2,h=sz*2,normals=[],zones=[]
+  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
+   const x=-6000+(ix+i/2)*25,z=-4150+(iz+j/2)*25,y=terrainHeight(x,z)
+   const dx=terrainHeight(x+12,z)-terrainHeight(x-12,z),dz=terrainHeight(x,z+12)-terrainHeight(x,z-12)
+   const slope=Math.hypot(dx,dz)/24,n=.5+.5*Math.sin(x*.021+Math.cos(z*.033))*Math.cos(z*.018)
+   const bump=((i+j)%2||i%2)?.055*Math.sin(x*.33+z*.23):0
+   pos.push(x,y+bump,z);uv.push(x/5,z/5)
+   const len=Math.hypot(dx,24,dz);normals.push(-dx/len,24/len,-dz/len)
+   zones.push(forestZone(x,z)?1:0,Math.min(100,waterInfo(x,z).distance),slope);terrainTint(x,z,y,slope,n,color,wear);color.multiplyScalar(.78+.31*n);colors.push(color.r,color.g,color.b)
+  }
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=j*(w+1)+i,b=a+1,c=a+w+1,d=c+1;indices.push(a,c,b,b,c,d)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute("zones",new THREE.Float32BufferAttribute(zones,3));g.setIndex(indices);g.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));const m=new THREE.Mesh(g,groundMaterial);m.receiveShadow=true;m.userData.terrain=true;scene.add(m);terrainMeshes.push(m);stats.terrainTriangles+=indices.length/3;
  }
  const occupied=(x,z,r=1)=>colliders.some(c=>x>c.minX-r&&x<c.maxX+r&&z>c.minZ-r&&z<c.maxZ+r);
  // A spatial index prevents dense instanced foliage from intersecting buildings.

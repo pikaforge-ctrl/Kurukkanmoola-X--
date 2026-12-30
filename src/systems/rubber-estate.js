@@ -128,6 +128,8 @@ export function createRubberEstate({scene, collision, W, time}) {
     for (let i = 0; i < p.count; i++) { p.setY(i, th(p.getX(i), p.getZ(i)) + lift); uv.setXY(i, p.getX(i) / 7, p.getZ(i) / 7); }
     g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); return m;
   }
+  const litter=new THREE.TextureLoader().load(new URL('../../assets/soil5.jpg',import.meta.url).href)
+  litter.colorSpace=THREE.SRGBColorSpace;litter.wrapS=litter.wrapT=THREE.RepeatWrapping;litter.repeat.set(2,2);soil.map=litter
   drape(ESTATE.x0, ESTATE.z0, 1000, 300, soil, .06);
   drape(ESTATE.x0, PATH_Z - 2.2, 1000, 4.4, std({...soilT, color: '#d98b62', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}), .11, 3.125);
 

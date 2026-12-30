@@ -81,6 +81,24 @@ export function buildRoads({B, K, graph, hub, field = null}) {
     for (let i = 0; i < S.length - 1; i++) {
       const a = S[i], b = S[i + 1]; if (skip && skip(a, b, i)) continue;
       const q0 = P3(a, o0, up), q1 = P3(a, o1, up), q2 = P3(b, o1, up), q3 = P3(b, o0, up), v0 = a.s / uvScale, v1 = b.s / uvScale, jitter = 1 + (rnd() - .5) * .06;
+      if(mat==='road'||mat==='shoulder'||(mat==='atlas'&&up===.2)){
+        const verge=mat==='shoulder'&&o0*o1>0
+        const profile=(p,t)=>{
+          const q=P3(p,o0+(o1-o0)*t,up)
+          if(verge){
+            const f=o0<0?1-t:t
+            q[1]+=.079-.15*f*f+.021*f*Math.sin(q[0]*2+q[2])
+          }else q[1]+=.012*Math.sin(Math.PI*t)
+          return q
+        }
+        for(let j=0;j<4;j++){
+          const l=j/4,h=(j+1)/4
+          const uv=rect||[0,v0,(o1-o0)/uvScale,v1]
+          const u=t=>uv[0]+t*(uv[2]-uv[0])
+          wr.use(mat).quad(profile(a,l),profile(a,h),profile(b,h),profile(b,l),[u(l),uv[1],u(h),uv[3]],scaleRGB(col,jitter))
+        }
+        continue
+      }
       if(mat==='atlasS' && (up===.38||up===.3))addSlab(q0,q1,q2,q3);
       wr.use(mat).quad(q0, q1, q2, q3, rect || [0, v0, (o1 - o0) / uvScale, v1], jitter === 1 ? col : scaleRGB(col, jitter));
     }
