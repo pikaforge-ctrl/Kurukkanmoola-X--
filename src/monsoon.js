@@ -13,8 +13,21 @@ function project(m,key,uniforms,body){
    landPos=(modelMatrix*vec4(transformed,1.)).xyz;
    landN=mat3(modelMatrix)*normal;
    #include <project_vertex>`)
+  if(key==='yard'){
+   sh.vertexShader='attribute vec3 zones;varying vec3 zoneInfo;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nzoneInfo=zones;')
+   sh.fragmentShader='varying vec3 zoneInfo;vec3 tileAt(float id,vec2 st);\n'+sh.fragmentShader
+  }
   for(const [k,value] of Object.entries(uniforms))sh.uniforms[k]={value}
   sh.fragmentShader=decl+Object.keys(uniforms).map(k=>'uniform sampler2D '+k+';\n').join('')+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+body+'\n')
+ }
+ if(key==='yard'){
+  const fn=m.onBeforeCompile
+  m.onBeforeCompile=(sh,r)=>{fn(sh,r);sh.fragmentShader+=`
+   vec3 tileAt(float id,vec2 st){
+    vec2 origin=vec2(mod(id,3.),floor(id/3.))*544.+16.;
+    vec2 uv=(origin+fract(st)*512.)/1632.;
+    return textureGrad(biomeMap,uv,dFdx(st)*.313725,dFdy(st)*.313725).rgb;
+   }`}
  }
  m.needsUpdate=true
 }
@@ -91,7 +104,9 @@ export function finishVillage(M,kit,ground,road,pad,town){
   float repair=smoothstep(.075,.114,texture2D(tarPhoto,q*.021).r);
   diffuseColor.rgb=.76*mix(diffuseColor.rgb,old,.64)*mix(vec3(.68,.71,.76),vec3(1.09,1.08,1.05),repair);
  `)
- project(ground,'yard',{yard:plots(town),gravel:sheets.soil,meadow:sheets.grass,granite},`
+ const atlas=new T.TextureLoader().load(new URL('../assets/biomes.jpg',import.meta.url).href)
+ atlas.colorSpace=T.SRGBColorSpace;atlas.flipY=false
+ project(ground,'yard',{biomeMap:atlas,yard:plots(town),gravel:sheets.soil,meadow:sheets.grass,granite},`
   vec2 q=landPos.xz;
   vec3 grit=texture2D(gravel,q*.27).rgb;
   vec3 lot=texture2D(yard,.5+(q+(grit.rg-.25)*1.5)/2048.).rgb;
@@ -102,6 +117,23 @@ export function finishVillage(M,kit,ground,road,pad,town){
   diffuseColor.rgb=mix(diffuseColor.rgb,blades*.65,.32+crop*.43);
   vec3 paving=texture2D(granite,q*.39).rgb;
   diffuseColor.rgb=mix(diffuseColor.rgb*1.18,mix(soil,paving,lot.b*.43),smoothstep(.08,.8,lot.g));
+  vec2 p=q+vec2(sin(q.y*.035),cos(q.x*.042))*4.;
+  vec2 st=q*.29;
+  float city=1.-smoothstep(445.,990.,length(p*vec2(.9,1.14)));
+  float dam=1.-smoothstep(1.,1.16,length((p-vec2(1600.,3050.))/vec2(1200.,890.)));
+  float farm=max(1.-smoothstep(420.,650.,length(p-vec2(-3900.,1100.))),1.-smoothstep(470.,670.,length(p-vec2(-1800.,-1900.))));
+  float mount=smoothstep(150.,340.,landPos.y);
+  float wet=1.-smoothstep(1.,19.,zoneInfo.y);
+  vec3 base=tileAt(0.,st);
+  if(city>0.)base=mix(base,tileAt(1.,st),city*.84);
+  if(mount>0.)base=mix(base,tileAt(3.,st),mount);
+  if(zoneInfo.x>0.)base=mix(base,tileAt(4.,st),zoneInfo.x*(1.-.64*mount));
+  if(farm>0.)base=mix(base,tileAt(8.,st),farm);
+  if(wet>0.)base=mix(base,tileAt(6.,st),wet);
+  if(dam>0.)base=mix(base,tileAt(2.,st*.78),dam*(.55+.45*wet));
+  float cliff=smoothstep(.29,.85,zoneInfo.z);
+  if(cliff>0.)base=mix(base,tileAt(7.,vec2(q.x+q.y*.43,landPos.y)*.16),cliff);
+  diffuseColor.rgb=mix(base*(.83+.42*crop),diffuseColor.rgb,.13+.75*smoothstep(.18,.88,lot.g));
   diffuseColor.rgb*=1.-.69*lot.r;
  `)
 }

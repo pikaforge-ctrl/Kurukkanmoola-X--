@@ -21,29 +21,8 @@ export function createPaddy({scene, collision, veg, W, time}) {
 
   const mud = texSet('#3f2a19', '#7d5a38', 21, 8, 8, 5), mudMat = new THREE.MeshStandardMaterial({...mud, side: THREE.DoubleSide});
 
-  /* flow-mapped water: two-phase ripple advection along a per-vertex flow, sky reflection by fresnel */
-  const water = new THREE.ShaderMaterial({fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]),
-    vertexShader: `attribute vec2 flow; varying vec2 vF; varying vec3 vW;
-      #include <fog_pars_vertex>
-      void main(){ vF=flow; vW=(modelMatrix*vec4(position,1.)).xyz; vec4 mvPosition=viewMatrix*vec4(vW,1.); gl_Position=projectionMatrix*mvPosition;
-      #include <fog_vertex>
-      }`,
-    fragmentShader: `uniform float uT; varying vec2 vF; varying vec3 vW;
-      #include <fog_pars_fragment>
-      vec2 rip(vec2 p){ return vec2(cos(p.x*2.1+p.y*1.3)+cos(p.x*4.7-p.y*3.1), cos(p.y*2.4-p.x*1.1)+cos(p.y*5.2+p.x*2.6))*.035; }
-      void main(){ float a=fract(uT*.25), b=fract(uT*.25+.5);
-        vec2 s=mix(rip(vW.xz-vF*a*4.), rip(vW.xz-vF*b*4.+1.7), abs(a*2.-1.));
-        vec3 n=normalize(vec3(s.x,1.,s.y)), v=normalize(cameraPosition-vW), r=reflect(-v,n);
-        float f=.08+.92*pow(1.-max(dot(n,v),0.),4.);
-        vec3 sky=mix(vec3(.75,.68,.55),vec3(.22,.42,.68),clamp(r.y*1.8,0.,1.));
-        vec3 c=mix(vec3(.075,.062,.028),sky,f)+vec3(1.,.8,.5)*pow(max(dot(r,normalize(vec3(.4,.55,.3))),0.),160.);
-        gl_FragColor=vec4(c,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }`});
-  water.uniforms.uT = time; water.polygonOffset = true; water.polygonOffsetFactor = -2; water.polygonOffsetUnits = -2;
-
+  // Bind the district water material when the first field chunk is built.
+  const wetMeshes = new Set()
   /* alpha-masked rice blades */
   const N = 64, px = new Uint8Array(N * N * 4), br = mulberry32(5);
   for (let k = 0; k < 22; k++) { const x0 = 26 + br() * 12, lean = (br() - .5) * 46, h = 34 + br() * 28, shade = 170 + br() * 80;
@@ -68,8 +47,11 @@ export function createPaddy({scene, collision, veg, W, time}) {
   function mesh(group, data, mat) {
     if (!data.pos.length) return; const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(data.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
-    if (data.flow.length) g.setAttribute('flow', new THREE.Float32BufferAttribute(data.flow, 2));
-    g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m);
+    if(data.flow.length){
+      g.setAttribute('aFlow',new THREE.Float32BufferAttribute(data.flow.map(v=>v*.13),2))
+      g.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(data.pos.length/3).fill(.54),1))
+    }
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; if(data.flow.length){m.renderOrder=3;wetMeshes.add(m)} group.add(m);
   }
   const empty = () => ({pos: [], uv: [], flow: []});
   function ground(c) {
@@ -82,7 +64,7 @@ export function createPaddy({scene, collision, veg, W, time}) {
       if (!plots.has(key(i, j + 1))) strip(bund, x, z1, x1, z1, ridge);
       if (j % 4 === 2) { strip(wet, x, z + 1.5, x1, z + 1.5, [[-.7, .13], [.7, .13]], [1.6, 0]); strip(bund, x, z + 2.5, x1, z + 2.5, [[-.3, .06], [0, .2], [.3, .06]]); }
     }
-    mesh(g, bund, mudMat); mesh(g, wet, water); root.add(g); return g;
+    mesh(g, bund, mudMat); mesh(g, wet, scene.userData.water.material); root.add(g); return g;
   }
   const M = new THREE.Object3D(), green = new THREE.Color('#5f9e2c'), gold = new THREE.Color('#d9ae3c'), col = new THREE.Color();
   function crop(c, step, scale) {
@@ -129,5 +111,5 @@ export function createPaddy({scene, collision, veg, W, time}) {
     }
     for (const g of items) g.visible = Math.hypot(g.position.x - x, g.position.z - z) < 180 * q;
   }
-  return {update, contains, plots, chunks};
+  return {update, contains, plots, chunks,wetMeshes};
 }

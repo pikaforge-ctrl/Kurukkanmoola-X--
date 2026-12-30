@@ -7,7 +7,7 @@ import {mulberry32, clamp, TAU} from '../kit/util.js';
  * shallow/deep colour and opacity (banks show the bed, rivers are dark in the middle), shoreline foam, rapids foam (fast flow)
  * and wave displacement that fades near the bank so the plane never pokes through the terrain. All of it is cheap vertex data. */
 export function createWaterMaterial(waterTex, {fall = false, shared = {}} = {}) {
-  const uniforms = {uTime: {value: 0}, uNormal: {value: waterTex.normal}, uFoam: {value: waterTex.foam}, uShallow: {value: new THREE.Color('#8b8a52')}, uDeep: {value: new THREE.Color('#17352a')}, uMud: {value: 0}, ...shared};
+  const uniforms = {uTime: {value: 0}, uNormal: {value: waterTex.normal}, uFoam: {value: waterTex.foam}, uShallow: {value: new THREE.Color('#81966b')}, uDeep: {value: new THREE.Color('#114442')}, uMud: {value: 0}, ...shared};
   const m = new THREE.MeshStandardMaterial({color: '#2a6b72', roughness: .08, metalness: 0, transparent: true, opacity: 1, depthWrite: false, envMapIntensity: 1.25});
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
@@ -18,7 +18,7 @@ vWXZ = position.xz; vFlow = aFlow; vDepth = aDepth; vY = position.y; vWP = posit
 float amp = smoothstep(0.02, 0.9, aDepth) * (${fall ? '0.0' : '1.0'});
 float spd = length(aFlow);
 transformed.y += (sin(position.x * .27 + uTime * 1.25 + position.z * .19) + sin(position.z * .43 - uTime * 1.6 + position.x * .11)) * .035 * amp * (1.0 + spd * .6);
-transformed.y += sin(dot(position.xz, aFlow) * 1.7 - uTime * 5.) * .09 * amp * smoothstep(.9, 2., spd);   // standing waves in rapids`);
+transformed.y += sin(position.x*.46+position.z*.37-uTime*3.2) * .09 * amp * smoothstep(.9, 2., spd);   // standing waves in rapids`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uTime; uniform sampler2D uNormal; uniform sampler2D uFoam; uniform vec3 uShallow; uniform vec3 uDeep; uniform float uMud;
 varying float vY; varying vec3 vWP;
@@ -39,7 +39,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36,.24,.1) * (.5 + kn(vWXZ * 2.3)
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.25,.12,.045), uMud * .85);
 float spdF = length(vFlow);
 float foamTex = texture2D(uFoam, vWXZ * .07 - vFlow * uTime * .35).r * .65 + texture2D(uFoam, vWXZ * .19 + vFlow * uTime * .2 + .3).r * .35;
-float shore = smoothstep(.55, .0, vDepth) * (.35 + .65 * foamTex);
+float shore = (1.-smoothstep(.0,.55,vDepth)) * (.35 + .65 * foamTex);
 // flow-map distortion: two phase-shifted turbulence samples carried along the current
 float ph1 = fract(uTime * .18), ph2 = fract(uTime * .18 + .5), phw = abs(2. * ph1 - 1.);
 float turb = mix(texture2D(uTurb, vWXZ * .045 - vFlow * ph1 * .3).r, texture2D(uTurb, vWXZ * .045 - vFlow * ph2 * .3 + .41).r, phw);
@@ -67,24 +67,63 @@ if (uReflectOn > .5) {
   float gate = 1. - smoothstep(.35, 1.2, abs(vWP.y - uPlaneY));
   vec3 wN = inverseTransformDirection(normal, viewMatrix);
   vec4 rc = uReflectMatrix * vec4(vWP, 1.0);
-  vec3 refl = texture2D(uReflect, rc.xy / rc.w + wN.xz * .06 + (turb - .4) * .012).rgb;
+  vec3 refl = texture2D(uReflect, rc.xy / rc.w + wN.xz * .16 + (turb - .4) * .004).rgb;
   float fres = .04 + .96 * pow(1. - saturate(dot(normalize(cameraPosition - vWP), wN)), 4.);
-  float k = gate * clamp(fres * 1.6 + .08, 0., .92) * (1. - foam);
+  float k = gate * clamp(fres * 1.24 + .15, 0., .92) * (1. - foam);
   outgoingLight = mix(outgoingLight, refl, k);
   diffuseColor.a = max(diffuseColor.a, k * smoothstep(0., .3, vDepth));
 }
 outgoingLight = min(outgoingLight, vec3(1.6));   // keep sun glints soft: very bright ones bloom into blobs or turn black in the post pass
 #include <opaque_fragment>`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor + uMud * .1, .85, foam);`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+roughnessFactor = mix(roughnessFactor + .034 + .12*smoothstep(12.,95.,length(cameraPosition-vWP)) + uMud * .1, .85, foam);`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 reflectedLight.directDiffuse += vec3(.12,.3,.14) * directionalLights[0].color * pow(saturate(dot(-normalize(vViewPosition), directionalLights[0].direction)), 3.) * (1. - foam) * .3;   // light through the water
 #endif`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += vec3(.5, .62, .68) * foam * .24;`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
-  vec3 n1 = flowNormal(vWXZ, vFlow, .045, .22 + spdF * .12, uTime);
-  vec3 n2 = flowNormal(vWXZ, vFlow * 1.6, .13, .35 + spdF * .15, uTime + 3.1);
-  vec3 nn = normalize(vec3((n1.xy + n2.xy * .6) * ${fall ? '.55' : '.42'} * (.5 + .5 * smoothstep(0., .6, vDepth)), 1.));
-  vec3 nW = normalize(vec3(nn.x, 1.0, nn.y));
+  // World-anchored ripples. Never rotate absolute coordinates with a spatially varying current.
+  float riverK=smoothstep(.09,.48,spdF);
+  float rangeM=length(cameraPosition-vWP);
+  vec2 qW=vWXZ;
+  mat2 turn=mat2(.61,.7924,-.7924,.61);
+  vec2 wind=vec2(.19,.083);
+  vec2 drift=mix(wind,vFlow*.64,riverK);
+  vec2 bends=vec2(texture2D(uTurb,qW*.028-wind*uTime*.018).r,
+                  texture2D(uTurb,turn*qW*.037+wind*uTime*.013).r)-.5;
+  vec2 fieldW=qW+bends*.86;
+  vec2 fineA=flowNormal(fieldW,drift,.081,.24,uTime).xy;
+  vec2 fineB=flowNormal(turn*fieldW,turn*drift,.159,.31,uTime+1.84).xy;
+  vec2 grain=fineA*.175+transpose(turn)*fineB*.105;
+  vec2 slope=vec2(0.);
+  float maskW=smoothstep(.015,.68,vDepth)*(1.-foam);
+  for(int i=0;i<7;i++){
+    float fi=float(i);
+    float angle=fi*2.39996+.35*sin(fi*4.19);
+    vec2 dir=vec2(cos(angle),sin(angle));
+    float freq=1.11*exp2(fi*.62);
+    float phase=dot(fieldW,dir)*freq+fi*1.53;
+    float omega=sqrt(9.81*freq)*.73;
+    float spread=1.-smoothstep(.42,2.45,fwidth(phase));
+    float wave=cos(phase-uTime*omega);
+    float shift=dot(dir,vFlow)*freq*.72;
+    float cycle=fract(uTime*.22+fi*.31);
+    float other=fract(cycle+.5);
+    float riverWave=mix(cos(phase-uTime*omega-shift*cycle*4.545),
+                         cos(phase-uTime*omega-shift*other*4.545),abs(2.*cycle-1.));
+    slope+=dir*mix(wave,riverWave,riverK)*(.042-fi*.0037)*spread;
+  }
+  slope*=.84+riverK*.28+bends.x*.6;
+  // Wind gusts in sheltered water and spreading impact waves at Kurinji.
+  float gust=.79+.21*sin(dot(qW,vec2(.072,.094))+.45*uTime+2.1*bends.y);
+  slope*=mix(gust,1.,riverK);
+  vec2 delta=qW-vec2(${FALLS.x.toFixed(1)},${(FALLS.lipZ-36).toFixed(1)});
+  float radius=length(delta);
+  if(radius<94. && abs(vY-${FALLS.pool.toFixed(1)})<1.){
+    float front=radius+1.15*bends.x;
+    slope+=delta/max(.1,radius)*(.082*sin(front*1.82-3.4*uTime)+.043*sin(front*3.3-5.1*uTime))*(1.-smoothstep(18.,94.,radius));
+  }
+  vec2 tilt=(grain*(1.-smoothstep(8.,60.,rangeM))-slope)*maskW;
+  vec3 nW=normalize(vec3(tilt.x,1.,tilt.y));
   normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
 }`);
   };
@@ -101,7 +140,7 @@ export class WaterSystem {
     // An invisible mesh drawn first: it renders the mirrored view once per frame, before any water is shaded.
     const probe = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3)), new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false}));
     probe.frustumCulled = false; probe.renderOrder = -1000;
-    probe.onBeforeRender = (renderer, sc, camera) => this.reflection.render(renderer, sc, camera, [...this.tiles, ...this.streamMeshes, ...(this.falls ? [this.falls.basin] : [])]);   // water only: the falls must appear in the mirror
+    probe.onBeforeRender = (renderer, sc, camera) => this.reflection.render(renderer, sc, camera, [...(this.paddy?.wetMeshes||[]),...this.tiles, ...this.streamMeshes, ...(this.falls ? [this.falls.basin] : [])]);   // water only: the falls must appear in the mirror
     scene.add(probe);
     this.tiles = []; this.streamMeshes = []; this.cascades = []; this.stats = {water: 0, streams: 0, streamLength: 0};
   }

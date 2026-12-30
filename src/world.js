@@ -1,3 +1,5 @@
+import {lowlands} from './lowlands.js'
+import {understory} from './ghats.js'
 import {skin} from './ridge-materials.js'
 import {details,sheets} from './vernacular.js';
 import {finishHills,finishVillage} from './monsoon.js';
@@ -8,6 +10,7 @@ import {buildCity} from './new-city.js';
 import {reserved} from './new-plan.js';
 import {createParking} from './systems/metro-parking.js';
 import {createRailway} from './systems/railway.js';
+import {groundCover} from './cover.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials as M,mat,mesh,box,cylinder,sphere,beam,sign,roof,random,range} from './materials.js';
@@ -182,7 +185,7 @@ export function createWorld(scene,{assets,renderer}={}){
   const yard=(()=>{const hw=46,hd=15;for(let r=0;r<=700;r+=18)for(let a=0;a<(r?16:1);a++){const ang=a/16*Math.PI*2+r*.3,cx=130+Math.cos(ang)*r,cz=-40+Math.sin(ang)*r*.8;if(town.validFootprint(cx,cz,hw,hd,0,{roadMargin:2.5,slope:2.2,margin:.5}))return {cx,cz,hw,hd};}return null;})();
   const inYard=(x,z)=>yard&&Math.abs(x-yard.cx)<=yard.hw+2&&Math.abs(z-yard.cz)<=yard.hd+2;
   const vegStats=populateVegetation({exclude:(x,z)=>inYard(x,z)||town.onForecourt(x,z)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)||railway.excludesVegetation(x,z),veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
-  const waterSys=new WaterSystem(scene,assets,W);waterSys.buildBodies();lap('water');
+  const waterSys=new WaterSystem(scene,assets,W);waterSys.paddy=paddy;waterSys.reflection.fieldLevel=(x,z)=>paddy.contains(x,z)?terrainHeight(x,z)+.07:null;waterSys.buildBodies();lap('water');
   waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});scene.userData.water=waterSys;veg.build();lap('vegetation');
   const estate=createRubberEstate({scene,collision,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
   const vegUpdate=veg.update.bind(veg);veg.update=(px,pz,q,rs)=>{vegUpdate(px,pz,q,rs);estate.update(px,pz,q);paddy.update(px,pz,q);tea.update(px,pz,q);};
@@ -218,7 +221,9 @@ export function createWorld(scene,{assets,renderer}={}){
   const fauna=createFauna({scene,surfaceHeight,collision,field,town,roadside,W:{isWater,watercourses,lakes}});lap('fauna');
  const markers=landmarks.map(l=>{const g=new THREE.Group();g.position.set(l.x,surfaceHeight(l.x,l.z)+.14,l.z);scene.add(g);const ring=mesh(new THREE.RingGeometry(5,5.4,48),new THREE.MeshBasicMaterial({color:'#e9cb8a',transparent:true,opacity:.7,side:THREE.DoubleSide}),g);ring.rotation.x=-Math.PI/2;return g;});
 
-  const landscape=buildLandscape(scene,colliders);lap('landscape');
+  const cover=groundCover(scene,field,collision,(x,z)=>inYard(x,z)||town.onForecourt(x,z)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)||railway.excludesVegetation(x,z));
+  const low=lowlands(scene,field,collision,estate,paddy);const ghats=understory(scene,field,collision,(x,z)=>inYard(x,z)||town.onForecourt(x,z)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)||railway.excludesVegetation(x,z));
+ const landscape=buildLandscape(scene,colliders);lap('landscape');
 
   /* ---- flush the batched kit geometry into meshes with their materials ---- */
   const asphalt=M.road.clone();for(const f of ['map','normalMap','roughnessMap'])if(asphalt[f]){asphalt[f]=asphalt[f].clone();asphalt[f].repeat.set(1,1);}
@@ -253,7 +258,7 @@ export function createWorld(scene,{assets,renderer}={}){
     localDetails?.(p,q);
     // Reduce the far city detail progressively at street level, preserving aerial views.
     const cityWeight=q==='high'?0:Math.max(0,Math.min(1,(550-Math.abs(p.x-2800))/280,(1740-Math.abs(p.z-850))/440,(160-p.y)/40))
-    parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q,mobileStreet?.55:1-cityWeight*.29);
+    cover(p);ghats(p);low(p);parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q,mobileStreet?.55:1-cityWeight*.29);
     const k=(q==='high'?1.25:q==='low'?.45:.72)*(1-cityWeight*.36),sd=q==='high'?170:q==='low'?0:95;   // shadow-casting distance: the shadow pass re-draws everything inside it
     for(const m of kitMeshes){const c=m.userData.center,d=Math.hypot(c.x-p.x,c.z-p.z);m.visible=d<(mobileStreet?410:CULL[m.userData.key]*k+260);m.castShadow=m.userData.canCast&&d<sd;}
     for(const w of roadside.wireMeshes)w.visible=Math.hypot(w.userData.center.x-p.x,w.userData.center.z-p.z)<(600*k+200);

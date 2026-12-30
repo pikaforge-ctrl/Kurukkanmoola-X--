@@ -1,3 +1,4 @@
+import {eastRoad,eastTick,eastFloor} from './east.js';
 import {soundscape as ridgeSoundscape} from './ridge-life.js'
 const mountainAudio=ridgeSoundscape()
 import {cinema,shadowCascade} from './cinema.js'
@@ -86,6 +87,7 @@ const missionCompleted=new Set(Array.isArray(savedMissionState.completed)?savedM
 const missionProgress=savedMissionState.progress&&typeof savedMissionState.progress==='object'?savedMissionState.progress:{};
 let activeMissionId=missions.some(m=>m.id===savedMissionState.active&&!missionCompleted.has(m.id))?savedMissionState.active:null;
 const $=s=>document.querySelector(s),scene=new THREE.Scene();scene.background=new THREE.Color('#b5c5bc');scene.fog=new THREE.FogExp2('#b5c5bc',.000012);
+await eastRoad(scene);
 function startGraphics(){
  for(const powerPreference of ['default','low-power','high-performance']){
   const canvas=document.createElement('canvas')
@@ -646,7 +648,18 @@ function closeDialog(id){$('#'+id).close();syncPause();}
 for(const d of dialogs){d.addEventListener('close',syncPause);d.addEventListener('cancel',()=>setTimeout(syncPause));}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeDialog(b.dataset.close));
 $('#pauseButton').onclick=()=>openDialog('pause');$('#resume').onclick=()=>closeDialog('pause');$('#leaderboardButton').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#messageButton').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sceneLeaderboard').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#sceneMessages').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sendMessage').onclick=async()=>{const to=$('#messageTo').value.trim(),text=$('#messageText').value.trim();if(!to||!text)return toast('Enter a player ID and message.');const r=await net('/api/message',{method:'POST',body:JSON.stringify({from:playerId,to,text})});if(r?.ok){$('#messageText').value='';toast('Private message sent.');}else toast('Player not found or offline.');};
-export async function enterWorld(){playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;chooseBody();localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:player.position.x,z:player.position.z,score:visited.size})});if((await bank('sync')).error){throw Error('Could not load saved progress.')}startEnvironmentAudio();setEnvironmentAudioEnabled(true);await window.loadingStep?.(100);started=true;say(character+'Start');document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
+export async function enterWorld(){playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;chooseBody();localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:player.position.x,z:player.position.z,score:visited.size})});if((await bank('sync')).error){throw Error('Could not load saved progress.')}startEnvironmentAudio();setEnvironmentAudioEnabled(true);await window.loadingStep?.(100);started=true;say(character+'Start');document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;
+ const region=new URLSearchParams(location.search).get('region')
+ const startPoint=new Map([['Estate',[1250,1764]],['Dam',[1180,2190]],['Town',[155,75]],['Paddy',[-1720,-1950]]]).get(region)
+ if(startPoint){const [x,z]=startPoint;player.position.set(x,terrainHeight(x,z)+.29,z);orbit=0;player.rotation.y=0}
+ else if(new URLSearchParams(location.search).has('jungle')){
+ player.position.set(-2800,94.52,-615);orbit=-.52;player.rotation.y=orbit;
+ }else if(new URLSearchParams(location.search).has('bank')){
+ player.position.set(-3318.96,279.1,1713.5);orbit=-1.107;player.rotation.y=orbit;
+ }else if(new URLSearchParams(location.search).has('east')){
+ player.position.set(49,85.33,6);orbit=-1.85;player.rotation.y=orbit;
+ }
+ camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(orbit)*6.5,2.9,Math.cos(orbit)*6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
 $('#reset').onclick=()=>{cabin.reset();shop.exit();combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){const v=driving;if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
 const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
@@ -662,8 +675,9 @@ const pf=paddock({scene,world,toast,car:()=>driving,pos:activePosition,quality:(
 {const b=document.createElement('button');b.textContent=kmxGate.name;b.onclick=()=>{waypoint=kmxGate;manualWaypoint=true;closeDialog('garage');toast('KMX • Eastern Bypass • Y for events inside')};$('#vehicleList').appendChild(b)}
 if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoola Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};manualWaypoint=true;closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};manualWaypoint=true;closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
-function driveHeight(x,z){return Math.max(ridgeLife?.floor(x,z)??-Infinity,terrainHeight(x,z),world.parking.bridgeHeight(x,z));}
+function driveHeight(x,z){return Math.max(eastFloor(x,z),ridgeLife?.floor(x,z)??-Infinity,terrainHeight(x,z),world.parking.bridgeHeight(x,z));}
 function blocked(x,z,r=.32,ignoreVehicle=null){
+
  if(ridgeLife?.blocks(x,z,r))return true;
  if(!driving&&!drivingPlane&&towerWall(player.position,x,z))return true;
  if(!driving&&!drivingPlane&&atSite(player.position)?.grand){
@@ -1430,7 +1444,7 @@ const phone=smartphone({players:()=>crew.players(),inventory:shop.inventory,offi
  news:()=>[$('#clock').textContent+' · '+$('#weather').textContent,$('#onlineCount').textContent,$('#missionTitle').textContent,$('#missionText').textContent],
  photo:()=>{renderWorld(0);const a=document.createElement('a');a.download='Kurukkanmoola.png';a.href=renderer.domElement.toDataURL();a.click()},
  net,dial,id:()=>playerId,openDialog,closeDialog,localLife,landmarks,route:p=>{waypoint={...p};manualWaypoint=true},toast})
-function renderWorld(dt){
+function renderWorld(dt){eastTick(paused?0:dt,player.position);
  cascadeLight(camera,quality==='high'&&$('#quality').value==='ultra'&&time>=6&&time<19&&!interiors.active&&!metro.state.active)
  lens.tick(dt,atmosphere,time<6||time>=19,!interiors.active&&!metro.state.active&&!inside,quality)
  realism.update(dt,{quality,outdoors:!interiors.active&&!metro.state.active,weather:atmosphere,night:time<6||time>=19,groundY:player.position.y,speed:currentSpeed});
