@@ -15,10 +15,10 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
  const homes=(town.placed??[]).filter(r=>['villa','traditionalHouse','hut'].includes(r.type))
  const workplaces=(town.placed??[]).filter(r=>['shopHouse','workshop','hotel','supermarket'].includes(r.type))
  for(const [i,p] of people.entries()){
-  const family=Math.floor(i/3), name=pick(names[+!!p.female].split(' '),i)+' '+pick(houses,family)
+  const family=Math.floor(i/3), name=p.localName||pick(names[+!!p.female].split(' '),i)+' '+pick(houses,family)
   const seeking=p.archetype==='walker'&&i%5===0&&p.role!=='student'
   const residence=pick(homes,family)
-  const job=seeking?'Job seeker':['walker','crosser'].includes(p.archetype)&&p.role==='student'?'Student':p.name
+  const job=seeking?'Job seeker':['walker','crosser'].includes(p.archetype)&&p.role==='student'?'Student':p.trade||p.name
   if(job==='Student')p.words='ക്ലാസ് തുടങ്ങാറായി. I need to get to college.'
   if(seeking)p.words='I am looking for a job. Are any shops hiring?'
   p.profile={housing:residence?.type,employment:seeking?'unemployed':/student/i.test(job)?'student':'employed',index:i,id:p.archetype+i,name,label:name+' · '+job,job,family,temper:pick(['bold','shy','helpful','curious','friendly'],i),
@@ -32,6 +32,7 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
   m.updated=m.met=Date.now()
   m.trust=Math.min(100,(m.trust??55)+2);m.lonely=0
   save()
+  p.visual?.speak?.(3)
   p.chat=now+3
   if(m.event&&m.trust<65&&i%3!==0)return m.event==='attack'?'അന്ന് തല്ലുണ്ടാക്കിയത് ഓർമ്മയുണ്ട്. I remember that fight.':m.event==='crash'?'അന്ന് വണ്ടി ഇടിച്ചത് ഓർമ്മയുണ്ടോ? Remember the crash?':'അന്ന് എന്നെ ഇടിച്ചേനേ! You nearly hit me last time.'
   if(m.rumour&&i%2)return 'നാട്ടിലൊക്കെ അറിഞ്ഞു. Word got around about '+m.rumour+'.'
@@ -195,6 +196,7 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
    const rival=q===p.rival&&p.profile.family!==q.profile.family
    for(const [a,b] of [[p,q],[q,p]]){
     a.socialUntil=now+25;memory(a).lonely=Math.max(0,(memory(a).lonely??50)-25)
+    a.visual?.speak?.(1.92,null,a===p?0:2)
     act(a,'chat',pos(b),4,rival?'anger':'happy')
    }
    if(distance(player,pos(p))<6)line(p,rival?'വീണ്ടും തുടങ്ങിയോ? Here we go again!':h>=16?'ഒരു ചായ കുടിച്ചാലോ? Tea?':'എന്തൊക്കെയുണ്ട്? How are you?')
@@ -255,7 +257,7 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
    p.calling?.(t?.type==='call')
    if(!t)continue
    p.busy=true
-   if(t.type==='visit'&&distance(pos(p),t.target)<2.3){t.type='chat';t.end=now+5;memory(p).lonely=0}
+   if(t.type==='visit'&&distance(pos(p),t.target)<2.3){p.visual?.speak?.(4);t.type='chat';t.end=now+5;memory(p).lonely=0}
    const speed=({visit:1.45,meal:1.5,avoid:2,dodge:5,flee:3.8,shelter:3,board:1.4,gather:1.5,return:1.5})[t.type]||0
    if(!move(p,t.target,speed,dt,t.type==='gather'?4:t.type==='meal'?1.6:.1)){
     if(p.state!=='sit')p.animate(0,p.phase)

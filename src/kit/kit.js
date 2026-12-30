@@ -11,11 +11,11 @@ const SIDES = (fp, s) => { const {hw, hd} = fp; return s === 'front' ? [-hw, hd,
 export class Kit {
   constructor(batcher, assets, rnd) { this.B = batcher; this.A = assets.facade.rects; this.S = assets.signs.rects; this.P = assets.posters; this.rnd = rnd; this.assets = assets; this.litChance = .3; this.signIds = assets.signs.ids; this.lights = null; }
   r(name) { const r = this.A[name]; if (!r) throw new Error('unknown atlas tile ' + name); return r; }
-  wallColor() { return rgb(this.rnd.pick(WALL_PALETTE)); }
+  wallColor() { const c = rgb(this.rnd.pick(WALL_PALETTE)); return this.town ? [[.98,.91,.74],[.64,.83,.77],[.94,.78,.58],[.68,.81,.87],[.95,.94,.88]][Math.floor(c[0]*7+c[1]*11+c[2]*13)%5] : c; }
   shopColor() { return rgb(this.rnd.pick(SHOP_PALETTE)); }
-  roofTint() { return this.rnd.pick(ROOF_TINTS); }
+  roofTint() { const t = this.rnd.pick(ROOF_TINTS); return this.town ? [t[0], t[1] * .76, t[2] * .61] : t; }
   win(name, lit = this.rnd.chance(this.litChance)) { return lit ? name + '_lit' : name; }
-  newWriter(x, y, z, rot) { return this.B.writer('atlas', x, y, z, rot); }
+  newWriter(x, y, z, rot) { this.town = Math.hypot(x, z * 1.3) < 950; return this.B.writer('atlas', x, y, z, rot); }
 
   /** One wall plane of a footprint built from atlas bays. tile(f,i,n) -> tile name | null; col(f,i,n) -> rgb */
   facade(w, fp, side, {y0 = 0, floors = 1, fh = FH, tile, col, off = 0, bayW = BAY}) {
@@ -25,6 +25,16 @@ export class Kit {
       const c = col(f, i, n), v = 1 + (this.rnd() - .5) * .05, y = y0 + f * fh;
       const ax = x0 + dx * bw * i + nx * off, az = z0 + dz * bw * i + nz * off, bx = ax + dx * bw, bz = az + dz * bw;
       w.quad([ax, y, az], [bx, y, bz], [bx, y + fh, bz], [ax, y + fh, az], this.r(t), [c[0] * v, c[1] * v, c[2] * v]);
+      // Slab shades follow each atlas opening, including the night variants.
+      const win=t.slice(0,4), spec={winA:[47,123],winB:[33,207],winC:[47,123],winE:[52,212],winF:[52,60]}[win];
+      if(spec && side!=='back' && Math.hypot(w.x,w.z)<1300){
+        const mx=(ax+bx)/2,mz=(az+bz)/2,top=y+fh*(1-spec[0]/256)+.115;
+        const length=bw*spec[1]/256+.36, projection=side==='front'?.47:.34;
+        const slab=this.r('concrete');
+        w.box(mx+nx*projection*.47,top,mz+nz*projection*.47,dx?length:projection,.105,dz?length:projection,slab,[.85,.81,.73],'px nx py ny pz nz');
+        const line=projection-.04;
+        w.beam([mx-dx*length/2+nx*line,top-.077,mz-dz*length/2+nz*line],[mx+dx*length/2+nx*line,top-.077,mz+dz*length/2+nz*line],.052,slab,[.45,.39,.32]);
+      }
       if (this.lights && t.endsWith('_lit')) {   // a lit window also gets a soft glow sprite (night lighting registry)
         const mx = (ax + bx) / 2 + nx * .3, mz = (az + bz) / 2 + nz * .3;
         this.lights.window(w.x + mx * w.c + mz * w.s, w.y + y + fh * .58, w.z - mx * w.s + mz * w.c);
@@ -79,6 +89,14 @@ export class Kit {
     this.roofQuad(w, [X, eaveY, -Z], [-X, eaveY, -Z], [-rl, ry, 0], [rl, ry, 0], scaleRGB(tint, .93));
     this.roofTri(w, [X, eaveY, Z], [X, eaveY, -Z], [rl, ry, 0], scaleRGB(tint, .97));
     this.roofTri(w, [-X, eaveY, -Z], [-X, eaveY, Z], [-rl, ry, 0], scaleRGB(tint, .9));
+    if(this.town){
+      const fascia=this.r('woodDark');
+      for(const s of [-1,1]){
+        w.beam([-X,eaveY-.066,s*Z],[X,eaveY-.066,s*Z],.145,fascia,[.73,.58,.44]);
+        w.beam([s*X,eaveY-.066,-Z],[s*X,eaveY-.066,Z],.145,fascia,[.73,.58,.44]);
+        for(const k of [-1,1])w.beam([s*X,eaveY,k*Z],[s*rl,ry+.03,0],.15,fascia,[.92,.53,.39]);
+      }
+    }
     if (ridge && rl > .2) w.beam([-rl, ry + .05, 0], [rl, ry + .05, 0], .22, this.r('woodDark'), [.75, .42, .3]);
     return ry;
   }

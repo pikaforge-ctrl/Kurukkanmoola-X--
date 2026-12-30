@@ -2,6 +2,8 @@ import {soundscape as ridgeSoundscape} from './ridge-life.js'
 const mountainAudio=ridgeSoundscape()
 import {cinema,shadowCascade} from './cinema.js'
 import {highPass} from './pass.js';
+import {keralaTown} from './systems/kerala.js';
+import {createBillboards} from './systems/billboards.js';
 import {seat as driverSeat,TWO_WHEELERS} from './systems/riders.js';
 import {touch,installTouch,touchHint} from './touch.js?v=mobile2'
 import {rideUI} from './ride-ui.js?v=mobile2'
@@ -188,7 +190,10 @@ function updateSoundscape(now){
 function networkBase(){return location.origin;}
 async function net(path,options={}){try{const r=await fetch(networkBase()+path,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});return r.ok?await r.json():null;}catch{return null}}
 import {setupVoice} from './voice.js';
-const dial=setupVoice(()=>playerId);
+const dial=setupVoice(()=>playerId,(id,value)=>{
+ const actor=id==null?characters[character]:remotePlayers.get(id)?.userData.character;
+ actor?.visual?.voiceLevel?.(value);
+});
 function sendPlayerState(){
  if(!started||!playerName)return;
  const p=activePosition();
@@ -608,6 +613,8 @@ const shop=retail({travel:passengerTravel,saveId:identity.prefix,hour:()=>time,s
  verticalSpeed=0;camera.position.copy(player.position);camera.position.y+=1.5;
 }});
 const keys=new Set();const dialogs=[...document.querySelectorAll('dialog')];
+const billboards=createBillboards({scene,world,spend:spendMoney,earn:addMoney,toast});
+const walkin=keralaTown({scene,world,player,camera,receive:shop.receive,paused:()=>paused,spend:spendMoney,toast,view:{get:()=>firstPerson,set:v=>{firstPerson=v}}});
 const newCity=cityLife({scene,lift:(t,h)=>{verticalSpeed=0;stride.set(0,0);player.position.set(t.x,85.09+h,t.z);firstPerson=true},open:openDialog,close:closeDialog,toast,pay:spendMoney,balance:()=>money,audio:()=>[ambienceCtx,ambienceMaster]});
 function toast(text){$('#toast').classList.toggle('contract',/^(Accepted mission|Mission complete)/.test(text));$('#toast').textContent=touch?touchHint(text):text;$('#toast').hidden=false;toastUntil=performance.now()+4300;}
 const cabin=cabins({pay:spendMoney,scene,player,camera,person:createPerson,toast,world,blocked,ground:driveHeight,keys})
@@ -657,7 +664,7 @@ function blocked(x,z,r=.32,ignoreVehicle=null){
   const h=gallery(x,z,player.position.y),old=gallery(player.position.x,player.position.z,player.position.y)
   if(h>player.position.y+.45||old>85.6&&h<old-.5)return true;
  }
- if(shop.active)return shop.blocked(x,z);
+ if(walkin.blocked(x,z,!!driving))return true;if(shop.active)return shop.blocked(x,z);
  if(metro.state.active)return !metro.canMove(x,z);
  if(!driving&&world.railway.blocks(x,z,player.position.y,r))return true;
  // Collision: world bounds, open-water barriers, solid structures (CollisionWorld: oriented boxes in a spatial hash) and other vehicles.
@@ -854,6 +861,7 @@ function metroInteract(){
 function enterExit(){
  if(cabin.riding){cabin.key('KeyE',elapsed);return}
  if(depot?.active())return;
+ if(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active&&walkin.enter()){verticalSpeed=0;return}
  if(!driving&&!drivingPlane&&!metro.state.active&&(!interiors.active||shop.active)&&shop.use())return;
  if(!driving&&!drivingPlane&&!interiors.active&&metroInteract())return;
  if(interiors.active){const q=player.position;if(interiors.nearCounter(q)){openTeaMenu();return;}if(interiors.nearDoor(q)){exitTeaShop();return;}toast('Walk to the counter to order tea, or to the door to leave.');return;}
@@ -896,15 +904,16 @@ function enterExit(){
 function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.active!==false&&n.mesh.visible&&n.mesh.position.distanceTo(p)<3.5);if(!npc||driving){toast('Walk closer to someone to talk.');return;}$('#npcName').textContent=npc.profile?.label||npc.name;$('#npcWords').textContent=world.npcLife.talk(npc);openDialog('conversation');
  const role={priest:'priest',doctor:'doctor',driver:'bus',student:'student',worker:'worker',
    shopkeeper:time>=12&&time<16?'lunch':'store',police:combat.state.wanted?'caught':'resident'}[npc.role];
- if(npc.archetype==='waiter')say('stop');
- else if(npc.archetype==='ejected')say('hijack');
- else if(npc.archetype==='home')say('home');
- else say(role||(time>=19||time<6?'dark':'resident'));
+ const speak=cue=>say(cue,2,npc.visual);
+ if(npc.archetype==='waiter')speak('stop');
+ else if(npc.archetype==='ejected')speak('hijack');
+ else if(npc.archetype==='home')speak('home');
+ else speak(role||(time>=19||time<6?'dark':'resident'));
 }
 window.addEventListener('keydown',e=>{
  const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(k)&&!paused)e.preventDefault();if(e.repeat)return;
  if(k==='Escape'){if(!dialogs.some(d=>d.open)&&started){e.preventDefault();openDialog('pause');}return;}
- if(paused)return;if((lens.free||!driving&&!drivingPlane&&!passenger&&!cabin.riding)&&lens.control(e,keys)){if(k==='F8')toast(lens.free?'Free camera · WASD · Q/E · arrows · F8 to exit':'Camera restored');return}if(k==='BracketRight'){ridgeLife.next();return}if(k==='KeyO'&&!passenger&&!drivingPlane&&(!driving?.machine||e.shiftKey)){if(!e.repeat)ridgeLife.use();return}if(k==='KeyU'){crew.toggle();return}
+ if(paused)return;if((lens.free||!driving&&!drivingPlane&&!passenger&&!cabin.riding)&&lens.control(e,keys)){if(k==='F8')toast(lens.free?'Free camera · WASD · Q/E · arrows · F8 to exit':'Camera restored');return}if(k==='BracketRight'){ridgeLife.next();return}if(k==='KeyO'&&!passenger&&!drivingPlane&&(!driving?.machine||e.shiftKey)){if(!e.repeat)ridgeLife.use();return}if(walkin.active&&['KeyE','KeyR','Backspace'].includes(k)){e.preventDefault();walkin.action(k);return}if(k==='KeyU'){crew.toggle();return}
  if(k==='Digit0'&&journey.state.aboard!==null){toast(world.railway.switchTrack(journey.now(),journey.state.aboard));return}
  if(k==='KeyM'&&driving?.machine&&e.shiftKey){pf.action(k);return}
  if(k==='KeyM'){openDialog('fullMap');return}
@@ -930,7 +939,11 @@ const updatePad=touch?installTouch(renderer.domElement,(dx,dy)=>{
  if(!paused){orbit-=dx*.007;pitch=clamp(pitch+dy*.005,-.12,.85)}
 },syncPause):null
 if(!touch)renderer.domElement.addEventListener('pointerdown',e=>{if(paused)return;dragging=true;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||paused)return;if(cabin.active){cabin.look(e.movementX,e.movementY);return}orbit-=e.movementX*.004;pitch=clamp(pitch+e.movementY*.003,-.12,.85);});renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();camDistance=clamp(camDistance+e.deltaY*.008,3,24);},{passive:false});renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-function setQuality(q){const label=q;if(q==='ultra')q='high';quality=q;renderer.setPixelRatio(ratio(q));renderer.shadowMap.enabled=q!=='low';const shadowSize=q==='high'?1536:q==='medium'?1024:512;sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=q==='high';$('#quality').value=label;}
+function setQuality(q){const label=q;if(q==='ultra')q='high';quality=q;renderer.setPixelRatio(ratio(q));renderer.shadowMap.enabled=q!=='low';const shadowSize=q==='high'?2048:q==='medium'?1536:512;
+ const reach=q==='high'?72:54;
+ Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:1,far:280});
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00016;sun.shadow.normalBias=.035;
+ sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=q==='high';$('#quality').value=label;}
 $('#quality').onchange=e=>setQuality(e.target.value);
 function setWeather(w){
  const storm=w==='nightRain';if(storm)w='rain';
@@ -957,12 +970,12 @@ function updateLights(dt){
  const angle=(time-6)/12*Math.PI,day=Math.max(0,Math.sin(angle)),night=day<.05,weatherFactor=atmosphere==='rain'?.35:(atmosphere==='cloud'||atmosphere==='snow')?.58:1;
  sunDir.set(Math.cos(angle)*.78,Math.max(.08,day),.42).normalize();sky.material.uniforms.sunPosition.value.copy(sunDir);sky.visible=false;
  const skyColor=new THREE.Color(night?'#132331':atmosphere==='rain'?'#7b9291':(atmosphere==='cloud'||atmosphere==='snow')?'#adb7ac':'#a8c7ce');if(!night&&atmosphere==='sun'){scene.background=skyHDR;scene.backgroundIntensity=.65;}else{scene.background=skyColor;scene.backgroundIntensity=1;}scene.fog.color.copy(skyColor);scene.fog.density=atmosphere==='rain'?.00011:(atmosphere==='cloud'||atmosphere==='snow')?.00008:.00006;
- sun.intensity=night?.12:weatherFactor*(1.3+day*2.3);sun.color.set(night?'#89b3df':day<.3?'#ffb673':'#ffdfac');ambient.intensity=night?.3:.35+weatherFactor*.4;renderer.toneMappingExposure=night?.9:1.0;
+ sun.intensity=night?.12:weatherFactor*(1.3+day*2.3);sun.color.set(night?'#89b3df':day<.3?'#ffb673':'#fff0d9');ambient.intensity=night?.3:.35+weatherFactor*.4;renderer.toneMappingExposure=night?.9:1.0;
  scene.environmentIntensity=night?.12:weatherFactor*.65;
  const pos=activePosition();sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
  mountainAudio(()=>[ambienceCtx,ambienceMaster],camera,world,atmosphere,night,elapsed,started&&!paused&&!interiors.active);ridgeLife.tick(pos,elapsed,night,atmosphere,started&&!paused&&!drivingPlane,quality);
  const mobileStreet=touch&&quality==='low'&&started&&!drivingPlane&&!metro.state.active&&!interiors.active
- kmx.update(pos,paused?0:dt,night,atmosphere==='rain',quality);world.update(elapsed,pos,quality,journey.now(),mobileStreet);newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
+ billboards.update(pos,time,paused?0:dt);walkin.update(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active);kmx.update(pos,paused?0:dt,night,atmosphere==='rain',quality);world.update(elapsed,pos,quality,journey.now(),mobileStreet);newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
  depot?.draw(elapsed,pos,night,rain.visible);
  world.atmosphere.update(.016,elapsed,activePosition(),day,atmosphere);world.setNight(world.atmosphere.night);M.lamp.emissiveIntensity=night?2:.5;
  if(!mobileStreet)cityView(camera,scene.fog,pos,quality,!started||drivingPlane||metro.state.active||interiors.active,atmosphere==='rain'&&night&&!!driving);
@@ -1060,7 +1073,7 @@ function updatePlayer(dt){
   }
   const escalator=world.railway.escalatorAt(player.position);
   if(escalator)moveWithCollision(player.position,escalator.x*dt*.85,escalator.z*dt*.85,(a,b)=>blocked(a,b));
-  const impact=-verticalSpeed;verticalSpeed-=12*dt;const groundY=metro.state.active?metro.floorY:interiors.active?interiors.floorY:Math.max(deck(player.position),gallery(player.position.x,player.position.z,player.position.y),driveHeight(player.position.x,player.position.z),world.railway.floorAt(player.position.x,player.position.z,player.position.y));const targetGround=groundY+(canFight()?0:.18);player.position.y=Math.max(targetGround,player.position.y+verticalSpeed*dt);if(player.position.y<=targetGround+.001)verticalSpeed=0;
+  const impact=-verticalSpeed;verticalSpeed-=12*dt;const groundY=metro.state.active?metro.floorY:interiors.active?interiors.floorY:walkin.floor(player.position)??Math.max(deck(player.position),gallery(player.position.x,player.position.z,player.position.y),driveHeight(player.position.x,player.position.z),world.railway.floorAt(player.position.x,player.position.z,player.position.y));const targetGround=groundY+(canFight()?0:.18);player.position.y=Math.max(targetGround,player.position.y+verticalSpeed*dt);if(player.position.y<=targetGround+.001)verticalSpeed=0;
   if(started&&impact>3&&verticalSpeed===0){environment?.cue('thud',.44);gameSfx.play(footMaterial(),.28,.87)}
   else if(started)gameSfx.walk(currentSpeed*dt,currentSpeed,verticalSpeed===0&&player.position.y<=targetGround+.001,crouch,footMaterial,atmosphere==='rain'&&!metro.state.active&&!interiors.active&&!shop.active);
   walkPhase+=dt*(currentSpeed<.1?1:Math.min(1.55,currentSpeed*.43));characters[character].animate(currentSpeed,walkPhase);
@@ -1103,8 +1116,8 @@ function updateDialogue(dt){
    say(driving?'pursuit':'lookout',0);
    nextWarning+=18;
  }
- if(health<lastHealth)say(character+'Hurt',1);
- if(attack&&attack!==lastStrike)say(character+'Hit',0);
+ if(health<lastHealth)say(character+'Hurt',1,characters[character]?.visual);
+ if(attack&&attack!==lastStrike)say(character+'Hit',0,characters[character]?.visual);
  lastStrike=attack;
  lastHealth=health;
  wasWanted=!!wanted;
@@ -1348,7 +1361,7 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  const railPrompt=rc?({lift:'<kbd>E</kbd> Call lift',ticket:'<kbd>E</kbd> Buy metro ticket',board:'<kbd>E</kbd> Board metro',alight:'<kbd>E</kbd> Exit metro',sit:'<kbd>E</kbd> Sit down',stand:'<kbd>E</kbd> Stand up · To '+(world.railway.stations[journey.state.ticket?.to]?.name||''),aboard:'To '+(world.railway.stations[journey.state.ticket?.to]?.name||'')+' · Walk to a bench to sit',needTicket:'Check ticket and platform'})[rc.type]||'':'';
  const lot=driving&&world.parking.area(p.x,p.z);
  const parkingPrompt=lot?(world.parking.spot(driving)?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Park and exit · '+lot.lot.s.name:'Brake to park'):'Park within a teal bay · Gold bays for KMMR'):'';
- const local=!driving&&!drivingPlane&&depot?.context(player.position);const text=(!driving&&!drivingPlane&&newCity.prompt(player.position))||(local&&("F · "+local.title))||(!driving&&!drivingPlane&&shop.prompt())||parkingPrompt||railPrompt||boardPrompt||teaPrompt||jobText||(drivingPlane?(planeSpeed<5&&startupPlane.position.y<=terrainHeight(startupPlane.position.x,startupPlane.position.z)+2.5?'<kbd>E</kbd> Exit plane · <kbd>W</kbd> Throttle · <kbd>Space</kbd> Climb · <kbd>Ctrl</kbd> Descend':'Land and slow to exit'):driving?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Exit vehicle':''):nearPlane?'<kbd>E</kbd> Fly Mugeena':near?(near.ai?.service?near.ai.service+' · on duty':near.ai&&near.ai.active?'<kbd>E</kbd> Steal the '+near.spec.name+' from its driver':'<kbd>E</kbd> Drive '+near.spec.name):npc?'<kbd>F</kbd> Talk to '+npc.name:'');const display=cabin.active?cabin.prompt():[text,(supported(driving)||nearCabin())?'<kbd>Z</kbd> Cabin':''].filter(Boolean).join(' · ')
+ const local=!driving&&!drivingPlane&&depot?.context(player.position);const text=(!driving&&!drivingPlane&&newCity.prompt(player.position))||(local&&("F · "+local.title))||(!driving&&!drivingPlane&&!walkin.active&&shop.prompt())||parkingPrompt||railPrompt||boardPrompt||teaPrompt||jobText||(drivingPlane?(planeSpeed<5&&startupPlane.position.y<=terrainHeight(startupPlane.position.x,startupPlane.position.z)+2.5?'<kbd>E</kbd> Exit plane · <kbd>W</kbd> Throttle · <kbd>Space</kbd> Climb · <kbd>Ctrl</kbd> Descend':'Land and slow to exit'):driving?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Exit vehicle':''):nearPlane?'<kbd>E</kbd> Fly Mugeena':near?(near.ai?.service?near.ai.service+' · on duty':near.ai&&near.ai.active?'<kbd>E</kbd> Steal the '+near.spec.name+' from its driver':'<kbd>E</kbd> Drive '+near.spec.name):npc?'<kbd>F</kbd> Talk to '+npc.name:'');const display=cabin.active?cabin.prompt():[text,(supported(driving)||nearCabin())?'<kbd>Z</kbd> Cabin':''].filter(Boolean).join(' · ')
  $('#prompt').hidden=!display;const hint=touch?touchHint(display,drivingPlane?'plane':driving||passenger||cabin.riding?'drive':'walk'):display
  if($('#prompt').innerHTML!==hint)$('#prompt').innerHTML=hint
  touchCabin(!started||paused||driving?.machine?'':cabin.active?(cabin.riding?((isCoach(cabin.vehicle)||cabin.vehicle?.cabin?.walk)?'bus':'car'):'driver'):(supported(driving)||nearCabin())?'near':'')

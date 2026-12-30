@@ -134,47 +134,90 @@ export function createVehicle(type='hatch',color){
 }
 let castIndex=0;
 export function createPerson(role='traveller',female=false,look={}){
- const hero=role==='traveller',uniform=['police','driver'].includes(role),v=hero?Number(female):++castIndex;
+ const hero=role==='traveller',uniform=['police','driver'].includes(role),v=look.local!==undefined?look.local+4:hero?Number(female):14+ ++castIndex;
+ const age=hero?27:role==='student'?20:[47,54,31,39,21,67,33,48,26,72][look.local]??(21+v*37%54);
+ const sari=female&&!hero&&!uniform&&(look.local===0||look.local===undefined&&['vendor','resident','villager'].includes(role)&&v%3!==1);
+ const build=hero?1:[.99,1.12,.91,1.05,.89,1.16,1.04,.98,.96,1.08][look.local]??(.88+(v*17%31)/100);
+ look={...look,age,face:1+v%24,hair:look.hair||(female?['Bun','Ponytail','Braid','Loose'][v%4]:v%3?'Short':'Waves')};
  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
  const skin=mat(['#a96c49','#ba805a','#824c34','#985939','#c38c65','#75452f','#ac7553'][v%7],.68);
  const hair=mat(['#201915','#161416','#31241e','#191718','#493c33'][v%5],.88);
  const shirt=mat(({traveller:female?'#973e32':'#275453',police:'#b69d72',driver:'#a88e68',worker:'#cf6731',doctor:'#ebe9de',student:'#a0bec9',fisherman:'#ebe0c8',priest:'#fff4d9'})[role]||['#765042','#356378','#936038','#606d42','#813f52','#337876','#504b69','#c2ae89'][v%8]);
  const pants=mat(uniform?'#766246':['#283644','#333231','#484637','#273035'][v%4]);
- const jacket=look.top==='Jacket',tee=look.top==='T-shirt',mundu=look.bottom==='Mundu';
+ const jacket=look.top==='Jacket',tee=look.top==='T-shirt',mundu=sari||look.bottom==='Mundu'||(!female&&role==='resident'&&v%3===0);
  if(look.color)shirt.color.set(look.color);
  if(look.trousers)pants.color.set(look.trousers);
  fabric(shirt,0);fabric(pants,1);
- skin.color.set((v>0&&v%5!==4&&!(female&&v===1))?female?'#af7350':'#8d5539':female?'#cd8862':'#bd7d57');
+ skin.color.offsetHSL((v%3-1)*.006,0,(v*13%9-4)*.006);
+ body.scale.y=hero?1:.925+(v*7%13)*.009-(age>60?.024:0);
+ body.scale.z=.98+(build-1)*.87;
  const trim=shirt.clone();trim.color.multiplyScalar(.61);
  const leather=mat(hero?'#593c2a':'#302725',.48),arms=[],legs=[],elbows=[],knees=[],ankles=[];
- body.scale.x=(female?.83:.88)*(hero?1:role==='worker'?1.09:.94+v%6*.025);
+ body.scale.x=(female?.83:.88)*build;
  const waist=female?.151:.17;
- garment(body,[[.924,.164,.111],[.944,.189,.13],[.958,.191,.132],[.967,.184,.126],[1.004,.189,.135],[1.04,.18,.126],[1.06,.185,.131],[1.145,waist,.119],[1.22,waist+.011,.129],[1.32,.209,female?.156:.142,-.007],[1.39,.225,.137],[1.442,.223,.12],[1.47,.179,.101],[1.51,.085,.077],[1.51,.052,.05]],shirt);
- sphere(body,0,.924,.008,.192,.116,.131,pants);
- garment(body,[[1.46,.111,.075],[1.505,.077,.068],[1.549,.059,.061],[1.615,.064,.068]],skin);
+ const torso=garment(body,[[.924,.164,.111],[.944,.189,.13],[.958,.191,.132],[.967,.184,.126],[1.004,.189,.135],[1.04,.18,.126],[1.06,.185,.131],[1.145,waist,.119],[1.22,waist+.011,.129],[1.32,.209,female?.156:.142,-.007],[1.39,.225,.137],[1.442,.223,.12],[1.47,.179,.101],[1.51,.085,.077],[1.51,.052,.05]],shirt);
+ sphere(body,0,.918,.002,.179,.091,.114,pants);
  detailedHead(body,skin,hair,female,v,uniform||role==='worker',look);
- if(tee)garment(body,[[1.49,.106,.091],[1.51,.085,.078],[1.515,.074,.07]],trim);
+ garment(body,[[1.46,.111,.075],[1.505,.077,.068],[1.549,.059,.061],[1.615,.064,.068]],skin);
+
+ // Conform seams and draped cloth to the front of the Blender shirt.
+ const surface=torso.geometry.attributes.position;
+ function front(x,y){
+  const row=THREE.MathUtils.clamp((y-.903)/.608*40,0,39.999);
+  function depth(j){
+   const base=j*49;
+   for(let k=base;k<base+24;k++){
+    const a=surface.getX(k),b=surface.getX(k+1);
+    if(a>=x&&x>=b)return THREE.MathUtils.lerp(surface.getZ(k),surface.getZ(k+1),(a-x)/(a-b));
+   }
+   return -.03;
+  }
+  return THREE.MathUtils.lerp(depth(Math.floor(row)),depth(Math.ceil(row)),row%1);
+ }
+ function panel(material,cols,rows,point){
+  const xyz=[],uv=[],tri=[];
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+   const u=i/cols,t=j/rows,n=xyz.length/3;
+   xyz.push(...point(u,t));uv.push(u,t);
+   if(i&&j)tri.push(n-cols-2,n-1,n,n-cols-2,n,n-cols-1);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(tri);g.computeVertexNormals();
+  const m=material.clone();m.side=THREE.DoubleSide;body.add(new THREE.Mesh(g,m));
+ }
+ if(tee||sari)garment(body,[[1.49,.106,.091],[1.51,.085,.078],[1.515,.074,.07]],trim);
  else{
  garment(body,[[1.484,.108,.093],[1.526,.088,.081],[1.538,.084,.078],[1.538,.061,.059]],trim);
  for(const side of [-1,1]){
-  const x=side*.078;
-  beam(body,[x,1.51,-.059],[side*.051,1.433,-.121],.012,trim);
-  beam(body,[side*.051,1.433,-.121],[0,1.471,-.107],.009,trim);
+  const collar=new THREE.BufferGeometry();
+  collar.setAttribute('position',new THREE.Float32BufferAttribute([
+   side*.008,1.509,-.094,side*.084,1.526,-.046,side*.12,1.468,-.092,side*.067,1.414,-.146,side*.031,1.475,-.119],3));
+  collar.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,1,.5,.5,0,0,.4],2));
+  collar.setIndex([0,1,4,1,2,4,2,3,4]);collar.computeVertexNormals();
+  const fold=shirt.clone();fold.side=THREE.DoubleSide;fold.color.multiplyScalar(1.14);body.add(new THREE.Mesh(collar,fold));
  }
- const seam=[[.95,.134],[1.02,.136],[1.145,.122],[1.22,.132],[1.32,female?.166:.152],[1.39,.14],[1.44,.124],[1.48,.1]];
- for(let i=1;i<seam.length;i++){
-  const [y,d]=seam[i],[h,r]=seam[i-1];
-  beam(body,[0,h,-r],[0,y,-d],hero?.005:.008,trim);
-  if(jacket)beam(body,[0,h,-r-.006],[0,y,-d-.006],.003,M.steel);
-  if(!hero||look.top==='Shirt')sphere(body,0,y,-d-.007,.005,.005,.003,M.cream);
+ panel(shirt,4,34,(u,t)=>{
+  const x=(u-.5)*.034,y=.916+.554*t;
+  return [x,y,front(x,y)-.003-.002*Math.sin(Math.PI*u)]
+ });
+ for(let i=0;i<7;i++){
+  const y=.979+i*.077;
+  if(!jacket)sphere(body,0,y,front(0,y)-.007,.0046,.0046,.0017,uniform?M.gold:M.cream);
+  else if(i)beam(body,[0,y-.077,front(0,y-.077)-.008],[0,y,front(0,y)-.008],.002,M.steel)
  }
+ if(!female||uniform||jacket)for(const side of uniform||jacket?[-1,1]:[1]){
+  const pocket=shirt.clone();pocket.color.multiplyScalar(.89);
+  panel(pocket,10,8,(u,t)=>{
+   const x=side*(.05+u*.102),y=1.263+.116*t-.014*(1-Math.abs(u*2-1))*(1-t);
+   return [x,y,front(x,y)-.004-.003*Math.sin(Math.PI*u)]
+  });
+  panel(trim,10,2,(u,t)=>{
+   const x=side*(.049+u*.104),y=1.37+t*.012;return [x,y,front(x,y)-.009]
+  });
  }
- if(!hero||look.top==='Shirt'||jacket)for(const x of uniform||jacket?[-.106,.106]:[.106]){
-  box(body,.087,.095,.012,x,1.34,-.129,shirt).rotation.y=-Math.sign(x)*.26;
-  box(body,.092,.018,.016,x,1.383,-.128,trim).rotation.y=-Math.sign(x)*.26;
  }
  for(const side of [-1,1]){
-  const arm=new THREE.Group();arm.position.set(side*.216,1.412,0);body.add(arm);garment(arm,[[.057,.005,.005],[.046,.037,.043],[.025,.061,.064],[.001,.072,.074],[-.052,.078,.081],[-.15,.066,.069],[-.194,.071,.073],[-.207,.063,.065],[-.236,.067,.069],[-.245,.049,.052]],shirt);
+  const arm=new THREE.Group();arm.position.set(side*.205,1.41,0);body.add(arm);garment(arm,[[.057,.005,.005],[.046,.037,.043],[.025,.061,.064],[.001,.072,.074],[-.052,.078,.081],[-.15,.066,.069],[-.194,.071,.073],[-.207,.063,.065],[-.236,.067,.069],[-.245,.049,.052]],shirt);
  garment(arm,[[-.215,.068,.07],[-.24,.069,.071],[-.244,.054,.055]],trim);
  garment(arm,[[-.23,.055,.054],[-.30,.046,.047]],skin);
  const elbow=new THREE.Group();arm.add(elbow);elbows.push(elbow);elbow.position.y=-.295;
@@ -198,22 +241,6 @@ export function createPerson(role='traveller',female=false,look={}){
  for(let j=0;j<3;j++)beam(ankle,[-.031,-.048+j*.009,-.119+j*.024],[.031,-.048+j*.009,-.119+j*.024],.003,M.black);
  legs.push(leg);
  }
- if(role==='traveller'&&look.pack!==false){
-  const pack=mat(female?'#354347':'#67533d'),web=mat('#252623');
-  fabric(pack,0);fabric(leather,3);
-  rounded(body,.328,.414,.164,0,1.274,.193,pack,.064);
-  rounded(body,.266,.17,.066,0,1.195,.279,web,.032);
-  rounded(body,.265,.098,.034,0,1.402,.269,pack,.016);
-  box(body,.064,.036,.009,0,1.4,.289,leather);
-  for(const side of [-1,1]){
-   const x=side*.138;
-   const path=[[1.12,-.085],[1.32,female?-.143:-.129],[1.44,-.108],[1.496,-.046],[1.492,.068],[1.409,.17]];
-   for(let i=1;i<path.length;i++)beam(body,[x,...path[i-1]],[x,...path[i]],.019,web);
-   box(body,.046,.036,.02,x,1.272,-.134,M.steel);
-   box(body,.026,.125,.014,side*.092,1.354,.294,leather);
-   box(body,.034,.027,.017,side*.092,1.326,.303,M.steel);
-  }
- }
  if(uniform){
   cylinder(body,.115,.107,.065,0,1.791,0,mat("#9d855f"),24);
   cylinder(body,.109,.108,.021,0,1.768,0,leather,24);
@@ -228,7 +255,7 @@ export function createPerson(role='traveller',female=false,look={}){
  if(role==='fisherman'){cylinder(body,.21,.24,.47,0,.71,0,mat('#557c8b'),16);}
  let wrap;
  if(mundu){
-  const cotton=fabric(mat('#e7dfca'),0),edge=look.border==='Gold'?M.gold:mat('#17483b');
+  const cotton=fabric(mat(sari&&v%2?'#346560':'#f1e6cd'),0),edge=sari||look.border==='Gold'?M.gold:mat('#17483b');
   wrap=new THREE.Group();body.add(wrap);
   garment(wrap,[[.135,.235,.194],[.165,.238,.193],[.49,.224,.174],[.79,.215,.156],[.94,.207,.149],[.969,.203,.143],[.97,.18,.12]],cotton,36);
   garment(wrap,[[.149,.241,.199],[.173,.242,.198]],edge,36);
@@ -237,6 +264,54 @@ export function createPerson(role='traveller',female=false,look={}){
    for(let k=1;k<points.length;k++)beam(wrap,[x,...points[k-1]],[x,...points[k]],x<.07?.007:.003,edge);
   }
   for(const leg of legs)for(const o of leg.children)if(o.isMesh)o.visible=false;
+ }
+ if(sari){
+  const cloth=wrap.children[0].material, border=wrap.children[1].material;
+  const point=(u,t)=>{
+   const pleat=.003*Math.cos(31*u+3*t);
+   if(t<=1){
+    const x=.064-.19*t+(u-.5)*(.209-.094*t),y=.934+.534*t+.012*(u-.5);
+    const base=front(x,y);
+    return [x,y,Math.min(base-.009,-.169+.11*THREE.MathUtils.smoothstep(t,0,.25))+pleat];
+   }
+   const x=-.126+(u-.5)*.115;
+   if(t<=1.25){
+    const a=(t-1)*Math.PI*4;
+    return [x,1.468+.012*(u-.5)+.046*Math.sin(a),(.5-.5*Math.cos(a))*.109+(.5+.5*Math.cos(a))*(front(x,1.468+.012*(u-.5))-.009)+pleat];
+   }
+   const f=(t-1.25)/.75;
+   return [x+.026*f+(u-.5)*.085*f,1.468+.012*(u-.5)-f*.671,.109+.057*THREE.MathUtils.smoothstep(f,0,.18)+pleat+.013*f];
+  };
+  panel(cloth,24,56,(u,t)=>point(u,t*2));
+  for(const edge of [0,.07,.962]){
+   panel(border,2,56,(u,t)=>{
+    const [x,y,z]=point(edge+u*(edge===.07?.014:.038),t*2);
+    return [x,y+.001,z+(t<.56?-.0015:.0015)]
+   })
+  }
+  garment(body,[[.905,.232,.169],[.945,.23,.169],[.978,.217,.159],[.988,.203,.147]],cloth);
+ }
+ if(look.local!==undefined){
+  const i=look.local, brass=mat('#b88644'),cloth=mat(['#edcf88','#95402b','#396352'][i%3])
+  if([1,5,7,9].includes(i)){
+   for(let j=0;j<4;j++){
+    const strip=[[-.15+j*.02,1.44,.097],[-.15+j*.02,1.498,.02],[-.15+j*.02,1.46,-.116],[-.132+j*.02,1.32,-.175],[-.112+j*.02,1.14,-.15]]
+    for(let a=1;a<strip.length;a++)beam(body,strip[a-1],strip[a],.014,cloth)
+   }
+   for(const y of [1.16,1.18])box(body,.083,.008,.009,-.089,y,-.155,brass)
+  }
+  if([2,4,6,8].includes(i)){
+   for(const side of [-1,1])beam(body,[side*.13,1.463,-.098],[side*.067,1.23,-.189],.009,leather)
+   if(i===8||i===2){
+    rounded(body,.17,.112,.072,0,1.2,-.185,leather,.012)
+    for(const x of i===2?[-.045,.045]:[0])beam(body,[x,1.2,-.213],[x,1.2,-.291],.038,M.black)
+   }else box(body,.095,.127,.01,0,1.195,-.18,M.cream)
+  }
+  if(i===4||i===6){
+   garment(body,[[.72,.216,.15],[.74,.214,.15],[.91,.205,.144],[1.05,.19,.135]],shirt)
+   garment(body,[[.728,.217,.151],[.744,.217,.151]],cloth)
+  }
+  if(i===3){box(body,.096,.155,.037,.106,1.315,-.131,M.black);box(body,.009,.104,.009,.14,1.432,-.14,M.black)}
  }
  for(const part of body.faceParts||[])batchRigid(part);
  batchRigid(body,[...arms,...legs,wrap,...(body.faceParts||[])]);[...elbows,...knees,...ankles].forEach(j=>batchRigid(j,ankles.filter(a=>a.parent===j)));

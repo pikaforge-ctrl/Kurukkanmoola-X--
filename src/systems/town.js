@@ -31,7 +31,7 @@ export function buildTown(ctx) {
 
   /* ---- plans: dimensions known before building ---- */
   const PLAN = {
-    shopHouse: (z, attempt = 0) => { const bays = attempt ? 2 : R.int(2, 5), floors = z === 'core' ? R.int(2, 4) : z === 'mid' ? R.int(1, 3) : R.int(1, 2), depth = attempt ? R.range(6.5, 8) : R.range(7.5, 11.5); return {hw: bays * 1.6, hd: depth / 2, zc: 0, opts: {bays, floors, depth, hoarding: floors >= 2 && R.chance(.18)}}; },
+    shopHouse: (z, attempt = 0) => { const bays = attempt ? 2 : R.int(2, 5), floors = z === 'core' ? R.pick([1,1,2,2,2,3]) : z === 'mid' ? R.pick([1,1,1,2]) : R.int(1, 2), depth = attempt ? R.range(6.5, 8) : R.range(7.5, 11.5); return {hw: bays * 1.6, hd: depth / 2, zc: 0, opts: {bays, floors, depth, hoarding: floors >= 2 && R.chance(.18)}}; },
     villa: () => { const n = R.pick([3, 3, 4]), D = R.range(8.4, 10.5); return {hw: n * 1.6 + .8, hd: D / 2 + 2.5, zc: 0, opts: {bays: n, depth: D}}; },
     traditionalHouse: () => { const n = R.pick([3, 3, 5]), D = R.range(7, 8.6); return {hw: n * 1.6 + .6, hd: (D + 2.4) / 2 + .6, zc: 0, opts: {bays: n, depth: D}}; },
     hut: () => { const Wd = R.range(4.6, 6), D = R.range(3.8, 4.8); return {hw: Wd / 2 + .55, hd: D / 2 + .55, zc: 0, opts: {W: Wd, D}}; },
@@ -118,6 +118,7 @@ export function buildTown(ctx) {
   function poster(cx, cy, cz, nx, nz, w, h, key, rot, layer) {
     const r = ctx.assets.posters.rects[key]; if (!r) return;
     const ux = nz, uz = -nx, c = Math.cos(rot), s = Math.sin(rot), off = .018 + layer * .014, P = (a, b) => [cx + ux * (a * c - b * s) + nx * off, cy + (a * s + b * c), cz + uz * (a * c - b * s) + nz * off];
+    if(Math.sin(cx*4.7+cz*.61)<.65){R();return}
     PW.use('poster').quad(P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), r, mixRGB([1, 1, 1], [.84, .82, .78], R()));
   }
   function posterWall(cx, cy, cz, nx, nz, len, height, density) {
@@ -234,10 +235,10 @@ export function buildTown(ctx) {
     const r = R(), main = w >= 6.4, street = w >= 4.7;
     if (zone === 'core') return street ? (r < .04 ? 'hotel' : r < .82 ? 'shopHouse' : r < .9 ? 'villa' : null) : (r < .3 ? 'villa' : r < .48 ? 'traditionalHouse' : r < .78 ? 'shopHouse' : null);
     if (zone === 'mid') return main ? (r < .5 ? 'shopHouse' : r < .7 ? 'villa' : r < .85 ? 'traditionalHouse' : null) : street ? (r < .24 ? 'shopHouse' : r < .55 ? 'villa' : r < .8 ? 'traditionalHouse' : r < .84 ? 'hut' : null) : (r < .36 ? 'villa' : r < .66 ? 'traditionalHouse' : r < .74 ? 'hut' : null);
-    if (zone === 'outer') return r < .38 ? 'villa' : r < .74 ? 'traditionalHouse' : r < .84 ? 'hut' : w >= 6.4 && r < .93 ? 'shopHouse' : null;
-    return r < .32 ? 'villa' : r < .62 ? 'traditionalHouse' : r < .82 ? 'hut' : null;
+    if (zone === 'outer') return r < .25 ? 'villa' : r < .79 ? 'traditionalHouse' : r < .84 ? 'hut' : w >= 6.4 && r < .93 ? 'shopHouse' : null;
+    return r < .18 ? 'villa' : r < .74 ? 'traditionalHouse' : r < .82 ? 'hut' : null;
   };
-  const fill = {core: .9, mid: .4, outer: .2, rural: .055};
+  const fill = {core: .98, mid: .53, outer: .29, rural: .072};
   const sortedEdges = roads.edgeData.filter(ed => !['forest', 'trail', 'hill'].includes(ed.e.type) && ed.e.len > 24).sort((a, b) => Math.hypot(a.S[0].x, a.S[0].z) - Math.hypot(b.S[0].x, b.S[0].z));
   for (const ed of sortedEdges) {
     const {e, S} = ed, w = e.width, sw = ed.curbs ? (w >= 6.4 ? 2.3 : 1.6) : 1.0;
@@ -245,18 +246,21 @@ export function buildTown(ctx) {
       let s = ed.padA + R.range(3, 7); const end = e.len - ed.padB - 3; let prev = null;
       while (s < end) {
         const p0 = pointAt(S, s), zone = zoneAt(p0.x, p0.z);
-        if (R() > fill[zone]) { s += R.range(9, 22); prev = null; continue; }
-        const kind = choose(zone, w); if (!kind) { s += R.range(8, 18); prev = null; continue; }
+        // Break up the ribbon settlement with planted gaps, shared across neighbouring plots.
+        const grove = Math.sin(p0.x*.018+p0.z*.013)+Math.cos(p0.z*.025-p0.x*.006);
+        const bazaar = zone==='core' || (zone==='mid' && w>=6.4 && grove>.85);
+        if (R() > (bazaar ? .97 : fill[zone]*(grove < -1.12 ? .22 : 1.12))) { s += R.range(9, 22); prev = null; continue; }
+        const kind = choose(bazaar ? "core" : zone, w); if (!kind) { s += R.range(8, 18); prev = null; continue; }
         let tryKind = kind, rec = null;
         for (let attempt = 0; attempt < 3 && !rec; attempt++) {
-          const plan = PLAN[tryKind](zone, attempt), house = ['villa', 'traditionalHouse', 'hut'].includes(tryKind), row = tryKind === 'shopHouse' && zone === 'core' && prev && prev.type === 'shopHouse' && R() < .8;
-          const setback = house ? (zone === 'core' ? R.range(5, 8) : zone === 'mid' ? R.range(6, 11) : R.range(7, 14)) : tryKind === 'shopHouse' ? (zone === 'core' ? Math.max(.5, 2.7 - sw) : R.range(1.2, 3.5)) : R.range(3, 7);
-          const gapBefore = row ? 0 : (house ? R.range(3, 8) : tryKind === 'shopHouse' && zone === 'core' ? R.range(.8, 4) : R.range(4, 10)), sc = s + gapBefore + plan.hw; if (sc > end) break;
+          const plan = PLAN[tryKind](zone, attempt), house = ['villa', 'traditionalHouse', 'hut'].includes(tryKind), row = tryKind === 'shopHouse' && bazaar && prev && prev.type === 'shopHouse' && R() < .73;
+          const setback = house ? (zone === 'core' ? R.range(5, 8) : zone === 'mid' ? R.range(6, 13) : R.range(9, 19)) : tryKind === 'shopHouse' ? (zone === 'core' ? Math.max(.5, 2.7 - sw) : R.range(1.2, 3.5)) : R.range(3, 7);
+          const gapBefore = row ? 1.15 : (house ? (zone==="mid" ? R.range(5,11) : R.range(7,17)) : tryKind === 'shopHouse' && zone === 'core' ? R.range(.8, 4) : R.range(4, 10)), sc = s + gapBefore + plan.hw; if (sc > end) break;
           const pc = pointAt(S, sc), nx = pc.nx * side, nz = pc.nz * side, dist = w / 2 + sw + setback + plan.zc + plan.hd, ox = pc.x + nx * dist, oz = pc.z + nz * dist, rot = faceRoad(nx, nz) + (row ? 0 : R.range(-.03, .03));
-          const opts = {}; if (tryKind === 'shopHouse') { opts.exposedL = !row; opts.exposedR = true; }   // a side wall is only omitted where it would be hidden by the touching neighbour's wall
-          rec = place(tryKind, plan, ox, oz, rot, {opts, valid: row ? {margin: -.4} : {}});
+          const opts = {}; if (tryKind === 'shopHouse') { opts.exposedL = true; opts.exposedR = true; }   // a side wall is only omitted where it would be hidden by the touching neighbour's wall
+          rec = place(tryKind, plan, ox, oz, rot, {opts, valid: row ? {margin: .35} : {}});
           if (rec) {
-            if (house && setback > 4.5 && tryKind !== 'hut' && R() < .62) compound(rec, {front: Math.max(2, setback - .5), side: R.range(1.8, 3.8), back: R.range(3, 6)});
+            if (house && setback > 4.5 && tryKind !== 'hut' && R() < .83) compound(rec, {front: Math.max(2, setback - .5), side: R.range(1.8, 3.8), back: R.range(3, 6)});
             if (tryKind === 'shopHouse' && zone !== 'outer' && R() < .6) for (let k = R.int(1, 3); k > 0; k--) {   // motorcycles and scooters parked on the pavement in front of shops
               const lx = R.range(-plan.hw + 1, plan.hw - 1), lz = plan.hd + R.range(1.1, 1.9), [bx, bz] = here(ox, oz, rot, lx, lz), br = rot + Math.PI / 2 + R.range(-.5, .5);
               if (Math.abs(lx)<1.6 || blocksCrossing(bx,bz,1) || field.clearance(bx, bz) < 1.5 || collision.circleHits(bx, bz, .55) || W.isWater(bx, bz)) continue;

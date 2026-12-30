@@ -1,3 +1,4 @@
+import {prepare} from '../vernacular.js';
 import * as THREE from 'three';
 import {buildFacadeAtlas, buildRoofTiles} from './tex-facade.js';
 import {loadFonts, buildSignAtlas, buildPosterAtlas, buildRoadSignAtlas} from './tex-signs.js';
@@ -9,6 +10,7 @@ export async function loadKitAssets(renderer) {
   await loadFonts();
   const facade = buildFacadeAtlas(renderer), roof = buildRoofTiles(renderer), signs = buildSignAtlas(renderer), roadSigns = buildRoadSignAtlas(renderer), posters = buildPosterAtlas(renderer),
     veg = buildVegetationAtlas(renderer), water = buildWaterTextures(renderer), wear = buildPaintWear();
+  await prepare(facade,veg,roof);
   const glow = new THREE.Color(1, .82, .55);
   const materials = {
     atlas: new THREE.MeshStandardMaterial({map: facade.map, vertexColors: true, alphaTest: .5, roughness: .92, metalness: 0, emissive: glow, emissiveMap: facade.emissiveMap, emissiveIntensity: 0}),

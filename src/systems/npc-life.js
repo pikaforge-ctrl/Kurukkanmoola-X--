@@ -1,3 +1,4 @@
+import {locals,outfit,placeLocal} from './locals.js';
 import {pavementRoute} from './resident-brain.js';
 import {community} from './community.js';
 import {pointAt} from './roads-core.js';
@@ -17,7 +18,7 @@ const LANDMARK_LINES = {police: ['Traffic officer', 'Keep left and follow the ma
 /** Waiters, sitters, shop-front standers, residents, named landmark roles, pooled pavement walkers and zebra-crossing pedestrians. */
 export function createNpcLife({scene, createPerson, graph, edgeData, crossings, busStops, town, collision, field, surfaceHeight, trafficVehicles, hub, extraSpots = [], walkerCount = 12, crosserCount = 4, npcs = []}) {
   const R = mulberry32(2468), fixed = [], tmp = {}, female = () => R() < .42;
-  const make = (role, archetype, name, words, female_ = female()) => { const p = createPerson(role, female_); p.female=female_; p.name = name; p.words = words; p.archetype = archetype; p.role = role; p.phase = R() * 6.28; p.speed = 0; p.state = 'idle'; scene.add(p.mesh); npcs.push(p); return p; };
+  const make = (role, archetype, name, words, female_ = female(), look) => { const p = createPerson(role, female_,look); p.female=female_; p.name = name; p.words = words; p.archetype = archetype; p.role = role; p.phase = R() * 6.28; p.speed = 0; p.state = 'idle'; scene.add(p.mesh); npcs.push(p); return p; };
   const roleFor = () => R.pick(['resident', 'worker', 'student', 'traveller', 'resident']), lineFor = k => R.pick(ROLE_LINES[k]);
   const put = (p, x, z, yaw, y = null) => { p.mesh.position.set(x, y ?? surfaceHeight(x, z), z); p.mesh.rotation.y = yaw; };
   const spotOk = (x, z, r = .4) => field.clearance(x, z) > .3 && !collision.circleHits(x, z, r);
@@ -126,7 +127,14 @@ export function createNpcLife({scene, createPerson, graph, edgeData, crossings, 
     m.x = nx; m.z = nz; m.y = surfaceHeight(nx, nz); p.mesh.rotation.y += wrap(faceYaw(p.dx, p.dz) - p.mesh.rotation.y) * Math.min(1, dt * 8); p.phase += dt * sp * .48; p.animate(sp, p.phase);
   }
 
-  const village=community({people:[...fixed,...walkers,...crossers],busStops,trafficVehicles,collision,surfaceHeight,town});
+  const originalFixed=fixed.slice(),added=[];
+  for(let i=0;i<locals.length;i++){
+    const [name,trade,location,,,female,words]=locals[i],spot=placeLocal(i,field,collision,surfaceHeight)
+    if(!spot){console.warn('Missing local',name);continue}
+    const p=make('resident','landmark',name+' · '+trade,words,female,outfit(i))
+    put(p,...spot);added.push(p);p.localName=name;p.trade=trade;p.homeLandmark=location;p.state='stand';fixed.push(p)
+  }
+  const village=community({people:[...originalFixed,...walkers,...crossers,...added],busStops,trafficVehicles,collision,surfaceHeight,town});
   let spawnT = 0;
   function update(dt, player, elapsed, context={}) {
     village.update(dt,player,elapsed,context);

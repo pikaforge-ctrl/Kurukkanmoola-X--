@@ -9,6 +9,7 @@ const SHOPS = {
   mobile: {tile: 'glassMobile', signs: ['mobile']}, pharmacy: {tile: 'glassPharmacy', signs: ['medical', 'clinic']}, hardware: {tile: 'glassHardware', signs: ['hardware', 'workshop']},
   bakery: {tile: 'shopBakery', signs: ['bakery', 'juice']}, tea: {tile: 'shopTea', signs: ['tea1', 'tea2', 'tea3']}, closed: {tile: 'shopRoll', signs: ['travels', 'tuition', 'xerox', 'optical', 'bank']}, jewel: {tile: 'glassTextile', signs: ['jewel']},
 };
+export const SHOP_AT = new Map();
 export const SHOP_KINDS = Object.keys(SHOPS);
 const AWN = ['awnRW', 'awnGW', 'awnBW', 'awnOY'];
 const lighten = (c, t) => mixRGB(c, [1, 1, 1], t);
@@ -21,10 +22,22 @@ export function createBuildings(K) {
     const bays = o.bays ?? R.int(2, 5), floors = o.floors ?? R.int(1, 3), W = bays * BAY, D = o.depth ?? R.range(8, 12), fp = {hw: W / 2, hd: D / 2};
     const w = K.newWriter(x, y, z, rot), wall = o.wall ? rgb(o.wall) : K.wallColor(), shopTint = lighten(wall, .6);
     K.skirt(w, fp, o.skirt ?? .9);
+    // Shop piers, raised thresholds and downpipes. The walking corridor stays clear.
+    if(K.town){
+      for(const i of [0,bays]){
+        const u=(W-.24)*(i/bays-.5);
+        w.box(u,1.35,fp.hd+.052,.21,2.7,.16,K.r('concrete'),wall,'pz px nx');
+        w.box(u,.27,fp.hd+.07,.235,.54,.18,K.r('stone'),[.51,.49,.45],'pz px nx py');
+      }
+      const px=(x>0?1:-1)*(W/2-.22);
+      w.cyl(px,.1,fp.hd+.19,.047,.047,floors*FH-.22,6,K.r('white'),[.53,.54,.52]);
+      for(const sy of [.52,2.15])w.cyl(px,sy,fp.hd+.19,.058,.058,.065,6,K.r('white'),[.25,.24,.2]);
+    }
     const units = []; for (let i = 0; i < bays;) { const n = Math.min(bays - i, R.int(1, Math.min(3, bays))), kind = o.kind && units.length === 0 ? o.kind : R.pick(SHOP_KINDS); units.push({i, n, kind}); i += n; }
+    SHOP_AT.set(x + ',' + z, units[units.length >> 1].kind);
     const unitAt = i => units.find(u => i >= u.i && i < u.i + u.n), style = R.pick(['A', 'B', 'C']);
     K.facade(w, fp, 'front', {floors, tile: (f, i, n) => {
-      if (f === 0) return SHOPS[unitAt(i).kind].tile;
+      if (f === 0) return !K.town ? SHOPS[unitAt(i).kind].tile : unitAt(i).kind === 'closed' ? SHOPS.closed.tile : null;
       if (f === 1 && floors >= 2 && style === 'C' && i === Math.floor(n / 2)) return K.win('winD');
       return K.win(style === 'A' ? (i % 2 ? 'winB' : 'winA') : style === 'B' ? 'winB' : (i % 2 ? 'winC' : 'winA'));
     }, col: f => (f === 0 ? shopTint : wall)});
@@ -33,7 +46,9 @@ export function createBuildings(K) {
     else K.facade(w, fp, s, {floors, tile: () => 'wall', col: () => wall, bayW: 3.6});
     K.facade(w, fp, 'back', {floors, tile: (f, i) => (f === 0 ? 'wallDirt' : R.pick(['wall', 'winF', 'blankAC', 'winA'])), col: () => wall});
     for (let f = 1; f <= floors; f++) K.band(w, fp, f * FH - .14, .28, .09, 'cornice', lighten(wall, .5), 'front' + (o.exposedR !== false ? ' right' : '') + (o.exposedL !== false ? ' left' : ''));
-    const top = floors * FH, tiled = o.roof === 'tile' || (o.roof !== 'flat' && floors === 1 && R.chance(.7));
+    const top = floors * FH, drawn = o.roof !== 'flat' && floors === 1 && R.chance(.7), tiled = K.town ? o.roof !== 'flat' && (floors===1 || (floors===2 && style==='B')) : o.roof === 'tile' || drawn;
+    // Kerala veranda: sloping tiled roof over the whole shop front
+    if (K.town && tiled) { const a = [-W / 2, 2.2, fp.hd + 1.1], b = [W / 2, 2.2, fp.hd + 1.1], c = [W / 2, 2.48, fp.hd], d = [-W / 2, 2.48, fp.hd], t = [.9, .5, .36]; K.roofQuad(w, a, b, c, d, t); K.roofQuad(w, b, a, d, c, t); }
     if (tiled) K.gable(w, fp.hw, fp.hd, top, R.range(1.5, 2.1), .65, K.roofTint(), {gableTile: 'wall', gableCol: wall, ovEnd: o.exposedR === false && o.exposedL === false ? 0 : .5});
     else {
       K.flatRoof(w, fp, top, {col: wall});
@@ -44,10 +59,21 @@ export function createBuildings(K) {
     for (const u of units) {
       const x0 = -fp.hw + u.i * BAY + .15, x1 = x0 + u.n * BAY - .3, def = SHOPS[u.kind];
       u.x0 = x0; u.x1 = x1; u.awning = false;
-      if (o.awning !== false && R.chance(.65) && u.kind !== 'closed') { K.awning(w, x0, x1, 2.55, fp.hd, 1.25, R.pick(AWN)); u.awning = true; }
-      K.sign(w, o.sign && u === units[0] ? o.sign : R.pick(def.signs), (x0 + x1) / 2, 3.2, fp.hd + .06, Math.min(u.n * BAY - .5, 6.4), Math.min(1.6, (u.n * BAY - .5) / 4 + .2));
+      if (o.awning !== false && R.chance(.65) && u.kind !== 'closed') { const fabric=R.pick(AWN);
+        if(!tiled || !K.town){ K.awning(w,x0+.05,x1-.05,2.6,fp.hd,1.08,fabric,.32); u.awning=true; }
+        else { // exposed rafters below the clay canopy
+          for(let xx=x0+.22;xx<x1;xx+=1.5) w.beam([xx,2.4,fp.hd],[xx,2.11,fp.hd+1.14],.09,K.r('woodDark'),[.62,.44,.32]);
+        } }
+      if(K.town){
+        const centre=(x0+x1)*.5,span=Math.min(u.n*BAY-.5,6.4),ht=Math.min(1.19,(u.n*BAY-.5)/4+.2);
+        // Painted metal sign housing, with a rain lip and a fluorescent fitting below.
+        w.box(centre,3.2,fp.hd+.065,span+.11,ht+.09,.18,K.r('white'),[.18,.19,.16],'px nx pz ny py');
+        w.box(centre,3.2+ht*.5+.045,fp.hd+.17,span+.22,.06,.38,K.r('concrete'),[.54,.56,.51],'px nx py pz ny');
+        w.box(centre,3.2-ht*.5-.078,fp.hd+.14,1.16,.045,.084,K.r('white'),[.94,.92,.83],'pz ny py');
+      }
+      K.sign(w, o.sign && u === units[0] ? o.sign : R.pick(def.signs), (x0 + x1) / 2, 3.2, fp.hd + (K.town?.165:.06), Math.min(u.n * BAY - .5, 6.4), Math.min(1.19, (u.n * BAY - .5) / 4 + .2));
     }
-    if (floors >= 2 && style === 'C') K.balcony(w, 0, FH, fp.hd, 3, 1.1);
+    if (floors >= 2 && style === 'C' && (!K.town || Math.sin(x*.72+z*.52)<-.05)) K.balcony(w, 0, FH+.67, fp.hd, 3, 1.1);
     for (let f = 1; f < floors; f++) if (R.chance(.7)) K.ac(w, R.pick([-1, 1]) * R.range(.6, W / 2 - .9), f * FH + 2.1, fp.hd);
     if (o.hoarding && !tiled) K.hoarding(w, 0, top + 1.0, fp.hd - .6, Math.min(W - 1, 8), 3);
     return {hw: fp.hw, hd: fp.hd, h: top + (tiled ? 2 : 1), door: {x: 0, z: fp.hd}, kind: 'shop', units, tiled};
@@ -69,10 +95,28 @@ export function createBuildings(K) {
     const zv = D / 2 + zb + Dv - .35;
     for (let i = 0; i <= n; i++) K.column(w, -W / 2 + .45 + (W - .9) * i / n, py, zv, 2.5, .3);
     for (const sx of [-1, 1]) { w.box(sx * W / 4, py + .5, zv - 1.4, 2.4, .08, .5, K.r('woodDark'), [1, 1, 1], 'py px nx pz nz'); for (const o2 of [-1, 1]) w.box(sx * W / 4 + o2 * 1.05, py + .25, zv - 1.4, .08, .5, .45, K.r('woodDark'), [1, 1, 1], 'px nx pz'); }
+    // Charupadi seats with a sloping timber back, clear of the centre steps.
+    for(const side of [-1,1]){
+      const a=side*2.04,b=side*(W/2-.48), wood=K.r('woodDark');
+      w.box((a+b)/2,py+.43,zv-.18,Math.abs(b-a),.11,.43,wood,[.88,.63,.44]);
+      w.beam([a,py+.92,zv+.15],[b,py+.92,zv+.15],.095,wood,[.74,.51,.33]);
+      const count=Math.ceil(Math.abs(b-a)/.43);
+      for(let j=0;j<=count;j++){
+        const u=a+(b-a)*j/count;
+        w.beam([u,py+.38,zv-.04],[u,py+.92,zv+.15],.064,wood,[.81,.57,.38]);
+      }
+    }
+    // Timber brackets carry the eaves above the shaded sit-out.
+    for(let i=0;i<=n;i++){
+      const u=-W/2+.45+(W-.9)*i/n;
+      for(const dir of [-1,1])if(i+dir>=0&&i+dir<=n)
+        w.beam([u,py+1.91,zv],[u+.68*dir,py+2.49,zv],.12,K.r('woodDark'),[.71,.52,.39]);
+    }
     const zf = D / 2 + zb, yWall = py + wh;
     K.shed(w, -W / 2 - .6, W / 2 + .6, zf - .2, zf + Dv + .55, yWall + .05, yWall - .75, tint);
     w.beam([-W / 2 - .6, yWall - .75, zf + Dv + .55], [W / 2 + .6, yWall - .75, zf + Dv + .55], .16, K.r('woodDark'), [.7, .45, .35]);
-    const ry = K.gable(wm, W / 2, D / 2, yWall + .35, (D / 2 + .7) * .62, .7, tint, {gableTile: 'wall', gableCol: wall, ovEnd: .75, wallTop: yWall});
+    // Hip ends on larger homesteads, bargeboards on narrow cottages.
+    const ry = n===5 || Math.sin(x*.93+z)>.1 ? K.hip(wm,W/2,D/2,yWall,.61,.78,tint,{wall}) : K.gable(wm, W / 2, D / 2, yWall + .35, (D / 2 + .7) * .62, .7, tint, {gableTile: 'wall', gableCol: wall, ovEnd: .75, wallTop: yWall});
     const gx = 1.9, gy = yWall + .5, gz0 = zf - 2.35, gz1 = zf + Dv + .15, rise = 1.7;   // front gable porch with a carved jali panel
     K.roofQuad(w, [-gx - .3, gy, gz1], [0, gy + rise, gz1], [0, gy + rise, gz0], [-gx - .3, gy, gz0], tint);
     K.roofQuad(w, [0, gy + rise, gz1], [gx + .3, gy, gz1], [gx + .3, gy, gz0], [0, gy + rise, gz0], scaleRGB(tint, .94));

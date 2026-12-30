@@ -2,30 +2,32 @@ import * as THREE from 'three';
 import {mulberry32, makeCanvas, TAU} from './util.js';
 
 /* ------------------------------------------------------------------ vegetation atlas (alpha cut-outs) */
-const greens = ['#1f4d1e', '#2b6a26', '#3c8a2c', '#56a63a', '#7cbf48'];
+const greens = ['#344526','#4c6233','#67813c','#849747','#abb660'];
 const leaf = (c, x, y, rx, ry, rot, col, vein = true) => {
-  c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, TAU); c.fill();
-  c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 1; c.stroke();
+  c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = col; c.beginPath(); c.moveTo(-rx,0);c.bezierCurveTo(-rx*.17,-ry*1.22,rx*.46,-ry,rx,0);c.quadraticCurveTo(rx*.18,ry*1.78,-rx,0); c.fill();
+  const sheen=c.createLinearGradient(0,-ry,0,ry);
+  sheen.addColorStop(0,'rgba(255,245,180,.22)');sheen.addColorStop(.48,'rgba(200,230,180,.06)');sheen.addColorStop(.53,'rgba(16,31,6,.21)');sheen.addColorStop(1,'rgba(16,31,6,.4)');
+  c.fillStyle=sheen;c.fill();
   if (vein) { c.strokeStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.moveTo(-rx * .9, 0); c.lineTo(rx * .9, 0); c.stroke(); }
   c.restore();
 };
 function cluster(c, x, y, w, h, rnd, pal, {n = 150, rmax = .47, rx = [8, 14], ry = [3.5, 6], dots = null} = {}) {
   c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip();
   const cx = w / 2, cy = h / 2, R = Math.min(w, h) * rmax;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n*3; i++) {
     const a = rnd() * TAU, d = Math.sqrt(rnd()) * R, px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d * (h / w), shade = Math.min(4, Math.floor((1 - d / R) * 2.4 + rnd() * 2.2));
-    leaf(c, px, py, rnd.range(...rx) * (w / 256 + .35), rnd.range(...ry) * (w / 256 + .35), rnd() * TAU, pal[shade] || pal[pal.length - 1]);
+    leaf(c, px, py, rnd.range(...rx) * (w / 256 + .35)*.63, rnd.range(...ry) * (w / 256 + .35)*.56, rnd() * TAU, pal[shade] || pal[pal.length - 1]);
   }
-  if (dots) for (let i = 0; i < dots.n; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * R * .85; c.fillStyle = rnd.pick(dots.cols); c.beginPath(); c.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * (h / w), rnd.range(2.2, 4.2) * (w / 128 + .3), 0, TAU); c.fill(); }
+  if (dots) for (let i = 0; i < dots.n; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * R * .85; c.fillStyle = rnd.pick(dots.cols); c.beginPath(); c.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * (h / w), rnd.range(1.2, 2.4) * (w / 128 + .3), 0, TAU); c.fill(); }
   c.restore();
 }
-function frondTex(c, x, y, w, h, rnd, base = '#2c6a24', tip = '#6cb53c') {
+function frondTex(c, x, y, w, h, rnd, base = '#48602d', tip = '#a8bb5e') {
   c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip();
   const mid = w / 2, N = 46;
   for (let k = 0; k < N; k++) {
     const t = k / (N - 1), yy = h - 6 - t * (h - 14), len = (w / 2 - 2) * Math.sin(Math.PI * Math.min(1, t * .88 + .08)) ** .8 * (t > .93 ? .5 : 1);
     const g = c.createLinearGradient(0, yy, 0, yy - 18); g.addColorStop(0, base); g.addColorStop(1, tip); c.fillStyle = g;
-    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(mid, yy); c.lineTo(mid + s * len, yy - len * .55 - rnd() * 3); c.lineTo(mid + s * len * .96, yy - len * .55 + 3); c.lineTo(mid, yy + 4); c.closePath(); c.fill(); }
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(mid, yy); c.lineTo(mid + s * len, yy - len * .55 - rnd() * 3); c.lineTo(mid + s * len * .96, yy - len * .55 + 3); c.lineTo(mid, yy + 3.1); c.closePath(); c.fill(); }
   }
   c.strokeStyle = '#6a8a2a'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(mid, h); c.lineTo(mid, 4); c.stroke();
   c.restore();
@@ -66,7 +68,7 @@ export function buildVegetationAtlas(renderer) {
   const pack = (name, w, h, fn) => { if (x + w > S) { x = 0; y += rowH; rowH = 0; } fn(c, x, y, w, h); rects[name] = [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S]; x += w; rowH = Math.max(rowH, h); };
   pack('leafA', 256, 256, (c, X, Y, w, h) => cluster(c, X, Y, w, h, rnd, greens, {n: 120, rx: [11, 18], ry: [4.5, 7.5]}));
   pack('leafB', 256, 256, (c, X, Y, w, h) => cluster(c, X, Y, w, h, rnd, ['#163d1a', '#21501f', '#2f6a28', '#3f8434', '#5a9a3c'], {n: 110, rx: [12, 19], ry: [5, 8.5]}));
-  pack('leafFlower', 256, 256, (c, X, Y, w, h) => cluster(c, X, Y, w, h, rnd, ['#2a6a24', '#3a8a2c', '#56a63a', '#6cb844', '#86c850'], {n: 100, rx: [10, 16], ry: [4, 6.5], dots: {n: 38, cols: ['#d8452e', '#e8603a', '#cc3a2a', '#e87a46']}}));
+  pack('leafFlower', 256, 256, (c, X, Y, w, h) => cluster(c, X, Y, w, h, rnd, ['#2a6a24', '#3a8a2c', '#56a63a', '#6cb844', '#86c850'], {n: 100, rx: [10, 16], ry: [4, 6.5], dots: {n: 21, cols: ['#d8452e', '#e8603a', '#cc3a2a', '#e87a46']}}));
   pack('leafYellow', 256, 256, (c, X, Y, w, h) => cluster(c, X, Y, w, h, rnd, ['#2a6a24', '#3a8a2c', '#56a63a', '#6cb844', '#86c850'], {n: 100, rx: [10, 16], ry: [4, 6.5], dots: {n: 38, cols: ['#f0cc3a', '#f6dd5a', '#e8b02a']}}));
   pack('pine', 256, 128, (c, X, Y, w, h) => pineTex(c, X, Y, w, h, rnd));
   pack('banana', 128, 256, (c, X, Y, w, h) => bananaTex(c, X, Y, w, h, rnd));

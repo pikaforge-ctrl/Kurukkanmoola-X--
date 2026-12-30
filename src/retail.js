@@ -155,12 +155,13 @@ export function retail({travel,saveId,hour=()=>12,say=()=>{},status=()=>({agent:
   goods.forEach(([n],i)=>{if(bag[n]){
    const card=document.createElement('div');card.textContent=icons[i]+'\n'+n+' × '+bag[n];grid.append(card)
   }})
+  for(const [n,count] of Object.entries(bag))if(count&&!goods.some(([key])=>key===n)){const card=document.createElement('div');card.textContent=n+' × '+count;grid.append(card)}
   if(!grid.childElementCount)grid.textContent='Your bag is empty.'
  }
  function voice(){close(d.id);document.querySelector('#micMenu').click()}
  function talk(){
   const j=order%goods.length,line='I need '+goods[j][0]+'. Which aisle?'
-  page('Customer • '+line)
+  buyer.visual?.speak?.(3);page('Customer • '+line)
   if(window.speechSynthesis)btn('Hear customer',()=>speechSynthesis.speak(new SpeechSynthesisUtterance(line)))
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
   function answer(i){if(i===Math.floor(j/4)){order++;page('Thank you!')}else page('Please try again')}
@@ -168,7 +169,7 @@ export function retail({travel,saveId,hour=()=>12,say=()=>{},status=()=>({agent:
   names.forEach((n,i)=>btn(n,()=>answer(i)));btn('Player voice chat',voice)
  }
  function counter(){
-  say('counter')
+  clerk.visual?.speak?.(3);say('counter')
   page('Checkout',shift?'· '+shift+' · '+Math.floor(hours*60)+' min':'· ₹50 per game hour')
   cart.forEach((q,i)=>{if(q)d.append(document.createElement('br'),goods[i][0]+' × '+q+'   ₹'+q*goods[i][1])})
   if(total(cart)){
@@ -296,7 +297,7 @@ export function retail({travel,saveId,hour=()=>12,say=()=>{},status=()=>({agent:
   if(!home)return
   if(shift)bank('stop',{store});p.copy(home);home=null;room.visible=false;world.interiors.state.active=false;camera(false);shift='';cart.fill(0);serial++
  }
- return {visits:places.visits,directory:places.directory,office,inventory,exit,get active(){return !!home},get role(){return shift||(status().agent?'Real estate agent':'')},
+ return {receive(names){for(const n of names)bag[n]=(bag[n]||0)+1;save()},visits:places.visits,directory:places.directory,office,inventory,exit,get active(){return !!home},get role(){return shift||(status().agent?'Real estate agent':'')},
   navigate(){if(doors.length){route(doors[0]);toast('Market & Estates marked on map')}},
   blocked(x,z){
    if(places.active)return places.blocked(x,z)

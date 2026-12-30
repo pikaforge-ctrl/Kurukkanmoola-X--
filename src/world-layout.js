@@ -60,6 +60,9 @@ const knots=[[-5000,3300,720,1400],[-4400,3500,615,1600],[-3900,2500,450,1450],[
 function landBase(x,z){let h=85;const south=smooth(600,3450,-z),east=smooth(1400,4200,x);h=mix(h,15,Math.max(south*.75,east*smooth(200,1800,-z)));
  for(const [cx,cz,peak,r] of knots){const d=Math.hypot((x-cx)/r,(z-cz)/r);h=Math.max(h,85+(peak-85)*Math.exp(-d*d*1.7));}
  const outskirts=smooth(950,2400,Math.hypot(x,z));const noise=Math.sin(x*.007)*Math.cos(z*.005)*6+Math.sin(x*.019+z*.009)*2.2;h+=noise*outskirts;
+ // Folded spurs above the estate. Fade into existing road and river grading.
+ const upland=smooth(145,430,h)*smooth(1100,1950,z);
+ h+=upland*(24*Math.sin(.006*x+.002*z+Math.sin(z*.006))+12*Math.cos(.009*z-.004*x)+4*Math.sin(.018*x+.022*z));
  const w=waterInfo(x,z);if(w.distance<480){const bank=h+(Math.max(h,w.level+9)-h)*(1-smooth(160,480,w.distance));if(w.distance<0)h=w.level-Math.min(7,Math.max(.11*-w.distance,7*smooth(0,40,-w.distance)));else{const old=mix(w.level,bank,smooth(0,150,w.distance));h=Math.max(old,Math.min(w.level+.11*w.distance,w.level+1.8));}}
  for(const i of islands){const q=Math.hypot((x-i.x)/i.rx,(z-i.z)/i.rz);if(q<1.2)h=Math.max(h,8+12*Math.pow(Math.max(0,1-q*q/1.44),1.2));}
  // A real bedrock waterfall lip, not a floating tower.

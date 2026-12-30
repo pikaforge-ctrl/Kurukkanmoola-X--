@@ -109,10 +109,11 @@ export function createDialogue(inline=false){
     current=null;
     clearTimeout(old.timer);
     old.audio.pause();
+    old.speaker?.speak?.(0);
     render();
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
-  return function say(event,priority=2){
+  return function say(event,priority=2,speaker=null){
     const pool=cues[event];
     if(!pool||document.hidden)return;
     if(current&&(current.priority>priority||priority===0||current.event===event))return;
@@ -120,7 +121,8 @@ export function createDialogue(inline=false){
     const index=next.get(event)||0;
     next.set(event,(index+1)%pool.length);
     const id=pool[index], audio=new Audio(new URL('../assets/voices/'+id+'.mp3',import.meta.url));
-    const line=current={audio,id,event,priority};
+    speaker?.speak?.(3,audio);
+    const line=current={audio,id,event,priority,speaker};
     const finish=()=>{if(current===line)stop()};
     audio.onended=finish;
     const fallback=()=>{

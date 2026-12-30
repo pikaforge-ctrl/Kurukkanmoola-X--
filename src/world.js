@@ -1,4 +1,7 @@
 import {skin} from './ridge-materials.js'
+import {details,sheets} from './vernacular.js';
+import {finishHills,finishVillage} from './monsoon.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {reserve} from './kmx-layout.js';
 import {createMahadeva} from './mahadeva.js';
 import {buildCity} from './new-city.js';
@@ -47,6 +50,12 @@ export function createWorld(scene,{assets,renderer}={}){
   patchLampChunks();   // night lighting: must be in place before the first material compiles
   const T0=performance.now(),timing={},lap=k=>{timing[k]=Math.round(performance.now()-T0);};
   const staticRoot=new THREE.Group();scene.add(staticRoot);
+  // Static backdrop beyond the playable valley. Keep the three bands independent of cell culling.
+  new GLTFLoader().load(new URL('../assets/ghats.glb',import.meta.url).href,({scene:ridge})=>{
+    ridge.name='Western Ghats';
+    finishHills(ridge);
+    scene.add(ridge);
+  },undefined,err=>console.warn('Mountain backdrop unavailable',err));
   const structures=[],boats=[],npcs=[],parked=[],traffic=[],roadMaterials=[M.road],lamps=[],counts={};
   const collision=new CollisionWorld(32),colliders=collision.all;
   const collider=(x,z,w,d)=>collision.add({x,z,w,d,baseY:terrainHeight(x,z),height:30,kind:'building'});
@@ -62,6 +71,8 @@ export function createWorld(scene,{assets,renderer}={}){
   scene.userData.mahadeva=createMahadeva(scene,collision);
   const roadside=buildRoadside({B,K,graph,roads:roadVis,buildings:bk,collision,M,field,lights});lap('roadside');
   const town=buildTown({B,K,bk,graph,roads:roadVis,roadside,collision,field,assets,W,lights});alignLandmarks(landmarks,town.landmarkRecs);bLights.afterTown(town);K.lights=null;lap('town');
+  let localDetails=null;
+  details(scene,town).then(f=>localDetails=f).catch(e=>console.warn('Joinery unavailable',e));
   const {PLAN,placeNear}=town;
 
   /* ---- legacy landmarks kept as they were ---- */
@@ -213,8 +224,9 @@ export function createWorld(scene,{assets,renderer}={}){
   const asphalt=M.road.clone();for(const f of ['map','normalMap','roughnessMap'])if(asphalt[f]){asphalt[f]=asphalt[f].clone();asphalt[f].repeat.set(1,1);}
   asphalt.vertexColors=true;asphalt.side=THREE.DoubleSide;skin(asphalt,'road');roadMaterials.push(asphalt);
   const padMat=asphalt.clone();padMat.polygonOffset=true;padMat.polygonOffsetFactor=-1;padMat.polygonOffsetUnits=-1;roadMaterials.push(padMat);
-  const shoulderMat=M.soil.clone();shoulderMat.vertexColors=true;shoulderMat.side=THREE.DoubleSide;
+  const shoulderMat=M.soil.clone();shoulderMat.map=sheets.soil;shoulderMat.vertexColors=true;shoulderMat.side=THREE.DoubleSide;
   const markMat=new THREE.MeshStandardMaterial({map:assets.wear,vertexColors:true,alphaTest:.35,roughness:.85,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  finishVillage(M,assets.materials,landscape.terrainMeshes[0].material,asphalt,padMat,town);
   const am=assets.materials,kitMeshes=B.flush(scene,{road:asphalt,roadPad:padMat,shoulder:shoulderMat,mark:markMat,atlas:am.atlas,atlasS:am.atlas,roof:am.roof,sign:am.sign,poster:am.poster,billboard:am.billboard,roadSign:am.roadSign,lamp:am.lamp},{shadowKeys:['atlas','roof']});
   roadside.finishWires();for(const w of roadside.wireMeshes)scene.add(w);lap('flush');
  // Batch static architecture by material and spatial cell; far architecture is culled.
@@ -238,6 +250,7 @@ export function createWorld(scene,{assets,renderer}={}){
   let lastT=0;
   function setNight(v){const k=Math.min(1,v/.35),e=k*k*(3-2*k);am.atlas.emissiveIntensity=e*1.25;am.sign.emissiveIntensity=e*.9;am.billboard.emissiveIntensity=e*.55;}   // lit windows, signs and hoardings glow up as dusk deepens
   function update(t,p,q,metroTime=Date.now()/1000,mobileStreet=false){
+    localDetails?.(p,q);
     // Reduce the far city detail progressively at street level, preserving aerial views.
     const cityWeight=q==='high'?0:Math.max(0,Math.min(1,(550-Math.abs(p.x-2800))/280,(1740-Math.abs(p.z-850))/440,(160-p.y)/40))
     parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q,mobileStreet?.55:1-cityWeight*.29);

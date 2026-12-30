@@ -46,11 +46,11 @@ class PB {
   crown(cx, cy, cz, R, count, rect, base, rnd, {squash = 1, size = 1.25, dark = .74} = {}) {
     for (let k = 0; k < count; k++) {
       const y = 1 - (k + .5) / count * 1.65, rad = Math.sqrt(Math.max(0, 1 - y * y)), a = k * 2.399963 + rnd() * .5, dx = Math.cos(a) * rad, dz = Math.sin(a) * rad, dy = y;
-      const rr = R * (.55 + rnd() * .3), px = cx + dx * rr, py = cy + dy * rr * squash, pz = cz + dz * rr;
+      const rr = R * (.48 + rnd() * .58), px = cx + dx * rr, py = cy + dy * rr * squash, pz = cz + dz * rr;
       let U = [-dz, 0, dx]; const ul = Math.hypot(...U) || 1; U = [U[0] / ul, 0, U[2] / ul];
       const V = [-dy * dx, rad * rad, -dy * dz], vl = Math.hypot(...V) || 1, Vn = [V[0] / vl, V[1] / vl, V[2] / vl];
       const roll = rnd() * TAU, c = Math.cos(roll), s = Math.sin(roll), U2 = [U[0] * c + Vn[0] * s, U[1] * c + Vn[1] * s, U[2] * c + Vn[2] * s], V2 = [-U[0] * s + Vn[0] * c, -U[1] * s + Vn[1] * c, -U[2] * s + Vn[2] * c];
-      const shade = dark + (1 - dark) * (dy * .5 + .5) + (rnd() - .5) * .07, col = [base[0] * shade, base[1] * shade, base[2] * shade], sz = R * size * (.85 + rnd() * .35);
+      const shade = dark + (1 - dark) * (dy * .5 + .5) + (rnd() - .5) * .07, col = [base[0] * shade, base[1] * shade, base[2] * shade], sz = R * size * (.58 + rnd() * .4);
       this.card(px, py, pz, U2, V2, sz, sz, rect, col, [dx * .8, dy * .6 + .25, dz * .8]);
     }
   }
@@ -85,12 +85,12 @@ const SPECIES = {
   coconut: (R, lod, v, rnd) => {
     const pb = new PB(R), H = 11 + v * 1.4, lean = [[1.2, .6], [-1.8, .3], [.4, -1.6]][v % 3], pts = trunkPts(H, lean, [rnd.range(-.5, .5), rnd.range(-.5, .5)], lod ? 2 : 4), top = pts[pts.length - 1];
     pb.tube(pts, t => .27 - .12 * t + (t < .08 ? .08 * (1 - t / .08) : 0), lod ? 3 : 6, R.barkPalm, t => [.78 + .15 * t, .74 + .14 * t, .66 + .12 * t]);
-    const n = lod ? 6 : 14;
+    const n = lod ? 9 : 21;
     for (let i = 0; i < n; i++) {
       const az = i / n * TAU + rnd.range(-.12, .12), up = i < n * .35, pitch0 = up ? rnd.range(.95, 1.25) : rnd.range(.2, .7), len = rnd.range(4.8, 6.0) * (up ? .85 : 1), old = !up && rnd() < .25;
-      frond(pb, top, az, pitch0, up ? 1.0 : rnd.range(1.4, 2.0), len, rnd.range(1.9, 2.3), R.frond, old ? [.45, .52, .18] : [.2, .46, .15], lod ? 2 : 4);
+      frond(pb, top, az, pitch0, up ? 1.0 : rnd.range(1.4, 2.0), len, rnd.range(1.12, 1.53), R.frond, old ? [.45, .52, .18] : [.55, .72, .38], lod ? 3 : 7);
     }
-    if (!lod) for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; pb.blob(top[0] + Math.cos(a) * .3, top[1] - .35, top[2] + Math.sin(a) * .3, .17, .21, .17, R.solid, [.42, .5, .2]); }
+    if (!lod) for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; pb.blob(top[0] + Math.cos(a) * .3, top[1] - .35, top[2] + Math.sin(a) * .3, .17, .21, .17, R.solid, [.085, .105, .026]); }
     return pb.geometry();
   },
   areca: (R, lod, v, rnd) => {
@@ -107,14 +107,14 @@ const SPECIES = {
     const pb = new PB(R), H = 1.7 + v * .5, lean = [rnd.range(-.15, .15), rnd.range(-.15, .15)];
     pb.tube(curve(lod ? 1 : 3, t => [lean[0] * t, H * t, lean[1] * t]), t => .17 - .06 * t, lod ? 4 : 6, R.barkGrey, [.5, .58, .34]);
     const n = lod ? 4 : 9, top = [lean[0], H * .96, lean[1]];
-    for (let i = 0; i < n; i++) { const az = i * 2.4 + rnd() * .4, a = i / n, len = rnd.range(2.7, 3.5); frond(pb, top, az, .95 - a * .5, 1.6 + a * .6, len, len * .42, R.banana, [.4 + rnd() * .08, .72, .34], lod ? 2 : 5, .6); }
+    for (let i = 0; i < n; i++) { const az = i * 2.4 + rnd() * .4, a = i / n, len = rnd.range(2.7, 3.5); frond(pb, top, az, .95 - a * .5, 1.6 + a * .6, len, len * .42, R.banana, [.47 + rnd() * .08, .57, .3], lod ? 2 : 5, .6); }
     if (!lod && v) { pb.blob(top[0] + .35, H - .25, top[2], .12, .26, .12, R.solid, [.45, .12, .35], 5); for (let k = 0; k < 4; k++) pb.blob(top[0] + .55, H - .55 - k * .08, top[2] + (k - 1.5) * .1, .06, .22, .06, R.solid, [.5, .66, .22], 4); }
     return pb.geometry();
   },
-  mango: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 3.2, trunkR: .46, crownR: 5.4 + v * .6, crownY: 7.3, cards: 22, rect: R.leafB, col: [.2 + v * .03, .44, .18], bark: R.barkBrown, squash: .8}),
+  mango: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 3.2, trunkR: .46, crownR: 5.4 + v * .6, crownY: 7.3, cards: 27, rect: R.leafB, col: [.44 + v * .03, .55, .29], bark: R.barkBrown, squash: .8}),
   jackfruit: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 3.8, trunkR: .38, crownR: 4.6, crownY: 7.0, cards: 18, rect: R.leafB, col: [.16, .4, .16], bark: R.barkBrown, squash: 1, fruit: true}),
   rubber: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 8, trunkR: .17, crownR: 2.7, crownY: 9.6, cards: 11, rect: R.leafA, col: [.34, .6, .22], bark: R.barkGrey, squash: 1.1, lean: [.4, .2], noBranch: true}),
-  flameTree: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 3.4, trunkR: .38, crownR: 6.8, crownY: 8.2, cards: 18, rect: R.leafFlower, col: [.62, .85, .5], bark: R.barkBrown, squash: .5, size: 1.05}),
+  flameTree: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 3.4, trunkR: .38, crownR: 6.8, crownY: 8.2, cards: 23, rect: R.leafFlower, col: [.57, .57, .42], bark: R.barkBrown, squash: .5, size: 1.05}),
   banyan: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 4.2, trunkR: 1.1, crownR: 10.5, crownY: 11.5, cards: 30, rect: R.leafB, col: [.2, .44, .18], bark: R.barkGrey, squash: .62, roots: true}),
   wildA: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 11, trunkR: .5, crownR: 6.4, crownY: 14.5, cards: 20, rect: R.leafB, col: [.15 + v * .02, .34, .14], bark: R.barkBrown, squash: .85, buttress: true}),
   wildB: (R, lod, v, rnd) => crownTree(R, lod, rnd, {trunkH: 12.5, trunkR: .3, crownR: 3.6, crownY: 16, cards: 14, rect: R.leafA, col: [.26, .44, .18], bark: R.barkGrey, squash: 1.45}),
@@ -133,7 +133,7 @@ const SPECIES = {
       for (let k = 0, m = lod ? 2 : 4; k < m; k++) { const p = pts[Math.min(pts.length - 1, Math.floor((.6 + k * .1) * pts.length))]; pb.crown(p[0], p[1], p[2], 1.4, 2, R.bamboo, [.5, .75, .3], rnd, {size: 1.4}); } }
     return pb.geometry();
   },
-  bush: (R, lod, v, rnd) => { const pb = new PB(R), rect = [R.bush, R.bushRed, R.bushPink, R.bushYellow][v % 4]; pb.crown(0, .62, 0, .78, lod ? 3 : 8, rect, [.9, 1, .85], rnd, {size: 1.5, dark: .7}); return pb.geometry(); },
+  bush: (R, lod, v, rnd) => { const pb = new PB(R), rect = [R.bush, R.bushRed, R.bushPink, R.bushYellow][v % 4]; pb.crown(0, .62, 0, .78, lod ? 5 : 14, rect, [.7, .78, .66], rnd, {size: 1.5, dark: .7}); return pb.geometry(); },
   shrub: (R, lod, v, rnd) => { const pb = new PB(R); pb.crown(0, .9, 0, 1.15, lod ? 4 : 8, R.leafB, [.3, .52, .25], rnd, {size: 1.5, dark: .7}); return pb.geometry(); },
   grass: (R, lod) => { const pb = new PB(R); for (let k = 0, n = lod ? 2 : 3; k < n; k++) { const a = k / n * Math.PI; pb.card(0, .4, 0, [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], 1.2, .8, R.grass, [.75, .9, .6], [0, 1, 0]); } return pb.geometry(); },
   reed: (R, lod) => { const pb = new PB(R); for (let k = 0, n = lod ? 2 : 3; k < n; k++) { const a = k / n * Math.PI + .3; pb.card(0, .85, 0, [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], 1.4, 1.7, R.reed, [.8, .9, .65], [0, 1, 0]); } return pb.geometry(); },
@@ -168,15 +168,23 @@ export class Vegetation {
     this.scene = scene; this.root = new THREE.Group(); this.root.name = 'vegetation'; scene.add(this.root);
     this.rects = assets.veg.rects; this.time = windUniform || {value: 0};
     const m = new THREE.MeshStandardMaterial({map: assets.veg.map, vertexColors: true, alphaTest: .42, roughness: .92, metalness: 0, side: THREE.DoubleSide, emissive: new THREE.Color('#3b5226'), emissiveIntensity: .1});
+    m.envMapIntensity=.44;
     m.onBeforeCompile = sh => {
       sh.uniforms.uWind = this.time; sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
  vec4 wp = instanceMatrix * vec4(position, 1.0);
  float sway = pow(max(position.y, 0.0) * 0.085, 1.6);
- transformed.x += sin(uWind * 1.5 + wp.x * .17 + wp.z * .11) * sway * .55 + sin(uWind * 3.1 + wp.z * .4) * sway * .12;
- transformed.z += cos(uWind * 1.2 + wp.x * .13 + wp.z * .19) * sway * .4;
+ transformed.x += sin(uWind * 1.5 + wp.x * .17 + wp.z * .11) * sway * .26 + sin(uWind * 3.1 + wp.z * .4) * sway * .12;
+ transformed.z += cos(uWind * 1.2 + wp.x * .13 + wp.z * .19) * sway * .23;
 #endif`);
+    };
+    const wind=m.onBeforeCompile;
+    m.onBeforeCompile=sh=>{
+      wind(sh);
+      sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        float chlorophyll=smoothstep(.002,.034,diffuseColor.g-diffuseColor.r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,pow(diffuseColor.rgb,vec3(.81,.91,.83))*vec3(1.14,.88,.86),chlorophyll);`);
     };
     m.customProgramCacheKey = () => 'kx-veg-wind';
     this.mats = {rock: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .96, metalness: 0, flatShading: true})};
@@ -184,6 +192,7 @@ export class Vegetation {
   }
   geometry(name, v, lod) { const key = name + v + ':' + lod; let g = this.geo.get(key); if (!g) { g = SPECIES[name](this.rects, lod, v, mulberry32(name.length * 131 + v * 17 + lod)); this.geo.set(key, g); } return g; }
   add(name, x, y, z, {rot = 0, scale = 1, sy = scale, variant = 0, tint = null} = {}) {
+    if(name==='grass'){scale*=.93;sy*=.47;tint=[.33,.36,.22];}
     const info = SPECIES_INFO[name]; if (!info) throw new Error('species ' + name);
     const v = variant % info.variants, ci = Math.floor(x / info.cell), cj = Math.floor(z / info.cell), key = name + ':' + v + ':' + ci + ':' + cj;
     let g = this.groups.get(key); if (!g) this.groups.set(key, g = {name, v, info, list: [], cx: (ci + .5) * info.cell, cz: (cj + .5) * info.cell, meshes: null});

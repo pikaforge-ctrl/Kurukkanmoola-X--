@@ -1,4 +1,9 @@
-export function setupVoice(identity){
+export function setupVoice(identity,animate=()=>{}){
+ const amplitude=pcm=>{
+  let sum=0;
+  for(let i=0;i<pcm.length;i+=4)sum+=pcm[i]*pcm[i];
+  return Math.min(1,Math.max(0,(Math.sqrt(sum*4/pcm.length)-190)/2650));
+ };
  const button=document.querySelector('#micMenu')
  const panel=document.createElement('dialog')
  panel.innerHTML=`<button class="close" aria-label="Close">×</button><small>MULTIPLAYER</small><h2>Voice chat</h2>
@@ -70,6 +75,7 @@ export function setupVoice(identity){
      ctx.createMediaStreamSource(stream).connect(node).connect(ctx.destination)
      node.port.onmessage=({data})=>{
        if(s.live&&session===s){
+         animate(null,amplitude(data))
          s.audio.push(btoa(String.fromCharCode(...new Uint8Array(data.buffer))))
          if(s.audio.length>3)s.audio.shift()
        }
@@ -92,7 +98,7 @@ export function setupVoice(identity){
          source.buffer=buffer
          source.connect(ctx.destination)
          const at=Math.max(ctx.currentTime+.015,s.ends.get(frame.id)||0)
-         if(at<ctx.currentTime+.35){source.start(at);s.ends.set(frame.id,at+buffer.duration)}
+         if(at<ctx.currentTime+.35){source.start(at);const level=amplitude(pcm);setTimeout(()=>{if(session===s)animate(frame.id,level)},1000*(at-ctx.currentTime));s.ends.set(frame.id,at+buffer.duration)}
        }
        await new Promise(resolve=>setTimeout(resolve,Math.max(0,75-performance.now()+start)))
      }

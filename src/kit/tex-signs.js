@@ -67,8 +67,8 @@ function paintSign(c, [id, en, ml, style, bg, fg, ac], x, y, w, h) {
   if (style === 'cross') { c.fillStyle = ac; c.fillRect(22, 40, 48, 16); c.fillRect(38, 24, 16, 48); cx = 80 + (w - 80) / 2; tw = w - 100; }
   if (style === 'plain') { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.restore(); return; }
   const two = ml && ml.length > 0;
-  fit(c, en, cx, two ? h * .40 : h * .52, tw, two ? 50 : 58, {color: fg, stroke: style === 'band' && bg.length === 7 && (fg === '#ffffff') ? 'rgba(0,0,0,.35)' : null});
-  if (two) fit(c, ml, cx, h * .76, tw, 36, {font: ML, weight: 800, color: style === 'dark' ? ac : (fg === '#ffffff' ? ac : fg)});
+  fit(c, en, cx, two ? h * .69 : h * .52, tw, two ? 33 : 58, {color: fg, stroke: style === 'band' && bg.length === 7 && (fg === '#ffffff') ? 'rgba(0,0,0,.35)' : null});
+  if (two) fit(c, ml, cx, h * .31, tw, 48, {font: ML, weight: 800, color: fg});
   c.restore();
 }
 

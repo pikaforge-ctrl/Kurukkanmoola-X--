@@ -21,6 +21,16 @@ export function populateVegetation(ctx) {
   const small = (name, x, z, {scale = R.range(.8, 1.3), variant = R.int(0, 3)} = {}) => { if(ctx.exclude?.(x,z)||field.clearance(x,z)<2.5)return; veg.add(name, x, th(x, z) - .05, z, {rot: R() * TAU, scale, sy: scale * R.range(.85, 1.2), variant}); bump(name); };
   const tint = () => { const t = R.range(.85, 1.1); return [t, t * R.range(.95, 1.05), t * R.range(.9, 1.05)]; };
 
+  // Slender rows of areca along the side boundaries, well away from gates.
+  for(const g of town.gardenSpots){
+    if(Math.sin(g.x*.09-g.z*.16)<.22)continue;
+    const dx=(g.hw-1.1)*(g.z>0?1:-1);
+    for(let dz=g.zb+1.8;dz<g.zf-1.8;dz+=2.65){
+      const x=g.x+dx*Math.cos(g.rot)+dz*Math.sin(g.rot);
+      const z=g.z-dx*Math.sin(g.rot)+dz*Math.cos(g.rot);
+      if(free(x,z,1,2.8)&&!W.isWater(x,z))addTree('areca',x,z,{scale:.76+.22*R()});
+    }
+  }
   /* ---- A. compound gardens ---- */
   for (const g of town.gardenSpots) {
     const P = (lx, lz) => [g.x + lx * Math.cos(g.rot) + lz * Math.sin(g.rot), g.z - lx * Math.sin(g.rot) + lz * Math.cos(g.rot)];
@@ -29,8 +39,8 @@ export function populateVegetation(ctx) {
     for (let x = -g.hw + 1.6; x < g.hw - 1; x += R.range(2.2, 3.6)) if (R() < .6) { const [px, pz] = P(x, houseFront + .9); if (free(px, pz, .5, .4)) small('bush', px, pz, {variant: R.int(1, 3), scale: R.range(.55, .85)}); }
     for (let k = R.int(1, 3); k > 0; k--) { const [px, pz] = P(R.range(-g.hw + 1.8, g.hw - 1.8), R.range(g.zb + 2.2, houseBack - 1.5)); if (free(px, pz, 2.2, 1)) addTree('coconut', px, pz); }
     if (R() < .45) { const [px, pz] = P(R.range(-g.hw + 3, g.hw - 3), R.range(g.zb + 3, houseBack - 2.5)); if (free(px, pz, 3.2, 1)) addTree(R() < .5 ? 'mango' : 'jackfruit', px, pz); }
-    if (R() < .5) { const [px, pz] = P(R.range(-g.hw + 2, g.hw - 2), R.range(g.zb + 2, houseBack - 1.5)); if (free(px, pz, 1.2, 1)) addTree('areca', px, pz, {scale: R.range(.8, 1.1)}); }
-    for (let k = R.int(0, 2); k > 0; k--) { const [cx, cz] = P(R.range(-g.hw + 1.5, g.hw - 1.5), R.range(g.zb + 1.5, houseBack - 1.2)); if (!free(cx, cz, 1.2, .8)) continue; for (let i = 0; i < R.int(2, 3); i++) { const a = R() * TAU, d = R.range(.3, 1.1); small('banana', cx + Math.cos(a) * d, cz + Math.sin(a) * d, {scale: R.range(.8, 1.2), variant: R.int(0, 1)}); } }
+    if (R() < .87) { const [px, pz] = P(R.range(-g.hw + 2, g.hw - 2), R.range(g.zb + 2, houseBack - 1.5)); if (free(px, pz, 1.2, 1)) addTree('areca', px, pz, {scale: R.range(.8, 1.1)}); }
+    for (let k = R.int(1, 3); k > 0; k--) { const [cx, cz] = P(R.range(-g.hw + 1.5, g.hw - 1.5), R.range(g.zb + 1.5, houseBack - 1.2)); if (!free(cx, cz, 1.2, .8)) continue; for (let i = 0; i < R.int(2, 3); i++) { const a = R() * TAU, d = R.range(.3, 1.1); small('banana', cx + Math.cos(a) * d, cz + Math.sin(a) * d, {scale: R.range(.8, 1.2), variant: R.int(0, 1)}); } }
     for (let k = 0; k < 6; k++) { const [px, pz] = P(R.range(-g.hw + .8, g.hw - .8), R.range(g.zb + .8, frontZ)); if (free(px, pz, .6, .4)) small('grass', px, pz); }
   }
 
@@ -62,7 +72,7 @@ export function populateVegetation(ctx) {
   /* ---- C2. ground cover: tufts, ferns and low bushes scattered over open lawns so bare ground never reads as a flat carpet ---- */
   for (let z = -1500; z < 1500; z += 5.5) for (let x = -1950; x < 1950; x += 5.5) {
     const px = x + R.range(0, 5.5), pz = z + R.range(0, 5.5); if ((px / 1850) ** 2 + (pz / 1400) ** 2 > 1 || W.forestZone(px, pz)) continue;
-    if (R() > {core: .08, mid: .26, outer: .3, rural: .24}[zoneAt(px, pz)] || field.clearance(px, pz) < 2.2 || W.waterInfo(px, pz).distance < 3 || collision.circleHits(px, pz, .7)) continue;
+    if (R() > {core: .135, mid: .32, outer: .37, rural: .24}[zoneAt(px, pz)] || field.clearance(px, pz) < 2.2 || W.waterInfo(px, pz).distance < 3 || collision.circleHits(px, pz, .7)) continue;
     const r = R(); small(r < .6 ? 'grass' : r < .8 ? 'fern' : 'bush', px, pz, {scale: R.range(.8, 1.5), variant: R.int(0, 3)});
   }
   for (const ed of roads.edgeData) {   // grass tufts and ferns along road verges soften the clean mesh border
@@ -138,6 +148,35 @@ export function populateVegetation(ctx) {
     const P = (lx, lz) => [rec.x + lx * Math.cos(rec.rot) + lz * Math.sin(rec.rot), rec.z - lx * Math.sin(rec.rot) + lz * Math.cos(rec.rot)];
     const [bx, bz] = P(-rec.hw * .55, -rec.hd * .35); addTree('banyan', bx, bz, {scale: R.range(.8, 1.1)});
     for (let k = 0; k < 6; k++) { const [x, z] = P(R.range(-rec.hw, rec.hw), R.range(-rec.hd, rec.hd) - 2); if (free(x, z, 2, 1) && (Math.abs(x - rec.x) > 4 || Math.abs(z - rec.z) > 4)) addTree('coconut', x, z); }
+  }
+  // Thickets on unused land. Keep unbroken sight lines along the roads.
+  for(let i=0;i<1800;i++){
+    const x=R.range(-980,980),z=R.range(-850,850);
+    if(!free(x,z,3.4,6)||W.isWater(x,z)||ctx.exclude?.(x,z)||town.placed.some(b=>Math.abs(b.x-x)<b.hw+4&&Math.abs(b.z-z)<b.hd+4))continue;
+    const type=R.pick(['mango','jackfruit','coconut','coconut','areca']);
+    addTree(type,x,z,{scale:R.range(.8,1.12)});
+    for(let k=0;k<14;k++){
+      const a=R()*TAU,r=R.range(.9,4.8);
+      const px=x+r*Math.cos(a),pz=z+r*Math.sin(a);
+      if(!free(px,pz,.85,3.6)||W.isWater(px,pz))continue;
+      small(k<2?'banana':k<6?'shrub':k<9?'fern':'grass',px,pz,{scale:R.range(.6,1.25)});
+    }
+  }
+  // Small groups of foliage at the edges of private plots, outside the approach.
+  for(const p of town.placed){
+    if(Math.hypot(p.x,p.z)>1160||!['traditionalHouse','villa','hut'].includes(p.type))continue;
+    const c=Math.cos(p.rot),s=Math.sin(p.rot);
+    for(const side of [-1,1]){
+      const u=side*(p.hw-.82),v=p.hd+1.45;
+      const ax=p.x+u*c+v*s,az=p.z-u*s+v*c;
+      if(free(ax,az,.72,3)&&!W.isWater(ax,az)){
+        small(R()<.45?'banana':'bush',ax,az,{scale:R.range(.64,.99),variant:R.int(0,3)});
+        for(let j=0;j<8;j++){
+          const x=ax+R.range(-1.25,1.25),z=az+R.range(-1.25,1.25);
+          if(free(x,z,.28,2.3)&&!W.isWater(x,z))small(j%3?'grass':'fern',x,z,{scale:R.range(.64,1.1)});
+        }
+      }
+    }
   }
   return stats;
 }
