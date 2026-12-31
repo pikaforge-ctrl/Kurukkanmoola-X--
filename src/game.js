@@ -910,6 +910,11 @@ function metroInteract(){
  else if(ctx.type==='needTicket')toast('Buy a ticket at the concourse counter.');
  return true;
 }
+function canExitPlane(){
+ const ground=Math.max(terrainHeight(startupPlane.position.x,startupPlane.position.z),isWater(startupPlane.position.x,startupPlane.position.z)?waterLevelAt(startupPlane.position.x,startupPlane.position.z):0)+1.0;
+ return startupPlane.position.y<=ground+2.5 && planeSpeed<=5.5
+}
+function stoppedForExit(speed){return Math.abs(speed)<=1.2}
 function enterExit(){
  if(cabin.riding){cabin.key('KeyE',elapsed);return}
  if(depot?.active())return;
@@ -921,8 +926,7 @@ function enterExit(){
  if(interiors.active){const q=player.position;if(interiors.nearCounter(q)){openTeaMenu();return;}if(interiors.nearDoor(q)){exitTeaShop();return;}toast('Walk to the counter to order tea, or to the door to leave.');return;}
  {const ts=teaShopNearby();if(ts){if(time<5||time>=22){toast("Chaya kada closed · Open 5 AM to 10 PM");return;}enterTeaShop(ts);return;}}
  if(drivingPlane){
-   const ground=Math.max(terrainHeight(startupPlane.position.x,startupPlane.position.z),isWater(startupPlane.position.x,startupPlane.position.z)?waterLevelAt(startupPlane.position.x,startupPlane.position.z):0)+1.0;
-   if(startupPlane.position.y>ground+2.5||planeSpeed>5.5){toast('Land the plane and slow down before exiting.');return;}
+   if(!canExitPlane()){toast('Land the plane and slow down before exiting.');return;}
    const a=startupPlane.rotation.y,ox=3.2,x=startupPlane.position.x+Math.cos(a)*ox,z=startupPlane.position.z-Math.sin(a)*ox;
    if(blocked(x,z,.45)){toast('No clear place to exit the plane.');return;}
    player.position.set(x,terrainHeight(x,z)+.18,z); player.rotation.y=a; player.visible=true;
@@ -932,7 +936,7 @@ function enterExit(){
  if(driving){
  const parkingArea=world.parking.area(driving.mesh.position.x,driving.mesh.position.z);
  if(parkingArea&&parkingArea.u>=0&&parkingArea.v>0){toast('Gold bays are reserved for KMMR. Use a teal bay.');return;}
- if(Math.abs(driving.speed)>1.2){toast('Brake to a stop before getting out.');return;}const v=driving;let exit=null;for(const side of [1,-1])for(const back of [0,v.length*.65,-v.length*.65]){const ox=side*(v.spec.width/2+.85),a=v.mesh.rotation.y,x=v.mesh.position.x+Math.cos(a)*ox+Math.sin(a)*back,z=v.mesh.position.z-Math.sin(a)*ox+Math.cos(a)*back;if(!blocked(x,z,.32,v)){exit={x,z};break;}}if(!exit){toast('No clear exit here. Move the vehicle a little.');return;}cabin.reset();if(v.machine){v.pilot.visible=false;v.animate(0,{active:false});pf.resetReplay()}if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}player.position.set(exit.x,driveHeight(exit.x,exit.z),exit.z);player.rotation.y=v.mesh.rotation.y;player.visible=true;act('Exit',.5);v.speed=0;driving=null;firstPerson=false;camDistance=6.5;
+ if(!stoppedForExit(driving.speed)){toast('Brake to a stop before getting out.');return;}const v=driving;let exit=null;for(const side of [1,-1])for(const back of [0,v.length*.65,-v.length*.65]){const ox=side*(v.spec.width/2+.85),a=v.mesh.rotation.y,x=v.mesh.position.x+Math.cos(a)*ox+Math.sin(a)*back,z=v.mesh.position.z-Math.sin(a)*ox+Math.cos(a)*back;if(!blocked(x,z,.32,v)){exit={x,z};break;}}if(!exit){toast('No clear exit here. Move the vehicle a little.');return;}cabin.reset();if(v.machine){v.pilot.visible=false;v.animate(0,{active:false});pf.resetReplay()}if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}player.position.set(exit.x,driveHeight(exit.x,exit.z),exit.z);player.rotation.y=v.mesh.rotation.y;player.visible=true;act('Exit',.5);v.speed=0;driving=null;firstPerson=false;camDistance=6.5;
  gameSfx.door(v.kind);const parkedAt=world.parking.spot(v);
  toast(parkedAt?'Parked at '+parkedAt.name+' · Entrance B':'Back on foot.');
  }else{
@@ -967,6 +971,10 @@ function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.active!==f
 // Some input methods provide a key value without a physical key code.
 function gameCode(e){
  if(e.code && e.code!=='Unidentified')return e.code
+ if(e.key===' '||e.key==='Spacebar')return 'Space'
+ if(/^[0-9]$/.test(e.key))return 'Digit'+e.key
+ if(['Shift','Control','Alt'].includes(e.key))return e.key+(e.location===2?'Right':'Left')
+ if(e.key===']')return 'BracketRight'
  return /^[a-z]$/i.test(e.key||'')?'Key'+e.key.toUpperCase():e.key
 }
 const mapPanel=$('#mapPanel')
@@ -1491,8 +1499,8 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  const rc=!driving&&!drivingPlane&&!interiors.active?journey.context(player.position):null;
  const railPrompt=rc?({lift:'<kbd>E</kbd> Call lift',ticket:'<kbd>E</kbd> Buy metro ticket',board:'<kbd>E</kbd> Board metro',alight:'<kbd>E</kbd> Exit metro',sit:'<kbd>E</kbd> Sit down',stand:'<kbd>E</kbd> Stand up · To '+(world.railway.stations[journey.state.ticket?.to]?.name||''),aboard:'To '+(world.railway.stations[journey.state.ticket?.to]?.name||'')+' · Walk to a bench to sit',needTicket:'Check ticket and platform'})[rc.type]||'':'';
  const lot=driving&&world.parking.area(p.x,p.z);
- const parkingPrompt=lot?(world.parking.spot(driving)?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Park and exit · '+lot.lot.s.name:'Brake to park'):'Park within a teal bay · Gold bays for KMMR'):'';
- const local=!driving&&!drivingPlane&&depot?.context(player.position);const text=(aquatics.boat?'E · Leave boat':!driving&&!drivingPlane&&aquatics.boardable(player.position)?'E · Board boat':'')||(!driving&&!drivingPlane&&newCity.prompt(player.position))||(local&&("F · "+local.title))||(!driving&&!drivingPlane&&!walkin.active&&shop.prompt())||parkingPrompt||railPrompt||boardPrompt||teaPrompt||jobText||(drivingPlane?(planeSpeed<5&&startupPlane.position.y<=terrainHeight(startupPlane.position.x,startupPlane.position.z)+2.5?'<kbd>E</kbd> Exit plane · <kbd>W</kbd> Throttle · <kbd>Space</kbd> Climb · <kbd>Ctrl</kbd> Descend':'Land and slow to exit'):driving?(Math.abs(driving.speed)<1.2?'<kbd>E</kbd> Exit vehicle':''):nearPlane?'<kbd>E</kbd> Fly Mugeena':near?(near.ai?.service?near.ai.service+' · on duty':near.ai&&near.ai.active?'<kbd>E</kbd> Steal the '+near.spec.name+' from its driver':'<kbd>E</kbd> Drive '+near.spec.name):npc?'<kbd>F</kbd> Talk to '+npc.name:'');const display=cabin.active?cabin.prompt():[text,(supported(driving)||nearCabin())?'<kbd>Z</kbd> Cabin':''].filter(Boolean).join(' · ')
+ const parkingPrompt=lot?(world.parking.spot(driving)?(stoppedForExit(driving.speed)?'<kbd>E</kbd> Park and exit · '+lot.lot.s.name:'Brake to park'):'Park within a teal bay · Gold bays for KMMR'):'';
+ const local=!driving&&!drivingPlane&&depot?.context(player.position);const text=(aquatics.boat?'E · Leave boat':!driving&&!drivingPlane&&aquatics.boardable(player.position)?'E · Board boat':'')||(!driving&&!drivingPlane&&newCity.prompt(player.position))||(local&&("F · "+local.title))||(!driving&&!drivingPlane&&!walkin.active&&shop.prompt())||parkingPrompt||railPrompt||boardPrompt||teaPrompt||jobText||(drivingPlane?(canExitPlane()?'<kbd>E</kbd> Exit plane · <kbd>W</kbd> Throttle · <kbd>Space</kbd> Climb · <kbd>Ctrl</kbd> Descend':'Land and slow to exit'):driving?(stoppedForExit(driving.speed)?'<kbd>E</kbd> Exit vehicle':''):nearPlane?'<kbd>E</kbd> Fly Mugeena':near?(near.ai?.service?near.ai.service+' · on duty':near.ai&&near.ai.active?'<kbd>E</kbd> Steal the '+near.spec.name+' from its driver':'<kbd>E</kbd> Drive '+near.spec.name):npc?'<kbd>F</kbd> Talk to '+npc.name:'');const display=cabin.active?cabin.prompt():[text,(supported(driving)||nearCabin())?'<kbd>Z</kbd> Cabin':''].filter(Boolean).join(' · ')
  $('#prompt').hidden=!display;const hint=touch?touchHint(display,drivingPlane?'plane':driving||passenger||cabin.riding?'drive':'walk'):display
  if($('#prompt').innerHTML!==hint){
   $('#prompt').innerHTML=hint

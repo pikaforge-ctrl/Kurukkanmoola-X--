@@ -99,9 +99,9 @@ export function finishVillage(M,kit,ground,road,pad,town){
   diffuseColor.rgb=.72*mix(diffuseColor.rgb*vec3(.72,.94,1.07),baked*vec3(1.44,.97,.78),.17);
  `)
  for(const m of [road,pad])project(m,'tarmac',{tarPhoto:sheets.tar},`
-  vec2 q=landPos.xz;
-  vec3 old=texture2D(tarPhoto,q*.345+vec2(.7,.2)).rgb;
-  float repair=smoothstep(.075,.114,texture2D(tarPhoto,q*.021).r);
+  vec2 tarmacUV=landPos.xz;
+  vec3 old=texture2D(tarPhoto,tarmacUV*.345+vec2(.7,.2)).rgb;
+  float repair=smoothstep(.075,.114,texture2D(tarPhoto,tarmacUV*.021).r);
   diffuseColor.rgb=.76*mix(diffuseColor.rgb,old,.64)*mix(vec3(.68,.71,.76),vec3(1.09,1.08,1.05),repair);
  `)
  const atlas=new T.TextureLoader().load(new URL('../assets/biomes.jpg',import.meta.url).href)
