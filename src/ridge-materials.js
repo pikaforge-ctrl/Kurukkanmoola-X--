@@ -44,9 +44,9 @@ export function skin(mat,kind){
  vec3 weights=abs(normalize(cross(dFdx(ridgePos),dFdy(ridgePos))));
  float slope=1.-weights.y;
  weights=pow(weights,vec3(5.));weights/=max(.001,dot(weights,vec3(1.)));
- vec3 q=ridgePos*.093;
- vec4 strata=texture2D(ridgeDetail,q.xz)*weights.y+texture2D(ridgeDetail,q.xy)*weights.z+texture2D(ridgeDetail,q.zy)*weights.x;
- float macroH=texture2D(ridgeDetail,q.xz*.081).r;
+ vec3 ridgeUV=ridgePos*.093;
+ vec4 strata=texture2D(ridgeDetail,ridgeUV.xz)*weights.y+texture2D(ridgeDetail,ridgeUV.xy)*weights.z+texture2D(ridgeDetail,ridgeUV.zy)*weights.x;
+ float macroH=texture2D(ridgeDetail,ridgeUV.xz*.081).r;
  float ridge=smoothstep(175.,310.,ridgePos.y);
  float pools=rainMix*smoothstep(.57,.72,strata.r+.15*(macroH-.5))*(1.-smoothstep(.04,.19,slope));
  ${road?`diffuseColor.rgb*=mix(.74,1.21,strata.g)*mix(1.,.52,pools);
