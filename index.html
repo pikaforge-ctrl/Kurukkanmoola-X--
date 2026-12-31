@@ -17,13 +17,13 @@
 <div id="jobHud" class="glass"><span id="jobRole">Unemployed</span><b id="jobMoney">₹0</b></div>
 <aside id="mission" class="glass"><small>MISSION JOBS</small><h2 id="missionTitle">Choose a contract</h2><p id="missionText">Accept a mission at the Mission Board near the starting area.</p><div id="progress"></div></aside>
 <div id="destination"><span>◇</span><b id="distance"></b></div>
-<div id="mapPanel" class="glass"><div class="map-label"><span>KURUKKANMOOLA DISTRICT</span><b>N <span id="radarNorth" style="display:inline-block">↑</span></b></div><canvas id="minimap" width="320" height="250"></canvas><div class="map-label"><span id="district">Mannam Road</span><span>M ↗</span></div></div>
+<div id="mapPanel" role="button" tabindex="0" aria-label="Open district map (M)" style="cursor:pointer" class="glass"><div class="map-label"><span>KURUKKANMOOLA DISTRICT</span><b>N <span id="radarNorth" style="display:inline-block">↑</span></b></div><canvas id="minimap" width="320" height="250"></canvas><div class="map-label"><span id="district">Mannam Road</span><span>M ↗</span></div></div>
 <div id="damage"></div>
 <div id="vehicleHud" class="glass"><div id="alertState"></div><div id="life">HEALTH <b id="lifeValue">100%</b></div><div id="lifeTrack"><div id="lifeFill"></div></div><div id="energy">STAMINA <b>100%</b></div><div id="bar"><div></div></div><div id="driveInfo"></div><span id="travelMode">ON FOOT</span><strong id="speed">0</strong><small>KM/H</small></div>
 <div id="prompt" class="glass" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="fade"></div>
-<footer id="keys"><span><kbd>W A S D</kbd> Move / Drive</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>E</kbd> Enter / Exit / Steal</span><span><kbd>F</kbd> Talk / Work / Mission Board</span><span><kbd>J</kbd> Punch</span><span><kbd>K</kbd> Kick</span><span><kbd>M</kbd> Map</span><span><kbd>ESC</kbd> Pause</span></footer>
+<footer id="keys"><span><kbd>W A S D</kbd> Move / Drive</span><span><kbd>SHIFT</kbd> Run · <kbd>ALT</kbd> Sprint</span><span><kbd>E</kbd> Enter / Exit / Steal</span><span><kbd>F</kbd> Talk / Work / Mission Board</span><span><kbd>J</kbd> Punch</span><span><kbd>K</kbd> Kick</span><span><kbd>M</kbd> Map</span><span><kbd>ESC</kbd> Pause</span></footer>
 <div id="telemetry"></div>
 <dialog id="gestures"><button class="close" data-close="gestures">×</button><small>TRAVELLER</small><h2>Actions</h2><section></section></dialog><section id="start" class="overlay">
 <nav><span id="population">● Online</span><button id="leaderboardButton">🏆　Leaderboard</button><button id="messageButton">✉　Messages</button></nav>
@@ -36,7 +36,7 @@
 <button id="play" disabled>Enter Kurukkanmoola <span>→</span></button>
 <button id="createLook">Create character</button>
 <div id="loadError" role="alert" hidden></div></div></section>
-<section id="trip" hidden aria-label="Loading Kurukkanmoola X"><div><aside><strong>Game tip</strong><br>Hold Alt to sprint.</aside><label for="meter">Loading <b id="percent">0%</b></label><progress max="100" value="0" id="meter"></progress></div></section>
+<section id="trip" hidden aria-label="Loading Kurukkanmoola X"><div><aside><strong>Game tip</strong><br>Hold Shift to run or Alt to sprint.</aside><label for="meter">Loading <b id="percent">0%</b></label><progress max="100" value="0" id="meter"></progress></div></section>
 <dialog id="railMenu"><button class="close" data-close="railMenu" aria-label="Close">×</button><small>KMMR · ₹5 / km</small><h2 id="railTitle">Station lift</h2><p>Choose your destination.</p><div id="railDestinations"></div><p class="fine">Use E at the centre doors at your destination.</p></dialog>
 <dialog id="teaMenu"><button class="close" data-close="teaMenu" aria-label="Close">×</button><small>CHAYA KADA</small><h2>What will you have?</h2><p class="teaPurse">Your money: <b id="teaMoney">₹0</b></p><div id="teaItems"></div><p class="teaHint">Click an item or press 1–6 · Esc to leave the counter</p></dialog>
 <dialog id="crew" aria-label="Multiplayer"></dialog>
@@ -55,7 +55,7 @@
 <dialog id="references"><button class="close" data-close="references" aria-label="Close">×</button><small>ART DIRECTION</small><h2>Your reference sheets</h2><nav id="referenceTabs"></nav><img id="referenceImage" alt="Selected game design reference"><p class="fine">Reference artwork guides the procedural models. These PNG sheets are not rigged 3D assets.</p></dialog>
 <dialog id="garage"><button class="close" data-close="garage" aria-label="Close">×</button><small>KERALA ON WHEELS</small><h2>Find your next ride</h2><div id="vehicleList"></div><p class="fine">Select a parked vehicle to set your waypoint. Walk near it and press E to drive.</p></dialog>
 <audio id="gameMusic" src="assets/Background music.mp3" preload="none" loop></audio>
-<dialog id="leaderboard"><button class="close" data-close="leaderboard" aria-label="Close">×</button><small>KURUKKANMOOLA X</small><h2>Live Leaderboard</h2><div id="leaderboardList"></div><p class="fine">Players are ranked by distance explored during the current server session.</p></dialog>
+<dialog id="leaderboard"><button class="close" data-close="leaderboard" aria-label="Close">×</button><small>KURUKKANMOOLA X</small><h2>Live Leaderboard</h2><div id="leaderboardList"></div><p class="fine">Online players are ranked by the number of distinct landmarks discovered.</p></dialog>
 <dialog id="messages"><button class="close" data-close="messages" aria-label="Close">×</button><small>PRIVATE MESSAGES</small><h2>Send a message</h2><label>Player <select id="messageTo"><option value="">Select an online player</option></select></label><label>Message <input id="messageText" maxlength="160" placeholder="Write a private message"></label><button id="sendMessage" class="primary">Send privately</button><div id="messageInbox" class="message-inbox"></div></dialog>
 <dialog id="cityPanel"><button class="close" data-close="cityPanel" aria-label="Close">×</button><section></section></dialog><dialog id="conversation"><button class="close" data-close="conversation" aria-label="Close">×</button><small>PEOPLE OF PERUNNA</small><h2 id="npcName"></h2><p id="npcWords"></p><button id="directions">Where can I shop?</button><button id="workTalk">Any work nearby?</button><button data-close="conversation" class="primary">See you around</button></dialog>
 <dialog id="accountBox" aria-labelledby="accountTitle">
@@ -84,5 +84,5 @@
 #start:has(#loadError:not([hidden])){display:flex;flex-direction:column;align-items:flex-start;justify-content:safe center}
 #start:has(#loadError:not([hidden])) .intro-bottom{display:none}
 </style>
-<link rel="stylesheet" href="menu.css"><script type="module" src="menu.js?v=mobile2"></script>
+<link rel="stylesheet" href="menu.css"><script type="module" src="menu.js?v=play3"></script>
 <button hidden id="phoneKey">P · Phone</button><dialog id="mobile"></dialog><dialog id="districtPanel"></dialog><button id="districtKey" hidden>L · District</button><dialog id="pfGarage"></dialog><button hidden id="pfLaunchPad">N · KMX Garage</button><div id="pfDash" hidden></div></body></html>

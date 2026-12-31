@@ -75,7 +75,11 @@ function fail(error){
 }
 const art=new Image()
 art.src='journey.png'
-const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
+// Yield to input and painting without waiting indefinitely on a background tab.
+const paint=()=>new Promise(resolve=>{
+ const timer=setTimeout(resolve,100)
+ requestAnimationFrame(()=>{clearTimeout(timer);setTimeout(resolve,0)})
+})
 window.loadingStep=async value=>{
   el('meter').value=value
   el('percent').textContent=value+'%'
@@ -97,7 +101,7 @@ try{
     music.play().catch(console.warn)
     try{
       await window.loadingStep(5)
-      const game=await import('./src/game.js?v=mobile2')
+      const game=await import('./src/game.js?v=play3')
       await window.loadingStep(92)
       await game.enterWorld()
       trip.hidden=true

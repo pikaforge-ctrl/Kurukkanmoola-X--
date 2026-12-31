@@ -28,7 +28,7 @@ import {RoadField} from './systems/road-field.js';
 import {buildRoads} from './systems/roads-core.js';
 import {buildRoadside} from './systems/roadside.js';
 import {buildTown} from './systems/town.js';
-import {populateVegetation} from './systems/veg-place.js';
+import {populateVegetation} from './systems/veg-place.js?v=play3';
 import {createTea} from './systems/tea-estate.js';
 import {createPaddy} from './systems/paddy-fields.js';
 import {createRubberEstate,inEstate} from './systems/rubber-estate.js';
@@ -49,7 +49,7 @@ export * from './world-layout.js';
  * and flushed into a few hundred meshes; vegetation is instanced; water is a flow-map shader; traffic, people, wildlife and the tea
  * shop interior are separate systems under src/systems. Legacy landmarks (memorial, dam, viewpoints, jetties, paddies) are unchanged.
  */
-export function createWorld(scene,{assets,renderer}={}){
+export async function createWorld(scene,{assets,renderer,progress}={}){
   patchLampChunks();   // night lighting: must be in place before the first material compiles
   const T0=performance.now(),timing={},lap=k=>{timing[k]=Math.round(performance.now()-T0);};
   const staticRoot=new THREE.Group();scene.add(staticRoot);
@@ -69,11 +69,15 @@ export function createWorld(scene,{assets,renderer}={}){
   /* ---- roads, roadside furniture, town ---- */
   const graph=buildRoadGraph(roadChains),hub=graph.nodes.find(n=>Math.hypot(n.x,n.z)<2);
   const field=new RoadField(roads,{minX:-6150,maxX:6150,minZ:-4300,maxZ:4300});field.hub=hub;lap('graph');
+  await progress?.(73);
   const roadVis=buildRoads({B,K,graph,hub,field});lap('roads');
+  await progress?.(74);
   buildCity(K,collision);
   scene.userData.mahadeva=createMahadeva(scene,collision);
   const roadside=buildRoadside({B,K,graph,roads:roadVis,buildings:bk,collision,M,field,lights});lap('roadside');
+  await progress?.(75);
   const town=buildTown({B,K,bk,graph,roads:roadVis,roadside,collision,field,assets,W,lights});alignLandmarks(landmarks,town.landmarkRecs);bLights.afterTown(town);K.lights=null;lap('town');
+  await progress?.(76);
   let localDetails=null;
   details(scene,town).then(f=>localDetails=f).catch(e=>console.warn('Joinery unavailable',e));
   const {PLAN,placeNear}=town;
@@ -172,6 +176,7 @@ export function createWorld(scene,{assets,renderer}={}){
     else console.warn('No clear site for',service)
   }
   lap('regional');
+  await progress?.(77);
 
   /* ---- vegetation (instanced) and water ---- */
   const railway=createRailway({createPerson,scene,surfaceHeight,waterLevelAt,isWater,collision,field});
@@ -184,12 +189,16 @@ export function createWorld(scene,{assets,renderer}={}){
   // Reserve the paved yard before placing trees, rocks and grass.
   const yard=(()=>{const hw=46,hd=15;for(let r=0;r<=700;r+=18)for(let a=0;a<(r?16:1);a++){const ang=a/16*Math.PI*2+r*.3,cx=130+Math.cos(ang)*r,cz=-40+Math.sin(ang)*r*.8;if(town.validFootprint(cx,cz,hw,hd,0,{roadMargin:2.5,slope:2.2,margin:.5}))return {cx,cz,hw,hd};}return null;})();
   const inYard=(x,z)=>yard&&Math.abs(x-yard.cx)<=yard.hw+2&&Math.abs(z-yard.cz)<=yard.hd+2;
-  const vegStats=populateVegetation({exclude:(x,z)=>inYard(x,z)||town.onForecourt(x,z)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)||railway.excludesVegetation(x,z),veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
+  const vegStats=await populateVegetation({progress,exclude:(x,z)=>inYard(x,z)||town.onForecourt(x,z)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)||railway.excludesVegetation(x,z),veg,town,roads:roadVis,roadside,collision,field:{clearance:(x,z)=>railway.excludesVegetation(x,z)?-100:field.clearance(x,z)},W});lap('vegPlace');
+  await progress?.(82);
   const waterSys=new WaterSystem(scene,assets,W);waterSys.paddy=paddy;waterSys.reflection.fieldLevel=(x,z)=>paddy.contains(x,z)?terrainHeight(x,z)+.07:null;waterSys.buildBodies();lap('water');
+  await progress?.(83);
   waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});scene.userData.water=waterSys;veg.build();lap('vegetation');
+  await progress?.(84);
   const estate=createRubberEstate({scene,collision,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
   const vegUpdate=veg.update.bind(veg);veg.update=(px,pz,q,rs)=>{vegUpdate(px,pz,q,rs);estate.update(px,pz,q);paddy.update(px,pz,q);tea.update(px,pz,q);};
   lap('rubberEstate');
+  await progress?.(85);
 
   /* ---- parked vehicles: a paved yard with every vehicle type, the stand's taxis and buses, and the player's car ---- */
   if(yard){const Wr=B.world('atlas'),st=6,nx=Math.round(yard.hw*2/st),nz=Math.round(yard.hd*2/st);
@@ -209,6 +218,7 @@ export function createWorld(scene,{assets,renderer}={}){
   town.serviceStops=roadside.busStops
   const trafficSys=createTraffic({stops:roadside.busStops,scene,graph,hub,createVehicle,surfaceHeight,size:60,collision,createRider});
   const lightField=new LightField(lights).finish(scene,{groundAt:surfaceHeight});lap('lights');
+  await progress?.(86);
   const atmosphere=new Atmosphere(scene,lightField);
   const extra=[];
   {const hc=roadVis.crossings.filter(c=>Math.hypot(c.x,c.z)<90).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))[0];if(hc)extra.push({role:'police',x:hc.x+hc.tz*(hc.width/2+1.8),z:hc.z-hc.tx*(hc.width/2+1.8),yaw:Math.atan2(-hc.tz,hc.tx)});}
@@ -217,13 +227,16 @@ export function createWorld(scene,{assets,renderer}={}){
   for(const [x,z] of jettyPoints)extra.push({role:'fisherman',x:x+3,z:z+3.5});
   if(town.bus)extra.push({role:'driver',x:town.bus.door.x,z:town.bus.door.z,yaw:town.bus.rot});
   const npcLife=createNpcLife({scene,createPerson,graph,edgeData:roadVis.edgeData,crossings:roadVis.crossings,busStops:roadside.busStops,town,collision,field,surfaceHeight:(x,z)=>roadVis.pavementHeight(x,z,surfaceHeight(x,z)),trafficVehicles:trafficSys.vehicles,hub,extraSpots:extra,npcs});lap('npcs');
+  await progress?.(87);
   const interiors=createInteriors({scene,assets,createPerson,collision,atmosphere});for(const n of interiors.npcs)npcs.push(n);
   const fauna=createFauna({scene,surfaceHeight,collision,field,town,roadside,W:{isWater,watercourses,lakes}});lap('fauna');
+  await progress?.(88);
  const markers=landmarks.map(l=>{const g=new THREE.Group();g.position.set(l.x,surfaceHeight(l.x,l.z)+.14,l.z);scene.add(g);const ring=mesh(new THREE.RingGeometry(5,5.4,48),new THREE.MeshBasicMaterial({color:'#e9cb8a',transparent:true,opacity:.7,side:THREE.DoubleSide}),g);ring.rotation.x=-Math.PI/2;return g;});
 
   const cover=groundCover(scene,field,collision,(x,z)=>inYard(x,z)||town.onForecourt(x,z)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)||railway.excludesVegetation(x,z));
   const low=lowlands(scene,field,collision,estate,paddy);const ghats=understory(scene,field,collision,(x,z)=>inYard(x,z)||town.onForecourt(x,z)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)||railway.excludesVegetation(x,z));
  const landscape=buildLandscape(scene,colliders);lap('landscape');
+  await progress?.(89);
 
   /* ---- flush the batched kit geometry into meshes with their materials ---- */
   const asphalt=M.road.clone();for(const f of ['map','normalMap','roughnessMap'])if(asphalt[f]){asphalt[f]=asphalt[f].clone();asphalt[f].repeat.set(1,1);}
@@ -234,6 +247,7 @@ export function createWorld(scene,{assets,renderer}={}){
   finishVillage(M,assets.materials,landscape.terrainMeshes[0].material,asphalt,padMat,town);
   const am=assets.materials,kitMeshes=B.flush(scene,{road:asphalt,roadPad:padMat,shoulder:shoulderMat,mark:markMat,atlas:am.atlas,atlasS:am.atlas,roof:am.roof,sign:am.sign,poster:am.poster,billboard:am.billboard,roadSign:am.roadSign,lamp:am.lamp},{shadowKeys:['atlas','roof']});
   roadside.finishWires();for(const w of roadside.wireMeshes)scene.add(w);lap('flush');
+  await progress?.(90);
  // Batch static architecture by material and spatial cell; far architecture is culled.
  staticRoot.updateMatrixWorld(true);const buckets=new Map();staticRoot.traverse(o=>{if(!o.isMesh)return;const p=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld),key=o.material.uuid+':'+Math.floor(p.x/320)+':'+Math.floor(p.z/320);let b=buckets.get(key);if(!b){b={material:o.material,geometries:[],cast:false,x:p.x,z:p.z};buckets.set(key,b);}let geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.applyMatrix4(o.matrixWorld);for(const k of Object.keys(geo.attributes))if(!['position','normal','uv'].includes(k))geo.deleteAttribute(k);if(!geo.attributes.uv)geo.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count*2),2));b.geometries.push(geo);b.cast ||= o.castShadow;});
  const staticMeshes=[];for(const b of buckets.values()){const geometry=mergeGeometries(b.geometries,false);if(!geometry)continue;const m=new THREE.Mesh(geometry,b.material);m.castShadow=b.cast;m.receiveShadow=true;m.userData.center={x:b.x,z:b.z};scene.add(m);staticMeshes.push(m);b.geometries.forEach(g=>g.dispose());}scene.remove(staticRoot);
@@ -269,6 +283,7 @@ export function createWorld(scene,{assets,renderer}={}){
   }
   Object.assign(counts,{buildings:town.placed.length,teaShops:town.teaShops.length,colliders:collision.all.length,vegetation:veg.count,kitTriangles:Math.round(kitMeshes.reduce((s,m)=>s+m.geometry.index.count/3,0)),kitMeshes:kitMeshes.length,streams:streamStats.streams,waterTriangles:waterSys.stats.water,timing,townStats:town.stats,vegStats});
   lap('done');
+  await progress?.(91);
   return {...landscape,update,mapCanvas,counts,railway,parking,bridges:roadVis.bridgeDecks.length,colliders,structures,staticMeshes,roadMaterials,lamps,parked,traffic:trafficSys.vehicles,createRider,npcs,boats,markers,roads,landmarks,
     jobSites:town.jobSites,teaShops:town.teaShops,collision,field,yard,spawnSpot,trafficSys,npcLife,interiors,fauna,atmosphere,waterSys,veg,town,setNight,lights,lightField};
 }

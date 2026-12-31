@@ -7,7 +7,15 @@ const TREE_R = {coconut: .3, mango: .6, jackfruit: .5, flameTree: .6, banyan: 1.
 const TALL = {coconut: 12, mango: 9, jackfruit: 9, flameTree: 9, banyan: 14, rubber: 10, wildA: 14, wildB: 14, wildC: 11, pine: 15, areca: 11};
 
 /** Populates gardens, street trees, urban infill, shorelines, forests (by elevation band), rubber plantations, rocks, island/median planting. */
-export function populateVegetation(ctx) {
+export async function populateVegetation(ctx) {
+  // Keep the seeded traversal order while letting the browser process input.
+  let lastYield = performance.now();
+  const due = () => performance.now() - lastYield >= 45;
+  async function checkpoint(percent) {
+    if (ctx.progress) await ctx.progress(percent);
+    else await new Promise(resolve => setTimeout(resolve, 0));
+    lastYield = performance.now();
+  }
   const {veg, town, roads, roadside, collision, field, W} = ctx;
   const R = mulberry32(31415), th = W.terrainHeight, stats = {};
   const bump = k => { stats[k] = (stats[k] || 0) + 1; };
@@ -59,6 +67,7 @@ export function populateVegetation(ctx) {
   /* ---- C. urban / village infill ---- */
   const spacing = 7.5;
   for (let z = -1500; z < 1500; z += spacing) for (let x = -1950; x < 1950; x += spacing) {
+    if (x === -1950 && due()) await checkpoint(78);
     const px = x + R.range(0, spacing), pz = z + R.range(0, spacing); if ((px / 1850) ** 2 + (pz / 1400) ** 2 > 1) continue;
     const zone = zoneAt(px, pz), p = {core: .22, mid: .62, outer: .78, rural: .5}[zone];
     if (R() > p || field.clearance(px, pz) < 2.2 || W.forestZone(px, pz)) continue;
@@ -71,6 +80,7 @@ export function populateVegetation(ctx) {
   }
   /* ---- C2. ground cover: tufts, ferns and low bushes scattered over open lawns so bare ground never reads as a flat carpet ---- */
   for (let z = -1500; z < 1500; z += 5.5) for (let x = -1950; x < 1950; x += 5.5) {
+    if (x === -1950 && due()) await checkpoint(79);
     const px = x + R.range(0, 5.5), pz = z + R.range(0, 5.5); if ((px / 1850) ** 2 + (pz / 1400) ** 2 > 1 || W.forestZone(px, pz)) continue;
     if (R() > {core: .135, mid: .32, outer: .37, rural: .24}[zoneAt(px, pz)] || field.clearance(px, pz) < 2.2 || W.waterInfo(px, pz).distance < 3 || collision.circleHits(px, pz, .7)) continue;
     const r = R(); small(r < .6 ? 'grass' : r < .8 ? 'fern' : 'bush', px, pz, {scale: R.range(.8, 1.5), variant: R.int(0, 3)});
@@ -109,6 +119,7 @@ export function populateVegetation(ctx) {
   /* ---- E. forests by elevation band (the Western Ghats) ---- */
   const FS = 14;
   for (let z = -4100; z < 4100; z += FS) for (let x = -5950; x < 5950; x += FS) {
+    if (x === -5950 && due()) await checkpoint(80);
     if (!W.forestZone(x, z)) continue;
     const px = x + R.range(0, FS), pz = z + R.range(0, FS); if (!W.forestZone(px, pz) || field.clearance(px, pz) < 4.5) continue;
     const h = th(px, pz), sl = slopeAt(px, pz); if (sl > .72) continue; const wi = W.waterInfo(px, pz); if (wi.distance < 5) continue;
@@ -134,6 +145,7 @@ export function populateVegetation(ctx) {
 
   /* ---- G. rocks and cliffs on steep ground ---- */
   for (let z = -4100; z < 4100; z += 38) for (let x = -5950; x < 5950; x += 38) {
+    if (x === -5950 && due()) await checkpoint(81);
     const px = x + R.range(0, 38), pz = z + R.range(0, 38); if (hash2(Math.floor(px / 38), Math.floor(pz / 38), 5) > .5) continue;
     const sl = slopeAt(px, pz); if (sl < .38 && R() > .035) continue; if (field.clearance(px, pz) < 6 || W.isWater(px, pz)) continue;
     const big = sl > .5 && R() < .45; rockAt(px, pz, big); if (big && R() < .6) rockAt(px + R.range(-5, 5), pz + R.range(-5, 5), false);
