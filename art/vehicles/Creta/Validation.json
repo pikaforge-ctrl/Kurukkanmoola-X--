@@ -1,0 +1,56 @@
+{
+  "Creta_Collision.glb": {
+    "errors": 0,
+    "warnings": 0,
+    "triangles": 288,
+    "primitives": 8,
+    "bytes": 19312,
+    "embedded": true,
+    "draws": 8,
+    "webglError": 0
+  },
+  "Creta_LOD0.glb": {
+    "errors": 0,
+    "warnings": 0,
+    "triangles": 97444,
+    "primitives": 77,
+    "bytes": 3420924,
+    "embedded": true,
+    "draws": 82,
+    "webglError": 0
+  },
+  "Creta_LOD1.glb": {
+    "errors": 0,
+    "warnings": 0,
+    "triangles": 42080,
+    "primitives": 46,
+    "bytes": 2120612,
+    "embedded": true,
+    "draws": 51,
+    "webglError": 0
+  },
+  "Creta_LOD2.glb": {
+    "errors": 0,
+    "warnings": 0,
+    "triangles": 15464,
+    "primitives": 16,
+    "bytes": 852492,
+    "embedded": true,
+    "draws": 16,
+    "webglError": 0
+  },
+  "Desktop": {
+    "calls": [
+      82,
+      51,
+      16
+    ]
+  },
+  "Mobile": {
+    "calls": [
+      51,
+      16,
+      16
+    ]
+  }
+}

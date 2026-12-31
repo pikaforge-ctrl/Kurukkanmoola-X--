@@ -1,0 +1,56 @@
+{
+  "Innova_Collision.glb": {
+    "errors": 0,
+    "warnings": 0,
+    "triangles": 288,
+    "primitives": 8,
+    "bytes": 19260,
+    "embedded": true,
+    "draws": 8,
+    "webglError": 0
+  },
+  "Innova_LOD0.glb": {
+    "errors": 0,
+    "warnings": 0,
+    "triangles": 117244,
+    "primitives": 80,
+    "bytes": 4108624,
+    "embedded": true,
+    "draws": 85,
+    "webglError": 0
+  },
+  "Innova_LOD1.glb": {
+    "errors": 0,
+    "warnings": 0,
+    "triangles": 55032,
+    "primitives": 48,
+    "bytes": 2745544,
+    "embedded": true,
+    "draws": 53,
+    "webglError": 0
+  },
+  "Innova_LOD2.glb": {
+    "errors": 0,
+    "warnings": 0,
+    "triangles": 22960,
+    "primitives": 17,
+    "bytes": 1234620,
+    "embedded": true,
+    "draws": 17,
+    "webglError": 0
+  },
+  "Desktop": {
+    "calls": [
+      85,
+      53,
+      17
+    ]
+  },
+  "Mobile": {
+    "calls": [
+      53,
+      17,
+      17
+    ]
+  }
+}

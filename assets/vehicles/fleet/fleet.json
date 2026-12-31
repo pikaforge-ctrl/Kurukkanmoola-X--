@@ -1,0 +1,153 @@
+[
+  {
+    "slot": "01",
+    "name": "Swift",
+    "models": [
+      "01_Hatch.glb",
+      "Swift_Traffic.glb"
+    ]
+  },
+  {
+    "slot": "02",
+    "name": "City",
+    "models": [
+      "02_Sedan.glb",
+      "02_Sedan_Traffic.glb"
+    ]
+  },
+  {
+    "slot": "03",
+    "name": "Creta",
+    "models": [
+      "Creta_LOD0.glb",
+      "Creta_LOD1.glb",
+      "Creta_LOD2.glb"
+    ],
+    "controller": "CretaX.mjs",
+    "collision": "Creta_Collision.glb"
+  },
+  {
+    "slot": "04",
+    "name": "Innova",
+    "models": [
+      "Innova_LOD0.glb",
+      "Innova_LOD1.glb",
+      "Innova_LOD2.glb"
+    ],
+    "controller": "InnovaX.mjs",
+    "collision": "Innova_Collision.glb"
+  },
+  {
+    "slot": "05",
+    "name": "Tallboy",
+    "models": [
+      "05_Tallboy.glb"
+    ]
+  },
+  {
+    "slot": "06",
+    "name": "Estate Jeep",
+    "models": [
+      "06_Estate_Jeep.glb"
+    ]
+  },
+  {
+    "slot": "07",
+    "name": "KSRTC",
+    "models": [
+      "07_Ordinary.glb"
+    ]
+  },
+  {
+    "slot": "08",
+    "name": "Malabar",
+    "models": [
+      "08_Private_Local.glb",
+      "Malabar_Traffic.glb"
+    ]
+  },
+  {
+    "slot": "09",
+    "name": "School bus",
+    "models": [
+      "09_School.glb"
+    ]
+  },
+  {
+    "slot": "10",
+    "name": "Traveller",
+    "models": [
+      "10_Traveller.glb"
+    ]
+  },
+  {
+    "slot": "11",
+    "name": "Mini goods",
+    "models": [
+      "11_Mini_Goods.glb"
+    ]
+  },
+  {
+    "slot": "12",
+    "name": "Produce lorry",
+    "models": [
+      "12_Produce_Lorry.glb"
+    ]
+  },
+  {
+    "slot": "13",
+    "name": "Milk tanker",
+    "models": [
+      "13_Milk_Tanker.glb"
+    ]
+  },
+  {
+    "slot": "14",
+    "name": "Tipper",
+    "models": [
+      "14_Tipper.glb"
+    ]
+  },
+  {
+    "slot": "15",
+    "name": "Ambulance",
+    "models": [
+      "15_Ambulance.glb"
+    ]
+  },
+  {
+    "slot": "16",
+    "name": "Passenger auto",
+    "models": [
+      "16_Passenger_Auto.glb"
+    ]
+  },
+  {
+    "slot": "17",
+    "name": "Cargo auto",
+    "models": [
+      "17_Cargo_Auto.glb"
+    ]
+  },
+  {
+    "slot": "18",
+    "name": "Scooter",
+    "models": [
+      "18_Scooter.glb"
+    ]
+  },
+  {
+    "slot": "19",
+    "name": "Commuter",
+    "models": [
+      "19_Commuter.glb"
+    ]
+  },
+  {
+    "slot": "20",
+    "name": "Delivery",
+    "models": [
+      "20_Delivery.glb"
+    ]
+  }
+]
