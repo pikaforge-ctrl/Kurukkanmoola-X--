@@ -1,3 +1,4 @@
+import {fenceEstates} from './systems/estate.js';
 import {lowlands} from './lowlands.js'
 import {understory} from './ghats.js'
 import {skin} from './ridge-materials.js'
@@ -195,6 +196,8 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
   await progress?.(83);
   waterSys.dressFalls(veg);const streamStats=waterSys.buildStreams({field,veg});scene.userData.water=waterSys;veg.build();lap('vegetation');
   await progress?.(84);
+  // Keep instanced fences outside the static geometry batch.
+  fenceEstates(scene,collision,W,field,railway);
   const estate=createRubberEstate({scene,collision,W:{terrainHeight,isWater,nearestRoad},time:veg.time});
   const vegUpdate=veg.update.bind(veg);veg.update=(px,pz,q,rs)=>{vegUpdate(px,pz,q,rs);estate.update(px,pz,q);paddy.update(px,pz,q);tea.update(px,pz,q);};
   lap('rubberEstate');

@@ -5,6 +5,7 @@ import {cinema,shadowCascade} from './cinema.js'
 import {highPass} from './pass.js';
 import {keralaTown} from './systems/kerala.js';
 import {createBillboards} from './systems/billboards.js';
+import {newSwimState} from './systems/swim.js';
 import {createAquatics} from './systems/aquatics.js';
 import {createUnderwater} from './systems/underwater.js';
 import {seat as driverSeat,TWO_WHEELERS} from './systems/riders.js';
@@ -682,7 +683,10 @@ export async function enterWorld(){playerName=$('#playerName').value.trim()||'Pl
  player.position.set(49,85.33,6);orbit=-1.85;player.rotation.y=orbit;
  }
  camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(orbit)*6.5,2.9,Math.cos(orbit)*6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
-$('#reset').onclick=()=>{cabin.reset();shop.exit();combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){const v=driving;if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
+$('#reset').onclick=()=>{
+ if(aquatics.boat){aquatics.boat.state.speed=0;aquatics.boat=null;poseRider(characters[character].mesh,false)}
+ Object.assign(aquatics.swim,newSwimState());player.rotation.x=0;wasAfloat=false;
+ cabin.reset();shop.exit();combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){const v=driving;if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
 const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
 const places=[kmxGate,...landmarks,...elephantBanks,...world.parking.lots.map(l=>({name:'P · '+l.s.name,x:l.center.x,z:l.center.z})),...world.railway.stations.filter(s=>s.entrance).map(s=>({name:'Rail · '+s.name,x:s.entrance.x,z:s.entrance.z}))];
