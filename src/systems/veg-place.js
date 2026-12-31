@@ -26,7 +26,7 @@ export async function populateVegetation(ctx) {
     const y = th(x, z) - .1; veg.add(name, x, y, z, {rot: R() * TAU, scale, sy: scale * R.range(.92, 1.1), variant, tint}); bump(name);
     if (collide && TREE_R[name] >= .3 && field.clearance(x, z) < 9) collision.add({x, z, w: TREE_R[name] * 2 * scale, d: TREE_R[name] * 2 * scale, baseY: y, height: (TALL[name] || 8) * scale, kind: 'tree'});
   };
-  const small = (name, x, z, {scale = R.range(.8, 1.3), variant = R.int(0, 3)} = {}) => { if(ctx.exclude?.(x,z)||field.clearance(x,z)<2.5)return; veg.add(name, x, th(x, z) - .05, z, {rot: R() * TAU, scale, sy: scale * R.range(.85, 1.2), variant}); bump(name); };
+  const small = (name, x, z, {scale = R.range(.8, 1.3), variant = R.int(0, 3)} = {}) => { if(ctx.exclude?.(x,z)||field.clearance(x,z)<Math.max(3,2.3+scale))return; veg.add(name, x, th(x, z) - .05, z, {rot: R() * TAU, scale, sy: scale * R.range(.85, 1.2), variant}); bump(name); };
   const tint = () => { const t = R.range(.85, 1.1); return [t, t * R.range(.95, 1.05), t * R.range(.9, 1.05)]; };
 
   // Slender rows of areca along the side boundaries, well away from gates.

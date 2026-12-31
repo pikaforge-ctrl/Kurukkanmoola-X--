@@ -136,9 +136,9 @@ export function venues({travel,saveId,world,scene,box,sign,person,p,hour,bank,go
     roster.at(-1).profile=f.parent.profile
    }
   }else{
-   add('worker',0,-4.9,false,day&&current.staff?!!current.staff.female:k==='hospital')
+   add(k==='temple'?'priest':'worker',0,-4.9,false,day&&current.staff?!!current.staff.female:k==='hospital')
    roster[0].profile=day&&!current.staff?.societyState?.care?current.staff?.profile:null
-   add('resident',0,4,false,!!current.guest?.female)
+   add('resident',k==='temple'?3:0,4,false,!!current.guest?.female)
    roster[1].profile=current.guest?.profile
   }
   current.roster=roster;current.lastGuest=current.guest
@@ -163,7 +163,7 @@ export function venues({travel,saveId,world,scene,box,sign,person,p,hour,bank,go
   solid(0,1.28,5.88,2,2.56,.07,teal,false)
   sign('EXIT',0,2.92,5.76,1.6,.45,'#185847',group).rotation.y=Math.PI
   plaque(v.name,0,-5.86,5)
-  solid(0,.51,-3.7,3,1.02,.8,wood)
+  if(k!=='temple')solid(0,.51,-3.7,3,1.02,.8,wood)
   if(k==='school'){
    solid(0,1.6,-5.85,4.3,1.25,.06,0x19483c,false)
    for(const x of [-3,3])for(const z of [-1.5,1.5]){
@@ -181,7 +181,25 @@ export function venues({travel,saveId,world,scene,box,sign,person,p,hour,bank,go
     solid(x,1.1,-4,1.5,2.2,1,teal);solid(x,1.4,-3.48,1,.7,.06,0xaadbe6,false)
     for(const z of [1,3])solid(x,.26,z,2.5,.52,.7,wood)
    }
-  }else if(['church','temple','mosque','institution','busStand'].includes(k)){
+  }else if(k==='temple'){
+   const brass=0xd4a244, teak=0x552c1c
+   solid(0,.012,1,2.2,.024,9,0x953522,false)
+   for(const side of [-1,1]){
+    solid(side*1.02,.03,1,.055,.014,9,brass,false)
+    for(const z of [-3.4,0,3.4]){
+     const x=side*3.95
+     solid(x,1.73,z,.4,3.46,.4,teak)
+     for(const y of [.2,3.15])solid(x,y,z,.66,.32,.66,brass,false)
+    }
+    const x=side*1.8
+    solid(x,.55,-3,.16,1.1,.16,brass)
+    for(const y of [.09,1.1])solid(x,y,-3,.58,.1,.58,brass,false)
+    for(const dx of [-.2,0,.2])solid(x+dx,1.23,-3,.065,.16,.065,0xffc44b,false)
+   }
+   for(const z of [-3.4,0,3.4])solid(0,3.35,z,10,.28,.42,teak,false)
+   solid(0,1.26,-5.78,3.2,2.52,.16,teak,false)
+   solid(0,2.55,-5.6,3.6,.18,.48,brass,false)
+  }else if(['church','mosque','institution','busStand'].includes(k)){
    for(const x of [-3,3])for(const z of [-1,1,3])solid(x,.25,z,3,.5,.78,wood)
   }else{
    for(const x of [-4.65,4.65]){

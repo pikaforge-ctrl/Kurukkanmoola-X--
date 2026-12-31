@@ -247,8 +247,8 @@ export function createBuildings(K) {
     K.hip(w.child(sx0, 0, sz0), sw / 2, sw / 2, 1.1 + 3.4, .85, 1.5 * S + .4, tint, {ridge: false});
     K.hip(w.child(sx0, 0, sz0), sw / 2 - 1.2 * S, sw / 2 - 1.2 * S, 1.1 + 3.4 + 2.2 * S + 1.6, .95, .5, tint, {ridge: false});
     w.cyl(sx0, 1.1 + 3.4 + 2.2 * S + 1.6 + 2.2 * S, sz0, .38, .08, .9, 8, K.r('gold'), [1, 1, 1]); w.cyl(sx0, 1.1 + 3.4 + 2.2 * S + 1.6 + 2.2 * S + .8, sz0, .1, 0, 1.2, 6, K.r('gold'), [1, 1, 1]);
-    const fz = 8.5 * S; w.cyl(0, 0, fz, .55, .45, .5, 8, K.r('stone'), [.9, .9, .9]); w.cyl(0, .5, fz, .2, .14, 12 * S + 4, 8, K.r('gold'), [1, 1, 1]);
-    for (let i = 0; i < 5; i++) w.cyl(0, 2 + i * 1.8 * S, fz, .3, .3, .12, 8, K.r('gold'), [.95, .9, .8]);
+    const fz = 8.5 * S, poleX=3.9*S; w.cyl(poleX, 0, fz, .55, .45, .5, 8, K.r('stone'), [.9, .9, .9]); w.cyl(poleX, .5, fz, .2, .14, 12 * S + 4, 8, K.r('gold'), [1, 1, 1]);
+    for (let i = 0; i < 5; i++) w.cyl(poleX, 2 + i * 1.8 * S, fz, .3, .3, .12, 8, K.r('gold'), [.95, .9, .8]);
     w.cyl(-3.5 * S, 0, fz - 1.5, .3, .22, 2.6, 6, K.r('stone'), [.8, .8, .78]);
     if (!small) { for (const sx of [-1, 1]) for (const sz of [0, 1]) K.column(w, sx * 2.2, 0, 3.2 + sz * 3, 2.9, .3); K.hip(w.child(0, 0, 4.7), 2.7, 2.2, 2.9, .5, .5, tint); }
     return {hw: CW / 2, hd: CD / 2, h: 12, door: {x: 0, z: CD / 2 + 1}, kind: 'temple'};

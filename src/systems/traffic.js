@@ -53,7 +53,13 @@ export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfac
   const reserve = (n, v, edgeId, t) => { let m = nodeRes.get(n); if (!m) nodeRes.set(n, m = new Map()); if (!m.has(v)) m.set(v, {edge: edgeId, t}); };
   const release = (n, v) => { const m = nodeRes.get(n); if (m) m.delete(v); };
   const prio = e => e.width + (e.type === 'highway' ? 4 : 0);
-  const place = (v, x, z, fx, fz) => { const st = v.ai; v.mesh.position.set(x, surfaceHeight(x, z), z); st.fx = fx; st.fz = fz; st.yaw += wrap(yawFor(fx, fz) - st.yaw) * Math.min(1, st.turn); v.mesh.rotation.y = st.yaw; };
+  const place = (v, x, z, fx, fz) => { const st = v.ai; v.mesh.position.set(x, surfaceHeight(x, z), z); st.fx = fx; st.fz = fz; st.yaw += wrap(yawFor(fx, fz) - st.yaw) * Math.min(1, st.turn); v.mesh.rotation.y = st.yaw;
+    // Pitch around the local axle using the same surface as the tyres.
+    const d=Math.max(.65,v.length*.35), dx=-Math.sin(st.yaw)*d, dz=-Math.cos(st.yaw)*d;
+    const front=surfaceHeight(x+dx,z+dz),rear=surfaceHeight(x-dx,z-dz);
+    v.mesh.position.y=Math.max(v.mesh.position.y,(front+rear)/2);
+    if(v.visual?.rotation)v.visual.rotation.x=clamp(Math.atan2(front-rear,2*d),-.55,.55);
+  };
   const enterEdge = (v, e, dir, s0, fromPos = null, via = null) => {
     const st = v.ai; st.via = via; st.mode = 'edge'; st.e = e; st.dir = dir; st.s = s0; st.lane = lanes(e) * (['bike', 'scooter', 'moped'].includes(v.kind) ? 1.18 : 1);
     st.vmax = (SPEED[e.type] || 8) * st.personality; st.from = fromPos; st.blend = fromPos ? 0 : 1; st.wait = 0;
@@ -136,7 +142,7 @@ export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfac
         if(e.name==='High Range Pass'&&opts.pass)want=opts.pass.limit(pos,player,fx,fz,want);
         if(st.stopUntil > opts.time) want=0;
         const acc = want > st.speed ? 2.6 : 7.5; st.speed += clamp(want - st.speed, -acc * dt, acc * dt); if (st.speed < .05 && want === 0) st.speed = 0;
-        const ds = Math.min(st.speed * dt,stopping?distance:Infinity); st.s += st.dir * ds; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 11);
+        const ds = Math.min(st.speed * dt,Math.max(0,gap-.35),stopping?distance:Infinity); st.s += st.dir * ds; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 11);
         if (st.speed < .25 && want < .3) { st.idle += dt; if (!(st.wait > 0)) st.stuck += dt; } else { st.idle = 0; st.stuck = Math.max(0, st.stuck - dt * 2); }
         if ((st.dir > 0 && st.s >= sEnd) || (st.dir < 0 && st.s <= sEnd)) {   // reached the end of the edge
           if (atHub) { const q = lanePos(st, {}); st.mode = 'ring'; st.ringA = Math.atan2(q.pz - hub.z, q.px - hub.x); st.exitArm = (st.line&&armOf.get(toward(out,hubId,out[hubId].filter(o=>o.e!==e),st.line.path[st.destination])?.e.id))||pickExit(a); st.from = [q.px, q.pz]; st.via = null; st.blend = 0; st.ringLane = RING_R + (st.slot % 2 ? 2.2 : -2.2); reserve(hubId, v, e.id, opts.time); st.next = null; continue; }
@@ -156,9 +162,9 @@ export function createTraffic({stops=[],scene, graph, hub, createVehicle, surfac
         const R = st.ringLane || RING_R; want = Math.min(want, 6.2);
         let gap = 1e9; for (const o of act) { if (o === v || o.ai.mode !== 'ring') continue; const da = angDiff(st.ringA, o.ai.ringA); if (da > 0 && da < .7) gap = Math.min(gap, da * R - 5); }
         if (gap < 1e8) want = Math.min(want, Math.max(0, (gap - 2) * .9));
-        for (const ob of obstacles) { const dx = ob.x - pos.x, dz = ob.z - pos.z, fx = -Math.sin(st.ringA), fz = Math.cos(st.ringA), ahead = dx * fx + dz * fz; if (ahead > 0 && ahead < 14 && Math.abs(dx * fz - dz * fx) < ob.r + 2) want = Math.min(want, Math.max(0, (ahead - ob.r - 4) * .8)); }
+        for (const ob of obstacles) { const dx = ob.x - pos.x, dz = ob.z - pos.z, fx = -Math.sin(st.ringA), fz = Math.cos(st.ringA), ahead = dx * fx + dz * fz; if (ahead > 0 && ahead < 14 && Math.abs(dx * fz - dz * fx) < ob.r + 2) {gap=Math.min(gap,ahead-ob.r-v.length*.5);want=Math.min(want,Math.max(0,(gap-1)*.8));} }
         if(st.stopUntil>opts.time)want=0;
-        const acc = want > st.speed ? 2.4 : 7; st.speed += clamp(want - st.speed, -acc * dt, acc * dt); const ds = st.speed * dt; st.ringA += ds / R; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 10);
+        const acc = want > st.speed ? 2.4 : 7; st.speed += clamp(want - st.speed, -acc * dt, acc * dt); const ds = Math.min(st.speed * dt,Math.max(0,gap-.35)); st.ringA += ds / R; if (st.blend < 1) st.blend = Math.min(1, st.blend + ds / 10);
         if (st.speed < .2 && want < .3) st.stuck += dt; else st.stuck = Math.max(0, st.stuck - dt * 2);
         let px = hub.x + Math.cos(st.ringA) * R, pz = hub.z + Math.sin(st.ringA) * R;
         if (st.blend < 1 && st.from) { const k = st.blend * st.blend * (3 - 2 * st.blend); px = st.from[0] + (px - st.from[0]) * k; pz = st.from[1] + (pz - st.from[1]) * k; }

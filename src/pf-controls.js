@@ -149,6 +149,12 @@ export function paddock(api){
    }
   }else inputs.clear()
  }
+ const touch=document.querySelector('#pfMobile')
+ for(let [key,label] of [['KeyA','◀'],['KeyD','▶'],['KeyW','Gas'],['KeyS','Rev'],['Space','Brake'],['KeyC','Cam'],['KeyO','Lights'],['KeyQ','4×4'],['KeyJ','Pass'],['KeyK','Tow'],['KeyE','Exit'],['KeyY','Race']]){
+  let b=document.createElement('button');b.textContent=label;touch.append(b)
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(['KeyC','KeyE','KeyY','KeyO'].includes(key))dispatch(key);else keys.add(key)}
+  b.onlostpointercapture=()=>keys.delete(key)
+ }
  function dispatch(k){if(k==='KeyE')api.enter();else if(k==='KeyY')park.toggle();else action(k)}
  function step(v,state,input,dt,power){
   const down=k=>inputs.has(k)
@@ -163,7 +169,7 @@ export function paddock(api){
   const v=car(),active=ready(),insidePark=inside(pos())
   if(active&&(insidePark||v?.machine))controls()
   else inputs.clear()
-  pad.hidden=!(insidePark&&active&&!park.racing);hud.hidden=!(v?.machine&&active)
+  pad.hidden=!(insidePark&&active&&!park.racing);hud.hidden=!(v?.machine&&active);touch.hidden=hud.hidden||!matchMedia('(pointer:coarse)').matches
   engine.tick(v,camera,!active)
   if(!v?.machine){if(dirty){camera.fov=53;camera.near=.15;camera.updateProjectionMatrix();dirty=false;mode=0;if(rental)rental.animate(0,{active:false})}return}
   if(!active)return

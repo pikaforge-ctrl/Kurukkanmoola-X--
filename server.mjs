@@ -117,6 +117,10 @@ function sanitizeVehicle(vehicle) {
 
   const kind = String(vehicle.kind || '').toLowerCase();
 
+  if (kind === 'boat') {
+    return {kind, id: Math.max(0, Math.min(31, Math.trunc(safeNumber(vehicle.id)))), x: safeNumber(vehicle.x), y: safeNumber(vehicle.y), z: safeNumber(vehicle.z), yaw: safeNumber(vehicle.yaw)};
+  }
+
   if (!allowedVehicles.has(kind)) {
     return null;
   }

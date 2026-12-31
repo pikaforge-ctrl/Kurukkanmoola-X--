@@ -55,7 +55,21 @@ export function buildRoadGraph(chains, {minWidth = 2.5} = {}) {
       edges.push(e); na.edges.push({e: e.id, end: 0}); nb.edges.push({e: e.id, end: 1});
     }
   }
-  for (const n of nodes) { let sy = 0; for (const r of n.edges) { const e = edges[r.e]; sy += (r.end ? e.pts[e.pts.length - 1] : e.pts[0])[2]; } n.y = n.edges.length ? sy / n.edges.length : 0; }
+  // All incident ribbons share one deck at a connected junction.
+  for(const n of nodes){
+    const ends=n.edges.map(r=>{const p=edges[r.e].pts;return p[r.end?p.length-1:0]});
+    n.y=ends.length?Math.max(...ends.map(p=>p[2])):0;
+    for(const p of ends)p[2]=n.y;
+  }
+  // Taper any raised approaches back into the original grade.
+  for(const e of edges){
+    const a=nodes[e.a], b=nodes[e.b];
+    for(let i=1;i<e.pts.length-1;i++){
+      const p=e.pts[i],s=e.cum[i];
+      p[2]=Math.max(p[2],Math.min(a.y-.12*s,b.y+.12*(e.len-s)),
+        Math.min(b.y-.12*(e.len-s),a.y+.12*s));
+    }
+  }
   return {nodes, edges, chains};
 }
 

@@ -81,6 +81,7 @@ export function buildRoads({B, K, graph, hub, field = null}) {
     for (let i = 0; i < S.length - 1; i++) {
       const a = S[i], b = S[i + 1]; if (skip && skip(a, b, i)) continue;
       const q0 = P3(a, o0, up), q1 = P3(a, o1, up), q2 = P3(b, o1, up), q3 = P3(b, o0, up), v0 = a.s / uvScale, v1 = b.s / uvScale, jitter = 1 + (rnd() - .5) * .06;
+      if((mat==='atlasS' && (up===.38||up===.3)) || (up===.2 && (mat==='road'||mat==='atlas')) || (mat==='shoulder'&&up===.14))addSlab(q0,q1,q2,q3);
       if(mat==='road'||mat==='shoulder'||(mat==='atlas'&&up===.2)){
         const verge=mat==='shoulder'&&o0*o1>0
         const profile=(p,t)=>{
@@ -99,7 +100,6 @@ export function buildRoads({B, K, graph, hub, field = null}) {
         }
         continue
       }
-      if(mat==='atlasS' && (up===.38||up===.3))addSlab(q0,q1,q2,q3);
       wr.use(mat).quad(q0, q1, q2, q3, rect || [0, v0, (o1 - o0) / uvScale, v1], jitter === 1 ? col : scaleRGB(col, jitter));
     }
   };
@@ -107,6 +107,8 @@ export function buildRoads({B, K, graph, hub, field = null}) {
   for (const e of graph.edges) {
     const nA = graph.nodes[e.a], nB = graph.nodes[e.b], padA = padOf(nA), padB = padOf(nB), w = e.width, t = e.type;
     const S = sampleEdge(e, t === 'hill' ? 4 : 8), mx = (nA.x + nB.x) / 2, mz = (nA.z + nB.z) / 2;
+    // A convex terrain crest can rise above both ribbon edges.
+    for(const p of S)p.y=Math.max(p.y,terrainHeight(p.x,p.z));
     const dirt = t === 'forest' || t === 'trail', lane = t === 'lane', hill = t === 'hill';
     const urban = !dirt && !hill && urbanAt(mx, mz), curbs = urban && w >= 4.6 && (coreAt(mx, mz) || w >= 6.4);
     const wetAt = (a, b) => isWater((a.x + b.x) / 2, (a.z + b.z) / 2) || (waterLevelAt(a.x, a.z) > a.y - 2.2 && isWater(a.x, a.z));
@@ -162,10 +164,26 @@ export function buildRoads({B, K, graph, hub, field = null}) {
       const s = e.len * (.35 + rnd() * .3);
       for (let k = 0; k < 6; k++) { const pa = pointAt(S, s + k * .6), pb = pointAt(S, s + k * .6 + .6); Mk.use('mark').quad(P3(pa, -w / 2, .235), P3(pa, w / 2, .235), P3(pb, w / 2, .235), P3(pb, -w / 2, .235), [0, 0, 1, 1], k % 2 ? [.12, .12, .12] : [.95, .8, .1]); }
     }
+    // Fill exposed edges on dry embankments. Leave water crossings open.
+    const acrossJunction = (a,b,off) =>
+      (nA.edges.length>2 && a.s<padA+2) || (nB.edges.length>2 && b.s>e.len-padB-2) ||
+      [a,b].some(p=>onOtherRoad(p,off,off+Math.sign(off)*1.6));
+    for(let i=0;i<S.length-1;i++){
+      if(ed.wet.has(i))continue;
+      for(const side of [-1,1]){
+        const off=side*w/2, a=P3(S[i],off,.14), b=P3(S[i+1],off,.14);
+        const foot=p=>[p[0],terrainHeight(p[0],p[2])-.2,p[2]];
+        const c=foot(b),d=foot(a);
+        if(Math.max(a[1]-d[1],b[1]-c[1])<.45)continue;
+        const q=side>0?[a,b,c,d]:[d,c,b,a];
+        A.use('atlas').quad(...q,conc,[.58,.54,.46]);
+        A.use('atlas').quad(...q.reverse(),conc,[.58,.54,.46]);
+      }
+    }
     // ---- crash barriers where a hill road runs along a drop (corrugated steel rail on posts) -------------------------
     if (hill && e.len > 40) for (const side of [-1, 1]) for (let i = 0; i < S.length - 1; i++) {
       if (barrierCount > 5200) break; const a = S[i], b = S[i + 1], off = side * (w / 2 + 1.0), pa = P3(a, off, 0), pb = P3(b, off, 0), out = P3(a, off + side * 5, 0);
-      if (pa[1] - out[1] < 3.2 || isWater(a.x, a.z) || ed.wet.has(i)) continue;
+      if (acrossJunction(a,b,off) || pa[1] - out[1] < 3.2 || isWater(a.x, a.z) || ed.wet.has(i)) continue;
       const y0 = Math.max(pa[1], terrainHeight(pa[0], pa[2])) + .2, y1 = Math.max(pb[1], terrainHeight(pb[0], pb[2])) + .2;
       const A0 = [pa[0], y0 + .5, pa[2]], B0 = [pb[0], y1 + .5, pb[2]], A1 = [pa[0], y0 + .85, pa[2]], B1 = [pb[0], y1 + .85, pb[2]], steel = K.r('metal'), col = [.62, .64, .66];
       if (side > 0) { AS.use('atlasS').quad(A0, B0, B1, A1, steel, col); AS.use('atlasS').quad(B0, A0, A1, B1, steel, scaleRGB(col, .8)); } else { AS.use('atlasS').quad(B0, A0, A1, B1, steel, col); AS.use('atlasS').quad(A0, B0, B1, A1, steel, scaleRGB(col, .8)); }
@@ -177,6 +195,7 @@ export function buildRoads({B, K, graph, hub, field = null}) {
       // Follow the ribbon's miter and grade. No horizontal slab across the lane.
       for(const side of [-1,1]){
         const edge=side*(w/2+.16);
+        if(acrossJunction(a,b,side*(w/2+.5)))continue;
         const panel=(lo,hi,offset)=>{
           const points=[P3(a,offset,lo),P3(b,offset,lo),P3(b,offset,hi),P3(a,offset,hi)];
           A.use('atlas').quad(...points,conc,[.8,.81,.8]);
