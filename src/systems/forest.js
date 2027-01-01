@@ -4,7 +4,7 @@ import {mulberry32,TAU} from '../kit/util.js';
 const traits={tiger:{range:19,speed:7.2,damage:24},bear:{range:13,speed:5.3,damage:30}};
 const dark=0x211b18,cream=0xf4dcb2,grey=0x797773;
 
-export function forestLife({clear,collision,field,oval,pose}){
+export function forestLife({clear,collision,field,oval,pose,models}){
  const rng=mulberry32(4875),predators=[],elephants=[];
  const player={vulnerable:()=>false,hit:()=>{},warn:()=>{}};
  for(const [x,z] of [[-3600,-1300],[-4200,-1000],[-3000,-1700],[-4800,-830],[-3880,-1160],[-3300,-1500]]){
@@ -143,12 +143,12 @@ export function forestLife({clear,collision,field,oval,pose}){
   for(const a of predators){
    if(Math.hypot(a.x-p.x,a.z-p.z)>165)continue;
    if(dt>0)hunt(a,dt,t,p);
-   drawPredator(a);
+   if(!models.draw(a,t))drawPredator(a);
   }
-  if(player.crossing && Math.hypot(player.crossing.x-p.x,player.crossing.z-p.z)<150)drawElephant(player.crossing,t);
+  if(player.crossing && Math.hypot(player.crossing.x-p.x,player.crossing.z-p.z)<150&&!models.draw(player.crossing,t,player))drawElephant(player.crossing,t);
   for(const a of elephants){
    if(dt>0)visit(a,dt);
-   if(Math.hypot(a.x-p.x,a.z-p.z)<230)drawElephant(a,t);
+   if(Math.hypot(a.x-p.x,a.z-p.z)<230&&!models.draw(a,t))drawElephant(a,t);
   }
  }
  return {predators,elephants,player,update};

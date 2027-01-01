@@ -33,6 +33,7 @@ export function createFauna({scene, surfaceHeight, collision, field, town, roads
         if (spotOk(nx, nz)) { m.position.x = nx; m.position.z = nz; let da = Math.atan2(-tx, -tz) - d.yaw; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; d.yaw += da * Math.min(1, dt * 6); } else d.target = null; }
     }
     m.position.y = surfaceHeight(m.position.x, m.position.z); m.rotation.y = d.yaw; d.phase += dt * (speed > 0 ? speed * 5.5 : 1);
+    if(wildlife.models.draw({kind:'dog',...m.position,yaw:d.yaw+Math.PI,state:d.state,phase:d.phase},t,d)){m.visible=false;return}
     const lie = d.state === 'rest' ? 1 : 0; ud.body.position.y = -lie * .14; ud.body.scale.y = 1 - lie * .12;
     ud.legs.forEach((l, i) => { l.rotation.x = lie ? (i < 2 ? -1.2 : 1.2) : Math.sin(d.phase + (i % 2 ? 0 : Math.PI) + (i > 1 ? Math.PI * .5 : 0)) * Math.min(.9, speed * .35); l.position.y = lie ? .2 : .32; });
     ud.tail.rotation.z = Math.sin(t * (lie ? 1.5 : 6) + d.phase) * (lie ? .15 : .5);
@@ -52,12 +53,15 @@ export function createFauna({scene, surfaceHeight, collision, field, town, roads
   }
   function updateBirds(dt, t, p) {
     for (const f of flocks) {
-      const near = Math.hypot(f.center[0] - p.x, f.center[1] - p.z) < 1400; f.mesh.visible = near; if (!near) continue;
+      const near = Math.hypot(f.center[0] - p.x, f.center[1] - p.z) < 550; f.mesh.visible = near; if (!near) continue;
+      let replaced=0;
       f.birds.forEach((b, i) => {
         b.a += dt * f.sp.speed * b.dir / (f.radius / 60 + .3); const r = f.radius * b.dr, x = f.center[0] + Math.cos(b.a) * r, z = f.center[1] + Math.sin(b.a) * r;
         const y = surfaceHeight(x, z) + f.alt + b.dy + Math.sin(t * .6 + b.ph) * 3, flap = .5 + .5 * Math.abs(Math.sin(t * (f.sp.name === 'kite' ? 2.2 : 9) + b.ph));
+        if(wildlife.models.draw({kind:f.sp.name,x,y,z,yaw:-b.a+(b.dir<0?Math.PI:0),phase:b.ph*7},t,b)){replaced++;return}
         tmp.position.set(x, y, z); tmp.rotation.set(0, -(b.a + Math.PI / 2 * b.dir) + Math.PI / 2, Math.sin(t * .5 + b.ph) * .25); tmp.scale.set(f.sp.scale * (.45 + .55 * flap), f.sp.scale, f.sp.scale); tmp.updateMatrix(); f.mesh.setMatrixAt(i, tmp.matrix);
       });
+      f.mesh.visible=replaced!==f.birds.length;
       f.mesh.instanceMatrix.needsUpdate = true;
     }
   }

@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Kurukkanmoola • Wildlife</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#e2e6db;color:#193831;font:16px system-ui}canvas{display:block;touch-action:none;cursor:grab}header,footer{position:fixed;left:5vw;right:5vw;display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{top:5vh}footer{bottom:5vh}strong{letter-spacing:3px;font-size:12px;margin-right:auto}select,button{font:inherit;border:1px solid #19383140;border-radius:24px;padding:10px 16px;background:#ffffffb0;color:inherit;cursor:pointer}button{background:#193831;color:white}small{margin-left:auto}
+</style>
+<header><strong>KURUKKANMOOLA &nbsp; / &nbsp; WILDLIFE</strong><select aria-label="Animal" id="animal"></select></header>
+<footer><button id="prev">←</button><button id="next">→</button><select id="mode" aria-label="Motion"></select><button id="pause">Pause</button><small>Drag to rotate · Scroll to zoom</small></footer>
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/","model":"./src/systems/animal-models.js"}}</script>
+<script type="module">
+import * as T from 'three';
+import {animalRenderer} from 'model';
+const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.01,100);
+document.body.append(renderer.domElement);renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+scene.background=new T.Color(0xe2e6db);
+const sun=new T.DirectionalLight(0xfff2da,2.24);sun.position.set(4,6,3);
+scene.add(sun,new T.HemisphereLight(0xfffcf8,0xf4e3d4,1.72));
+const models=animalRenderer(scene),lib=await models.ready;
+const labels={deer:'Spotted deer',bear:'Sloth bear',macaque:'Lion-tailed macaque',tahr:'Nilgiri tahr',squirrel:'Malabar giant squirrel',gaur:'Indian gaur',elephant:'Asian elephant',buffalo:'Water buffalo',kingfisher:'White-throated kingfisher',boar:'Wild boar',sambar:'Sambar deer',dog:'Street dog',kite:'Black kite',otter:'Smooth-coated otter'};
+for(const {name:k} of lib.children)animal.add(new Option(labels[k]||k[0].toUpperCase()+k.slice(1),k));
+let a,center,size,angle=1.04,zoom=1,t=0,last=0,paused=false;
+function choose(){
+ const k=animal.value;models.begin();a={kind:k,x:0,y:0,z:0,yaw:0,phase:0};
+ models.draw(a,t,k);
+ models.rigs.get(k).root.updateMatrixWorld(true);const box=new T.Box3().setFromObject(models.rigs.get(k).root);
+ center=box.getCenter(new T.Vector3());size=box.getSize(new T.Vector3()).length();zoom=1;
+ let modes=['walk','graze','flee'];
+ if(['crow','egret','kingfisher','kite'].includes(k))modes=['fly'];
+ if(['crocodile','otter'].includes(k))modes=['swim'];
+ if(['tiger','bear'].includes(k))modes=['patrol','chase','strike'];
+ if(k==='elephant')modes=['walk','drink','bathe'];
+ if(['dog','macaque','squirrel','leopard'].includes(k))modes=['walk','rest','flee'];
+ mode.replaceChildren(...modes.map(m=>new Option(m[0].toUpperCase()+m.slice(1),m)));
+}
+animal.value='elephant';animal.onchange=choose;choose();
+function step(d){animal.selectedIndex=(animal.selectedIndex+animal.length+d)%animal.length;choose()}
+prev.onclick=()=>step(-1);next.onclick=()=>step(1);pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Play':'Pause'};
+const canvas=renderer.domElement;
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))angle-=e.movementX*.01};
+canvas.onwheel=e=>zoom=T.MathUtils.clamp(zoom+e.deltaY*.001,.45,2);
+onresize=()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize();
+renderer.setAnimationLoop(now=>{
+ const dt=paused?0:Math.min(.06,(now-last)/1000);last=now;t+=dt;
+ a.state=mode.value;a.wind=t%.55;
+ const r=models.rigs.get(a.kind);
+ if(['walk','flee','chase','patrol','swim'].includes(a.state))a.z+=dt*(r.hip||.5)*(['flee','chase'].includes(a.state)?6:1.52);
+ models.draw(a,t,a.kind);r.root.position.z-=a.z;
+ cam.position.set(Math.sin(angle),.19,Math.cos(angle)).multiplyScalar(size*1.98*zoom/Math.min(1,cam.aspect)).add(center);
+ cam.lookAt(center);renderer.render(scene,cam)
+});
+</script></html>
+

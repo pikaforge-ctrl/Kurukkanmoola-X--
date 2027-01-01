@@ -1,3 +1,4 @@
+import {animalRenderer} from './animal-models.js';
 import {forestLife} from "./forest.js";
 import * as T from 'three';
 import {mulberry32,TAU} from '../kit/util.js';
@@ -49,7 +50,50 @@ export function createWildlife({scene,field,collision,surfaceHeight}){
   }
  }
  // All visible animal parts use one dynamic instance buffer.
- const forest=forestLife({clear,collision,field,oval,pose});
+ const models=animalRenderer(scene,surfaceHeight);
+ const locals=[],swimmers=[];
+ const sites=[
+  ['tahr',-4570,2940,3],['sambar',-4310,3210,2],['gaur',-3880,2940,3],
+  ['elephant',-3500,2750,1],['leopard',-4040,3480,1],['sambar',-4690,3320,2],
+  ['macaque',-4200,-1000,4],['squirrel',-3600,-1300,3],['macaque',-3300,-1500,3],
+  ['buffalo',-1720,-1950,4],['cow',-1680,-1930,3],['chicken',-1720,-1950,5],
+  ['chicken',1194,1750,5],['cow',1194,1750,2],['goat',1194,1750,3]
+ ];
+ const rng=mulberry32(592);
+ function open(x,z){return field.clearance(x,z)>1.2&&!collision.circleHits(x,z,1)&&waterInfo(x,z).distance>2}
+ for(const [kind,cx,cz,count] of sites){
+  for(let i=0;i<count;i++)for(let j=0;j<120;j++){
+   const x=cx+(rng()-.5)*(32+j),z=cz+(rng()-.5)*(32+j);
+   if(!open(x,z)||locals.some(a=>Math.hypot(x-a.x,z-a.z)<3))continue;
+   locals.push({kind,x,z,y:surfaceHeight(x,z),home:{x,z},yaw:rng()*TAU,phase:rng()*TAU,
+    timer:rng()*5,state:'graze',scale:1-rng()*.13,stag:i===0});
+   break;
+  }
+ }
+ for(const [i,a] of crocs.entries()){
+  if(i%3===0)swimmers.push({...a,kind:'otter',phase:2,rate:.31,scale:1});
+  if(i%2===0)swimmers.push({...a,kind:'kingfisher',phase:4,rate:.83,scale:1,y:a.y+1.7});
+ }
+ function localStep(a,dt,t,p){
+  const dist=Math.hypot(a.x-p.x,a.z-p.z);
+  if(dist>160)return;
+  const small=['chicken','squirrel','macaque'].includes(a.kind);
+  if(dist<(small?4:7)){a.state='flee';a.yaw=Math.atan2(a.x-p.x,a.z-p.z);a.timer=1}
+  else if((a.timer-=dt)<=0){
+   const home=Math.hypot(a.home.x-a.x,a.home.z-a.z)>9;
+   a.state=home||a.state==='graze'?'walk':'graze';
+   a.yaw=home?Math.atan2(a.home.x-a.x,a.home.z-a.z):rng()*TAU;
+   a.timer=2+rng()*4;
+  }
+  if(a.state!=='graze'){
+   const d=dt*(a.state==='flee'?(small?2.3:4):small?.38:1);
+   const x=a.x+d*Math.sin(a.yaw),z=a.z+d*Math.cos(a.yaw),y=surfaceHeight(x,z);
+   if(open(x,z)&&Math.abs(y-a.y)<d*.59+.015&&!locals.some(b=>a!==b&&Math.hypot(b.x-x,b.z-z)<(small?.56:1.7)))Object.assign(a,{x,z,y});
+   else {a.yaw+=1.7;a.timer=.65}
+  }
+  models.draw(a,t);
+ }
+ const forest=forestLife({models,clear,collision,field,oval,pose});
  const mesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.82}),48*(herd.length+crocs.length)+64*(forest.predators.length+forest.elephants.length));
  mesh.name='Forest and backwater wildlife';mesh.frustumCulled=false;mesh.count=0;
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);
@@ -141,21 +185,29 @@ export function createWildlife({scene,field,collision,surfaceHeight}){
   }
  }
  function update(dt,t,p){
+  models.begin();
+  for(const a of locals)localStep(a,Math.min(dt,.08),t,p);
+  for(const a of swimmers){
+   if(Math.hypot(a.cx-p.x,a.cz-p.z)>160)continue;
+   a.phase+=dt*a.rate;
+   a.x=a.cx+6*Math.cos(a.phase);a.z=a.cz+6*Math.sin(a.phase);a.yaw=-a.phase;
+   models.draw(a,t);
+  }
   mesh.count=0;
   forest.update(Math.min(dt,.1),t,p);
   for(const a of herd){
    const dist=Math.hypot(a.x-p.x,a.z-p.z);
    if(dist>175)continue;
-   advance(a,Math.min(dt,.08),p,Math.hypot(dist,p.y-a.y));mammal(a,t);
+   advance(a,Math.min(dt,.08),p,Math.hypot(dist,p.y-a.y));if(!models.draw(a,t))mammal(a,t);
   }
   for(const a of crocs){
    if(Math.hypot(a.cx-p.x,a.cz-p.z)>220)continue;
    a.phase+=dt*a.rate;
    a.x=a.cx+10*Math.cos(a.phase);a.z=a.cz+8*Math.sin(a.phase);
-   a.yaw=Math.atan2(-10*Math.sin(a.phase),8*Math.cos(a.phase));crocodile(a,t);
+   a.yaw=Math.atan2(-10*Math.sin(a.phase),8*Math.cos(a.phase));if(!models.draw(a,t))crocodile(a,t);
   }
   mesh.visible=mesh.count>0;
   if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true}
  }
- return {herd,crocs,mesh,forest,update};
+ return {models,locals,swimmers,herd,crocs,mesh,forest,update};
 }

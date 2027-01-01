@@ -125,62 +125,6 @@ export function buildLandscape(scene,colliders){
  stats.teaBushes=teaPoints.length;
 
 
- // Low-poly Kerala mountain wildlife, placed as static scenic encounters.
- const animalRoot=new THREE.Group(); scene.add(animalRoot);
- const animalMat={
-   dark:new THREE.MeshStandardMaterial({color:'#43372b',roughness:.95}),
-   brown:new THREE.MeshStandardMaterial({color:'#7a593b',roughness:.95}),
-   tan:new THREE.MeshStandardMaterial({color:'#b18a5e',roughness:.95}),
-   grey:new THREE.MeshStandardMaterial({color:'#77736a',roughness:.98}),
-   black:new THREE.MeshStandardMaterial({color:'#26251f',roughness:.98}),
-   white:new THREE.MeshStandardMaterial({color:'#d8d0bf',roughness:.95})
- };
- function primitiveAnimal(kind,x,z,scale=1,rot=0){
-   const g=new THREE.Group();
-   g.position.set(x,terrainHeight(x,z),z); g.rotation.y=rot; g.scale.setScalar(scale); animalRoot.add(g);
-   const body=(m,sx,sy,sz,px,py,pz)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);q.position.set(px,py,pz);g.add(q);return q;};
-   const sph=(m,sx,sy,sz,px,py,pz)=>{const q=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),m);q.scale.set(sx,sy,sz);q.position.set(px,py,pz);g.add(q);return q;};
-   const leg=(m,px,pz,h)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,h,6),m);q.position.set(px,h/2,pz);g.add(q);};
-   const horn=(px,pz,lean)=>{const q=new THREE.Mesh(new THREE.ConeGeometry(.055,.48,6),animalMat.white);q.position.set(px,1.42,pz);q.rotation.z=lean;q.rotation.x=.1;g.add(q);};
-
-   if(kind==='Nilgiri Tahr'){
-     sph(animalMat.tan,.52,.38,.9,0,1.0,0); sph(animalMat.tan,.34,.34,.38,0,1.38,-.52);
-     for(const [px,pz] of [[-.27,-.3],[.27,-.3],[-.27,.3],[.27,.3]]) leg(animalMat.dark,px,pz,.72);
-     horn(-.16,-.67,-.22); horn(.16,-.67,.22);
-   } else if(kind==='Sambar Deer'){
-     sph(animalMat.brown,.62,.48,1.0,0,1.05,0); sph(animalMat.brown,.34,.32,.55,0,1.45,-.65);
-     for(const [px,pz] of [[-.3,-.35],[.3,-.35],[-.3,.35],[.3,.35]]) leg(animalMat.dark,px,pz,.9);
-     horn(-.18,-.88,-.16); horn(.18,-.88,.16);
-   } else if(kind==='Gaur'){
-     sph(animalMat.dark,.85,.7,1.25,0,1.15,0); sph(animalMat.dark,.46,.45,.55,0,1.52,-.83);
-     for(const [px,pz] of [[-.45,-.42],[.45,-.42],[-.45,.42],[.45,.42]]) leg(animalMat.dark,px,pz,1.05);
-     horn(-.24,-1.05,-.18); horn(.24,-1.05,.18);
-     body(animalMat.white,.08,.45,.75,-.44,1.15,-.02); body(animalMat.white,.08,.45,.75,.44,1.15,-.02);
-   } else if(kind==='Asian Elephant'){
-     sph(animalMat.grey,1.0,.82,1.55,0,1.25,0); sph(animalMat.grey,.65,.65,.72,0,1.65,-1.05);
-     for(const [px,pz] of [[-.6,-.58],[.6,-.58],[-.6,.58],[.6,.58]]) leg(animalMat.grey,px,pz,1.25);
-     const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,.9,8),animalMat.grey);
-     trunk.position.set(0,1.18,-1.48); trunk.rotation.x=-.35; g.add(trunk);
-     sph(animalMat.grey,.16,.16,.08,-.47,1.75,-1.35); sph(animalMat.grey,.16,.16,.08,.47,1.75,-1.35);
-   } else if(kind==='Leopard'){
-     sph(animalMat.tan,.55,.38,1.05,0,.9,0); sph(animalMat.tan,.34,.32,.4,0,1.18,-.62);
-     for(const [px,pz] of [[-.28,-.35],[.28,-.35],[-.28,.35],[.28,.35]]) leg(animalMat.tan,px,pz,.65);
-     for(const [sx,sz] of [[-.12,-.72],[.12,-.72],[-.12,-.54],[.12,-.54]]) sph(animalMat.black,.035,.035,.035,sx,1.24,sz);
-     const tail=new THREE.Mesh(new THREE.CylinderGeometry(.035,.07,.8,6),animalMat.tan);tail.position.set(.45,.9,.7);tail.rotation.x=1.0;tail.rotation.z=.3;g.add(tail);
-   }
-   g.userData.animalKind=kind;
-   return g;
- }
- const wildlife=[
-   ['Nilgiri Tahr',-4570,2940,.9,.25],
-   ['Sambar Deer',-4310,3210,1.0,-.35],
-   ['Gaur',-3880,2940,1.15,.55],
-   ['Asian Elephant',-3500,2750,1.0,-.6],
-   ['Leopard',-4040,3480,.85,.15],
-   ['Sambar Deer',-4690,3320,.9,.8]
- ];
- wildlife.forEach(a=>primitiveAnimal(...a));
-
  function update(t,p,quality){time.value=t;}
  return {terrainMeshes,waterMeshes,simpleWater:null,update,stats,clear};
 }

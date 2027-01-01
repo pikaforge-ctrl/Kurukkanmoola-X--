@@ -1,3 +1,4 @@
+import {animalRenderer} from './systems/animal-models.js';
 import {crossing} from './crossing.js'
 import {estateRoad,harvest} from './world-layout.js'
 import {settlement,greenBelt,amber} from './highlands.js'
@@ -193,7 +194,16 @@ export function highPass(scene,world,say,bank,car,audio,refresh){
  if(kind==='elephant')beam(a,[0,1.5,.95],[0,.27,1.27],.12,m)
  if(kind==='monkey')beam(a,[0,1,-.6],[0,2,-1.3],.06,m)
  animals.push({s,a,kind})
- motions.push([g,t=>{const z=12*Math.sin(t*.135+i);a.position.set(0,surfaceHeight(...point(s,0,z))-s.y-.16,z);a.rotation.y=Math.cos(t*.135+i)>0?0:Math.PI;legs.forEach((m,k)=>m.rotation.x=Math.sin(t*6+k*3)*.32)}])
+ const renderer=animalRenderer(g)
+ const actor={kind:kind==='monkey'?'macaque':kind,state:'walk',x:0,phase:i,scale:1}
+ motions.push([g,t=>{
+   const z=12*Math.sin(t*.135+i)
+   a.position.set(0,surfaceHeight(...point(s,0,z))-s.y-.16,z)
+   a.rotation.y=Math.cos(t*.135+i)>0?0:Math.PI
+   Object.assign(actor,{z,y:a.position.y,yaw:a.rotation.y})
+   a.visible=!renderer.draw(actor,t)
+   if(a.visible)legs.forEach((m,k)=>m.rotation.x=Math.sin(t*6+k*3)*.32)
+ }])
  }
  greenBelt(scene,world,route,group,random,motions);const detail=batchPass(chunks,gate,slide,pools)
  const food={3:[['Coffee',25]],10:[['Tea',10],['Pazhampori',15],['Vada',12]],12:[['Homemade chocolate',45]],15:[['Kerala meals',80],['Appam & stew',65]]}
