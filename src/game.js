@@ -123,24 +123,12 @@ let money=identity.name?0:Number(localStorage.getItem('kurukkanmoola-x-money'))|
 const makePlayerId=()=>{try{if(globalThis.crypto&&typeof globalThis.crypto.randomUUID==='function')return globalThis.crypto.randomUUID();}catch(e){}return 'kx-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+'-'+Math.random().toString(36).slice(2,10)};
 let playerId=sessionStorage.getItem('kurukkanmoola-x-player-id')||makePlayerId(),playerName=identity.name||localStorage.getItem('kurukkanmoola-x-name')||'',playerGender=localStorage.getItem('kurukkanmoola-x-gender')||'male';
 const remotePlayers=new Map(); let lastNetwork=0,lastLeaderboard=0;
-import {engineURL} from './systems/jeep-audio.js';
-const jeepEngine=new Audio(engineURL);
-jeepEngine.loop=true;
-jeepEngine.preservesPitch=false;
-let engineActive=false;
-function syncJeepEngine(){
- const active=started&&!paused&&!document.hidden&&driving?.kind==='highrange';
- if(active){
-  const throttle=Math.min(1,Math.abs(driving.speed)/22);
-  jeepEngine.volume=.24+.21*throttle;
-  jeepEngine.playbackRate=.9+.55*throttle;
- }
- if(active===engineActive)return;
- engineActive=active;
- if(active)jeepEngine.play().catch(()=>{});
- else jeepEngine.pause();
+import {driveAudio} from './systems/drive-audio.js';
+function syncDriveAudio(){
+ const enabled=started&&!paused&&!document.hidden&&!$('#pfGarage').open;
+ driveAudio(gameSfx.context(),enabled?driving:null);
 }
-document.addEventListener('visibilitychange',syncJeepEngine);
+document.addEventListener('visibilitychange',syncDriveAudio);
 const music=$('#gameMusic');
 function makePlayerLabel(name,gender){
  const c=document.createElement('canvas'); c.width=512; c.height=96; const ctx=c.getContext('2d');
@@ -464,7 +452,7 @@ function crewState(r){
  crew.update(r)
  for(const [id,v] of ownedCars){
   if(r.multi.cars.some(c=>c.id===id&&c.mine&&!c.price))continue
-  if(v===driving){driving=null;player.visible=true;syncJeepEngine()}
+  if(v===driving){driving=null;player.visible=true;syncDriveAudio()}
   scene.remove(v.mesh);ownedCars.delete(id)
   const index=world.parked.indexOf(v);if(index>=0)world.parked.splice(index,1)
  }
@@ -712,7 +700,7 @@ const kmx=motorsport({scene,world,toast,rpc:(op,args)=>pf.rpc(op,args),pay:addMo
  }})
 const pf=paddock({scene,world,toast,car:()=>driving,pos:activePosition,quality:()=>$('#quality').value,route:p=>{waypoint=p;manualWaypoint=true},net,id:()=>playerId,keys,park:kmx,player,base:driveHeight,
  ready:()=>started&&!paused&&!passenger&&!cabin.active&&journey.state.aboard===null&&!depot?.active()&&!drivingPlane&&!inside&&!metro.state.active&&!interiors.active,open:openDialog,close:closeDialog,pay:addMoney,blocked:vehicleBlocked,enter:enterExit,presence:sendPlayerState,drain:async()=>{while(pfNetworkBusy)await new Promise(r=>setTimeout(r,20))},
- mount:v=>{driving=v;player.visible=false;player.position.copy(v.mesh.position);orbit=v.mesh.rotation.y;pitch=.21;camDistance=Math.max(5.5,v.length*1.72);gesture='';firstPerson=false;syncJeepEngine();return sendPlayerState()}})
+ mount:v=>{driving=v;player.visible=false;player.position.copy(v.mesh.position);orbit=v.mesh.rotation.y;pitch=.21;camDistance=Math.max(5.5,v.length*1.72);gesture='';firstPerson=false;syncDriveAudio();return sendPlayerState()}})
 {const b=document.createElement('button');b.textContent=kmxGate.name;b.onclick=()=>{waypoint=kmxGate;manualWaypoint=true;closeDialog('garage');toast('KMX • Eastern Bypass • Y for events inside')};$('#vehicleList').appendChild(b)}
 if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoola Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};manualWaypoint=true;closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};manualWaypoint=true;closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
@@ -977,7 +965,7 @@ function enterExit(){
    if(hijacked)say('hijack');
    else if(v.kind==='auto')say('auto');
    else if(busKind(v.kind))say('bus');
-   driving=v;gameSfx.door(v.kind);syncJeepEngine();act('Enter',.42);player.visible=false;v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
+   driving=v;gameSfx.door(v.kind);syncDriveAudio();act('Enter',.42);player.visible=false;v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
    if(!v.machine&&!player.visible&&!v.driver&&v.visual){v.driver=seatedDriver(v);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
    toast(hijacked?'You hijacked the '+v.spec.name+'! The driver bails out.':v.spec.name+' · W/S accelerate & reverse · Space brakes'+(v.kind==='bicycle'?' · N bell':' · N horn'));
  }
@@ -1579,12 +1567,12 @@ function renderWorld(dt){eastTick(paused?0:dt,player.position);
  try{if(quality==='low')renderer.render(scene,camera);else composer.render(dt)}
  finally{if(shell)shell.visible=visible;lens.finish()}
 }
-function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){if(!window.__manualRender)renderer.render(scene,camera);return;}if(document.hidden||$('#pfGarage').open){previous=now;return}
+function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){if(!window.__manualRender)renderer.render(scene,camera);return;}if(document.hidden||$('#pfGarage').open){syncDriveAudio();previous=now;return}
  if(paused && started && ($('#pause').open || $('#fullMap').open)){
   // Keep the last scene on screen. The atlas still needs pan/zoom updates.
   previous=now
   updatePad?.(true,'walk')
-  syncJeepEngine()
+  syncDriveAudio()
   updateSoundscape(now)
   if($('#fullMap').open && now-lastAtlasDraw>=100){
    drawMap($('#largeMap'),true)
@@ -1594,7 +1582,7 @@ function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){if(!
  }const rawDt=previous===null?0:Math.max(0,(now-previous)/1000),dt=Math.min(rawDt,.05);previous=now;elapsed+=paused&&started?0:dt;
  updatePad?.(paused||cabin.riding,driving?.machine?'race':drivingPlane?'plane':driving||passenger?'drive':'walk')
  if(started){updateSoundscape(now);phone.show();crew.show()}if(passenger)followDriver();if(!paused){if(!passenger&&!cabin.riding)updatePlayer(dt);localLife.tick(dt);updateTraffic(dt);updateRemotePlayers(dt);updateJob(dt);}else{updateRemotePlayers(dt);}if(!drivingPlane)updatePlane(dt);if(cabin.active&&(passenger||(!cabin.riding&&cabin.vehicle!==driving)))cabin.reset();cabin.sync(paused?0:dt);updateLights(dt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);renderWorld(paused?0:dt);
- syncJeepEngine();
+ syncDriveAudio();
  frameCount++;frameTime+=rawDt;if(frameTime>1){
   const fps=frameCount/frameTime;
   if(autoQuality&&!paused&&!document.hidden){
