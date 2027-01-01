@@ -104,9 +104,9 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
   // Post pass: ambient occlusion + raymarched ground fog
   for(const t of [composer.renderTarget1,composer.renderTarget2]){t.depthTexture=new THREE.DepthTexture(t.width,t.height);t.dispose();}
   const pass=new ShaderPass({uniforms:{tDiffuse:{value:null},tDepth:{value:null},invProj:{value:new THREE.Matrix4()},camWorld:{value:new THREE.Matrix4()},
-      historyTex:{value:null},historyOK:{value:0},raining:{value:0},ultra:{value:0},previousVP:{value:new THREE.Matrix4()},blur:{value:0},proj:{value:new THREE.Matrix4()},sunDir:{value:new THREE.Vector3()},time,fog:{value:0},ground:{value:0},day:{value:1}},
+      historyTex:{value:null},historyOK:{value:0},raining:{value:0},ultra:{value:0},rawLook:{value:0},previousVP:{value:new THREE.Matrix4()},blur:{value:0},proj:{value:new THREE.Matrix4()},sunDir:{value:new THREE.Vector3()},time,fog:{value:0},ground:{value:0},day:{value:1}},
     vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform sampler2D tDiffuse,tDepth,historyTex; uniform float historyOK,raining,ultra;uniform mat4 invProj,camWorld,proj,previousVP;uniform float blur;uniform vec3 sunDir;uniform float time,fog,ground,day;varying vec2 vUv;
+    fragmentShader:`uniform sampler2D tDiffuse,tDepth,historyTex; uniform float historyOK,raining,ultra,rawLook;uniform mat4 invProj,camWorld,proj,previousVP;uniform float blur;uniform vec3 sunDir;uniform float time,fog,ground,day;varying vec2 vUv;
     vec3 viewAt(vec2 uv){vec4 q=invProj*vec4(vec3(uv,texture2D(tDepth,uv).x)*2.-1.,1.);return q.xyz/q.w;}
     float hash(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
     float vn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -136,13 +136,15 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
           vec4 c=proj*vec4(P+vec3(cos(a)*r,sin(a)*r,0.)+N*r*.6,1.);vec3 S=viewAt(c.xy/c.w*.5+.5),d=S-P;
           float visibleSurface=max(dot(N,unit(d))-.15,0.)*(1.-smoothstep(.5,1.8,length(d)));
           occ+=visibleSurface;
-          if(ultra>.5)bounced+=min(vec3(1.4),safe(texture2D(tDiffuse,c.xy/c.w*.5+.5).rgb))*visibleSurface;}
-        col+=bounced*col*.046;col*=1.-clamp(occ*.16,0.,.5)*(1.-smoothstep(40.,60.,-P.z));}
+          if(ultra>.5||rawLook>.5)bounced+=min(vec3(1.4),safe(texture2D(tDiffuse,c.xy/c.w*.5+.5).rgb))*visibleSurface;}
+        col+=bounced*col*mix(.046,.027,rawLook);col*=1.-clamp(occ*mix(.16,.12,rawLook),0.,mix(.5,.32,rawLook))*(1.-smoothstep(40.,60.,-P.z));}
       vec3 ro=camWorld[3].xyz,ray=world-ro;float len=min(length(ray),220.),stp=len/12.,sum=0.;vec3 dir=unit(ray);
       for(int i=0;i<12;i++){vec3 q=ro+dir*stp*(float(i)+jitter);sum+=exp(-max(q.y-ground,0.)/9.)*(.3+vn(q.xz*.035+time*.08))*stp;}
       float amount=(1.-exp(-sum*fog))*(depth<1.?1.:.4),glow=pow(max(dot(dir,sunDir),0.),8.);
-      col=mix(col,(vec3(.55,.64,.66)+vec3(.55,.35,.12)*glow)*day,amount);
+      col=mix(col,(vec3(.55,.64,.66)+vec3(.55,.35,.12)*glow*(1.-rawLook*.8))*day,amount);
       ${grade}
+      // Small linear-light chroma correction before the single OutputPass.
+      if(rawLook>.5)col=mix(vec3(dot(col,vec3(.2126,.7152,.0722))),col,.92);
       gl_FragColor=vec4(safe(col),1.);}`});
   pass.uniforms.time=time;
   composer.insertPass(pass,1);
@@ -150,21 +152,23 @@ export function createRealism({renderer,composer,scene,camera,sun,collision,wate
   let valid=false;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
-  return {pass,group,update(dt,{quality,outdoors,weather,night,groundY,speed=0}){
+  return {pass,group,update(dt,{quality,raw=false,outdoors,weather,night,groundY,speed=0}){
+    u.rawLook.value=Number(raw);
     time.value+=dt;mistTime.value+=dt;mist.visible=quality!=='low';
     for(const c of bank){const near=Math.hypot(c.x-camera.position.x,c.z-camera.position.z)<(quality==='high'?800:550);for(const m of c.meshes)m.visible=near;}
-    if(water){const mud=water.material.userData.uniforms.uMud;mud.value+=((weather==='rain'?1:0)-mud.value)*Math.min(1,dt*.3);}dust.visible=outdoors&&quality!=='low'&&weather!=='rain';
+    if(water){const mud=water.material.userData.uniforms.uMud;mud.value+=((weather==='rain'?1:0)-mud.value)*Math.min(1,dt*.3);}dust.visible=outdoors&&!raw&&quality!=='low'&&weather!=='rain';
     if(quality==='low')return;
     camera.updateMatrixWorld();
     const rolling=outdoors&&quality==='high'&&dt>0&&dt<.1&&speed>7
     u.previousVP.value.copy(previous)
     u.blur.value=valid&&rolling&&lastPos.distanceTo(camera.position)<6&&lastQ.angleTo(camera.quaternion)<.22?
-      THREE.MathUtils.smoothstep(speed,7,29)*Math.min(.65,.009/dt):0
+      THREE.MathUtils.smoothstep(speed,7,29)*Math.min(raw?.25:.65,(raw?.004:.009)/dt):0
     previous.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     lastPos.copy(camera.position);lastQ.copy(camera.quaternion);valid=rolling
     u.tDepth.value=composer.readBuffer.depthTexture;
     u.invProj.value.copy(camera.projectionMatrixInverse);u.proj.value.copy(camera.projectionMatrix);u.camWorld.value.copy(camera.matrixWorld);
-    u.fog.value=!outdoors?0:weather==='rain'?.006:weather==='cloud'?.0035:.0018;
+    u.fog.value=!outdoors?0:(weather==='rain'?.006:weather==='cloud'?.0035:.0018)*(raw?.66:1);
     u.ground.value=groundY;u.day.value=night?.2:1;
     u.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();}};
 }
+

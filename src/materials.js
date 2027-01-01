@@ -50,8 +50,8 @@ export async function loadPBR(renderer){
   for(const t of [color,normal,roughness]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.copy(repeat);t.anisotropy=anisotropy;}
   color.colorSpace=THREE.SRGBColorSpace;materials[key].map=color;materials[key].normalMap=normal;materials[key].roughnessMap=roughness;materials[key].bumpMap=null;materials[key].normalScale.setScalar(key==='road'?.55:key==='plaster'?.35:.8);materials[key].roughness=1;materials[key].needsUpdate=true;
  }));
- materials.grass.color.set('#679d85');materials.paving.userData.planarScale=.5;
- materials.glass.color.set('#668189');materials.glass.metalness=.6;materials.glass.roughness=.08;materials.glass.envMapIntensity=1.2;materials.glass.transparent=true;materials.glass.opacity=.5;materials.glass.depthWrite=false;   // see-through glass: drivers and seats show
+ materials.grass.color.set('#9da68c');materials.paving.userData.planarScale=.5;
+ materials.glass.color.set('#668189');materials.glass.metalness=0;materials.glass.roughness=.12;materials.glass.envMapIntensity=.85;materials.glass.transparent=true;materials.glass.opacity=.5;materials.glass.depthWrite=false;   // see-through glass: drivers and seats show
 }
 function palmTexture(){
  const c=document.createElement('canvas');c.width=256;c.height=1024;const ctx=c.getContext('2d');
@@ -59,4 +59,5 @@ function palmTexture(){
  for(let i=0;i<45;i++){const y=35+i*20;const width=Math.pow(Math.sin((y/1024)*Math.PI),.5)*123;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(128,y);ctx.bezierCurveTo(128+side*width*.28,y-12,128+side*width*.8,y-45,128+side*width,y-18);ctx.bezierCurveTo(128+side*width*.72,y+1,128+side*width*.35,y+5,128,y+12);ctx.fill();ctx.strokeStyle='#b6b57450';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(128,y+4);ctx.quadraticCurveTo(128+side*width*.65,y-6,128+side*width,y-18);ctx.stroke();}}
  ctx.strokeStyle='#7d8040';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(128,0);ctx.lineTo(128,1010);ctx.stroke();const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
-materials.palmLeaf=new THREE.MeshStandardMaterial({map:palmTexture(),alphaTest:.4,side:THREE.DoubleSide,roughness:.85,color:'#bccf87'});
+materials.palmLeaf=new THREE.MeshStandardMaterial({map:palmTexture(),alphaTest:.4,side:THREE.DoubleSide,roughness:.85,color:'#c2c6ae'});
+

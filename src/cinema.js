@@ -5,10 +5,10 @@ import {mulberry32} from './kit/util.js'
 import {stops,terrainHeight} from './world-layout.js'
 
 export const grade=`
+ vec3 low=col,high=col;
  if(ultra>.5){
   vec2 px=1./vec2(textureSize(tDiffuse,0));
-  vec3 N=unit(cross(dFdx(P),dFdy(P)));
-  vec3 low=col,high=col,soft=vec3(0.);
+  vec3 soft=vec3(0.);
   float focus=max(4.,-viewAt(vec2(.5)).z);
   float coc=clamp(abs(1./max(.5,-P.z)-1./focus)*4.,0.,1.);
   for(int i=0;i<8;i++){
@@ -18,7 +18,10 @@ export const grade=`
    low=min(low,c);high=max(high,c);soft+=c;
   }
   col=mix(col,soft*.125,coc*.44);
-  if(raining>.01&&depth<1.&&-P.z<55.&&(mat3(camWorld)*N).y>.86){
+ }
+ if((ultra>.5||rawLook>.5)&&raining>.01&&depth<1.&&-P.z<55.){
+  vec3 N=unit(cross(dFdx(P),dFdy(P)));
+  if((mat3(camWorld)*N).y>.86){
    vec3 D=reflect(unit(P),N);
    for(int i=1;i<=18;i++){
     float f=float(i);vec3 q=P+D*(.14*f+.055*f*f);
@@ -28,11 +31,13 @@ export const grade=`
     if(any(lessThan(st,vec2(.01)))||any(greaterThan(st,vec2(.99))))break;
     float gap=viewAt(st).z-q.z;
     if(gap>0.&&gap<.15+.05*f){
-     col=mix(col,safe(texture2D(tDiffuse,st).rgb),raining*.28*pow(1.-abs(dot(N,unit(P))),2.)*smoothstep(.0,.15,min(st.y,1.-st.y)));
+     col=mix(col,safe(texture2D(tDiffuse,st).rgb),raining*mix(.28,.18,rawLook)*pow(1.-abs(dot(N,unit(P))),2.)*smoothstep(.0,.15,min(st.y,1.-st.y)));
      break;
     }
    }
   }
+ }
+ if(ultra>.5){
   vec4 source=proj*vec4(transpose(mat3(camWorld))*sunDir,0.);
   if(source.w>.15&&day>.8&&raining<.1){
    vec2 toSun=source.xy/source.w*.5+.5-vUv;
@@ -60,8 +65,10 @@ export const grade=`
   }
   float haze=1.-exp(-.00062*length(ray));
   if(depth<1.)col=mix(col,day*vec3(.43,.54,.61),haze*.44);
-  col=mix(vec3(dot(col,vec3(.2126,.7152,.0722))),col,.936);
-  col*=mix(vec3(.95,1.,1.045),vec3(1.036,1.,.96),smoothstep(.035,.66,col.g));
+  if(rawLook<.5){
+   col=mix(vec3(dot(col,vec3(.2126,.7152,.0722))),col,.936);
+   col*=mix(vec3(.95,1.,1.045),vec3(1.036,1.,.96),smoothstep(.035,.66,col.g));
+  }
  }`
 
 export function cinema(scene,camera,renderer,composer,pass){
@@ -189,3 +196,4 @@ export function shadowCascade(scene,sun){
  near.target.updateMatrixWorld()
  }
 }
+

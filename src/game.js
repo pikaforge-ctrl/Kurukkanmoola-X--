@@ -61,6 +61,7 @@ import {createMetroInterior} from './systems/metro-interior.js';
 import * as THREE from 'three';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {createRealism} from './systems/realism.js';
+import {lightingProfile,adaptExposure,renderTier} from './systems/raw-lighting.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -109,11 +110,13 @@ function ratio(q){
  return Math.min(devicePixelRatio,q==='high'?1.5:1)
 
 }
-const renderer=startGraphics();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(ratio('low'));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;$('#world').appendChild(renderer.domElement);
+const renderer=startGraphics();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(ratio('low'));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.03;$('#world').appendChild(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(53,innerWidth/innerHeight,.15,16000);camera.position.set(35,90,-24);
 const sky=new Sky();sky.scale.setScalar(4000);scene.add(sky);sky.material.uniforms.turbidity.value=3.5;sky.material.uniforms.rayleigh.value=2.5;sky.material.uniforms.mieCoefficient.value=.004;sky.material.uniforms.mieDirectionalG.value=.83;
 const sun=new THREE.DirectionalLight('#ffe0b0',3.2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-120,right:120,top:120,bottom:-120,near:1,far:900});sun.shadow.bias=-.00035;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
-const ambient=new THREE.HemisphereLight('#b4ccd0','#52603e',1.6);scene.add(ambient);
+const ambient=new THREE.HemisphereLight('#dae3e9','#8c8374',.65);scene.add(ambient);
+const lightColors={night:new THREE.Color('#9caec6'),warm:new THREE.Color('#ffe2c2'),day:new THREE.Color('#fff6e9'),cloud:new THREE.Color('#eef0ed'),skyNight:new THREE.Color('#14202c'),skyDawn:new THREE.Color('#a5aaa9'),skyDay:new THREE.Color('#b0c5ce'),skyCloud:new THREE.Color('#aeb7ba'),skyRain:new THREE.Color('#899599')};
+const skyColor=new THREE.Color(),dayColor=new THREE.Color();
 const sunDir=new THREE.Vector3(-.5,.43,.4).normalize();sky.material.uniforms.sunPosition.value.copy(sunDir);
 const pmrem=new THREE.PMREMGenerator(renderer);const skyScene=new THREE.Scene();skyScene.add(sky.clone());scene.environment=pmrem.fromScene(skyScene,.04,.1,6000).texture;scene.environmentIntensity=.55;pmrem.dispose();
 // One synchronized time source drives lighting, the clock and weather.
@@ -1044,17 +1047,19 @@ const updatePad=touch?installTouch(renderer.domElement,(dx,dy)=>{
  if(!paused){orbit-=dx*.007;pitch=clamp(pitch+dy*.005,-.12,.85)}
 },syncPause):null
 if(!touch)renderer.domElement.addEventListener('pointerdown',e=>{if(paused)return;viewport.focus({preventScroll:true});dragging=true;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||paused)return;if(cabin.active){cabin.look(e.movementX,e.movementY);return}orbit-=e.movementX*.004;pitch=clamp(pitch+e.movementY*.003,-.12,.85);});renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();camDistance=clamp(camDistance+e.deltaY*.008,3,24);},{passive:false});renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-function setQuality(q){const label=q;if(q==='ultra')q='high';quality=q;renderer.setPixelRatio(ratio(q));renderer.shadowMap.enabled=q!=='low';const shadowSize=q==='high'?2048:q==='medium'?1536:512;
+function setQuality(preset){const label=['raw','ultra','high','medium','low'].includes(preset)?preset:'low';const q=renderTier(label);quality=q;renderer.toneMapping=label==='ultra'?THREE.ACESFilmicToneMapping:THREE.NeutralToneMapping;renderer.setPixelRatio(ratio(q));renderer.shadowMap.enabled=q!=='low';const shadowSize=q==='high'?2048:q==='medium'?1536:512;
  const reach=q==='high'?72:54;
  Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:1,far:280});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00016;sun.shadow.normalBias=.035;
- sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=q==='high';$('#quality').value=label;}
+ sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=label==='ultra'||label==='high';bloom.strength=label==='ultra'?.10:.025;$('#vignette').style.display=label==='ultra'?'':'none';$('#quality').value=label;}
 $('#quality').onchange=e=>{compactStart=false;autoQuality=false;setQuality(e.target.value)};
 function setWeather(w){
  const storm=w==='nightRain';if(storm)w='rain';
  if(started&&w!==atmosphere&&(w==='rain'||w==='night'))say(w);
- atmosphere=w;$('#weatherSelect').value=storm?'nightRain':w;rain.visible=w==='rain';if(storm)time=22;else if(w==='night')time=21.5;else if(time>19||time<6)time=16.33;M.road.roughness=w==='rain'?.24:.92;M.road.metalness=w==='rain'?.18:0;world.roadMaterials.forEach(m=>{m.roughness=M.road.roughness;m.metalness=M.road.metalness;});$('#weather').textContent=storm?'Night monsoon':{snow:'Snowfall',sun:'Golden hour',cloud:'Overcast',rain:'Monsoon',night:'Night'}[w];$('#weatherIcon').textContent={snow:'❄',sun:'☀',cloud:'☁',rain:'☂',night:'☾'}[w];}
+ atmosphere=w;$('#weatherSelect').value=storm?'nightRain':w;rain.visible=w==='rain';if(storm)time=22;else if(w==='night')time=21.5;else if(time>19||time<6)time=16.33;M.road.roughness=w==='rain'?.32:.92;M.road.metalness=0;world.roadMaterials.forEach(m=>{m.roughness=M.road.roughness;m.metalness=M.road.metalness;});$('#weather').textContent=storm?'Night monsoon':{snow:'Snowfall',sun:'Clear daylight',cloud:'Overcast',rain:'Monsoon',night:'Night'}[w];$('#lightingTime').value=time;$('#lightingTimeValue').textContent=formatLightingTime(time);$('#weatherIcon').textContent={snow:'❄',sun:'☀',cloud:'☁',rain:'☂',night:'☾'}[w];}
 $('#weatherSelect').onchange=e=>setWeather(e.target.value);$('#timeToggle').onchange=e=>timeAdvances=e.target.checked;
+$('#lightingTime').oninput=e=>{time=Number(e.target.value);$('#lightingTimeValue').textContent=formatLightingTime(time);};
+function formatLightingTime(t){return String(Math.floor(t)).padStart(2,'0')+':'+String(Math.floor(t%1*60)).padStart(2,'0');}
 wardrobe(()=>character,(id,next)=>{
  const old=characters[id],root=old.mesh;
  next.mesh.visible=root.visible;
@@ -1072,12 +1077,29 @@ function updateLights(dt){
   time=(time+dt*.004)%24;
   if(before<19&&time>=19)say('night',0);
  }
- const angle=(time-6)/12*Math.PI,day=Math.max(0,Math.sin(angle)),night=day<.05,weatherFactor=atmosphere==='rain'?.35:(atmosphere==='cloud'||atmosphere==='snow')?.58:1;
- sunDir.set(Math.cos(angle)*.78,Math.max(.08,day),.42).normalize();sky.material.uniforms.sunPosition.value.copy(sunDir);sky.visible=false;
- const skyColor=new THREE.Color(night?'#132331':atmosphere==='rain'?'#7b9291':(atmosphere==='cloud'||atmosphere==='snow')?'#adb7ac':'#a8c7ce');if(!night&&atmosphere==='sun'){scene.background=skyHDR;scene.backgroundIntensity=.65;}else{scene.background=skyColor;scene.backgroundIntensity=1;}scene.fog.color.copy(skyColor);scene.fog.density=atmosphere==='rain'?.00011:(atmosphere==='cloud'||atmosphere==='snow')?.00008:.00006;
- sun.intensity=night?.12:weatherFactor*(1.3+day*2.3);sun.color.set(night?'#89b3df':day<.3?'#ffb673':'#fff0d9');ambient.intensity=night?.3:.35+weatherFactor*.4;renderer.toneMappingExposure=night?.9:1.0;
- scene.environmentIntensity=night?.12:weatherFactor*.65;
- const pos=activePosition();sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
+ const angle=(time-6)/12*Math.PI,day=Math.max(0,Math.sin(angle)),night=day<.05;
+ const profile=lightingProfile(time,atmosphere),raw=$('#quality').value==='raw';
+ const pos=activePosition();
+ sunDir.set(Math.cos(angle)*.78,Math.max(.08,profile.elevation),.42).normalize();
+ sky.material.uniforms.sunPosition.value.copy(sunDir).multiplyScalar(450000);
+ sky.material.uniforms.turbidity.value=4.2;
+ sky.material.uniforms.rayleigh.value=1.7;
+ // The RAW sky follows the simulated sun. Other tiers retain the photo HDRI
+ // background, and all tiers reuse the prefiltered HDRI for indirect lighting.
+ sky.visible=raw&&profile.clearSky;
+ sky.position.copy(pos);
+ dayColor.copy(lightColors.skyDawn).lerp(lightColors.skyDay,profile.highSun)
+   .lerp(atmosphere==='rain'?lightColors.skyRain:lightColors.skyCloud,profile.cover);
+ skyColor.copy(lightColors.skyNight).lerp(dayColor,profile.daylight);
+ scene.background=profile.clearSky&&!raw?skyHDR:skyColor;
+ scene.backgroundIntensity=profile.clearSky&&!raw?profile.backgroundIntensity:1;
+ scene.fog.color.copy(skyColor);scene.fog.density=profile.fogDensity;
+ sun.intensity=profile.sun;
+ sun.color.copy(lightColors.warm).lerp(lightColors.day,profile.highSun)
+   .lerp(lightColors.cloud,profile.cover).lerp(lightColors.night,1-profile.daylight);
+ sun.shadow.radius=profile.shadowRadius;
+ ambient.intensity=profile.ambient;scene.environmentIntensity=profile.environment;
+ sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
  mountainAudio(()=>[ambienceCtx,ambienceMaster],camera,world,atmosphere,night,elapsed,started&&!paused&&!interiors.active);ridgeLife.tick(pos,elapsed,night,atmosphere,started&&!paused&&!drivingPlane,quality);
  const mobileStreet=(touch||compactStart)&&quality==='low'&&started&&!drivingPlane&&!metro.state.active&&!interiors.active
  billboards.update(pos,time,paused?0:dt);walkin.update(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active);kmx.update(pos,paused?0:dt,night,atmosphere==='rain',quality);world.update(elapsed,pos,quality,journey.now(),mobileStreet,time);newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
@@ -1091,10 +1113,17 @@ function updateLights(dt){
  signals(pos,elapsed);
  headlights(night||atmosphere==='rain',driving,[...world.traffic,...world.parking.fleet,combat.patrol].filter(Boolean),pos);
  if(rain.visible&&!paused){rain.position.set(pos.x,pos.y-5,pos.z);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n+1]-=dt*25;rainPositions[n+4]-=dt*25;if(rainPositions[n+1]<0){rainPositions[n+1]=45;rainPositions[n+4]=44.2;}}rainGeo.attributes.position.needsUpdate=true;}
- $('#clock').textContent=String(Math.floor(time)).padStart(2,'0')+':'+String(Math.floor(time%1*60)).padStart(2,'0');
+ $('#clock').textContent=formatLightingTime(time);
+ $('#lightingTime').value=time;$('#lightingTimeValue').textContent=formatLightingTime(time);
 
+ const enclosed=metro.state.active||interiors.active;
+ if(enclosed){sky.visible=false;scene.backgroundIntensity=1;}
  if(metro.state.active){scene.background=new THREE.Color('#9bbfcf');scene.fog.density=0;}
- if(interiors.active){sun.intensity=0;ambient.intensity=1.5;scene.environmentIntensity=.35;scene.background=new THREE.Color('#2a211a');scene.fog.density=0;}
+ if(interiors.active){sun.intensity=0;ambient.intensity=1.1;scene.environmentIntensity=.35;scene.background=new THREE.Color('#2a211a');scene.fog.density=0;}
+ // Keep existing authored indoor lights; compensate camera exposure only.
+ const indoorView=enclosed||!!inside||!!world.hospital?.inside(pos.x,pos.z);
+ const exposureTarget=indoorView?1.15:profile.exposure;
+ renderer.toneMappingExposure=adaptExposure(renderer.toneMappingExposure,exposureTarget,dt);
 }
 import {actions,pose} from './actions.js'
 let stamina=100,tired=false,gesture='',since=0,span=0
@@ -1582,9 +1611,10 @@ const phone=smartphone({players:()=>crew.players(),inventory:shop.inventory,offi
  photo:()=>{renderWorld(0);const a=document.createElement('a');a.download='Kurukkanmoola.png';a.href=renderer.domElement.toDataURL();a.click()},
  net,dial,id:()=>playerId,openDialog,closeDialog,localLife,landmarks,route:p=>{waypoint={...p};manualWaypoint=true},toast})
 function renderWorld(dt){eastTick(paused?0:dt,player.position);
- cascadeLight(camera,quality==='high'&&$('#quality').value==='ultra'&&time>=6&&time<19&&!interiors.active&&!metro.state.active)
+ const raw=$('#quality').value==='raw';
+ cascadeLight(camera,quality==='high'&&($('#quality').value==='ultra'||raw)&&time>=6&&time<19&&!interiors.active&&!metro.state.active)
  lens.tick(dt,atmosphere,time<6||time>=19,!interiors.active&&!metro.state.active&&!inside,quality)
- realism.update(dt,{quality,outdoors:!interiors.active&&!metro.state.active,weather:atmosphere,night:time<6||time>=19,groundY:player.position.y,speed:currentSpeed});
+ realism.update(dt,{quality,raw,outdoors:!interiors.active&&!metro.state.active&&!inside&&!world.hospital?.inside(player.position.x,player.position.z),weather:atmosphere,night:time<6||time>=19,groundY:player.position.y,speed:currentSpeed});
  const shell=cabin.vehicle?.cabin?null:cabin.vehicle?.mesh,visible=shell?.visible
  if(shell)shell.visible=false
  aquatics.water.update(elapsed,atmosphere,dt);scene.userData.water.material.userData.uniforms.uStorm.value=aquatics.water.storm;water.update(dt,elapsed,{focus:player.position,quality,day:time<6||time>=19?.2:1,weather:atmosphere,depthTexture:composer.readBuffer.depthTexture});realism.pass.enabled=!water.under;muffle(water.under);
@@ -1611,7 +1641,7 @@ function frame(now){requestAnimationFrame(frame);dispatch?.tick(elapsed,driving,
   const fps=frameCount/frameTime;
   if(autoQuality&&!paused&&!document.hidden){
     autoQuality=false;
-    if(fps>=35){compactStart=false;$('#quality').value='medium';setQuality('medium')}
+    if(fps>=35){compactStart=false;setQuality('medium')}
   }
   if(quality==="low")adjustStormResolution(fps);else if(started&&!paused&&!document.hidden){
     slowWindows=fps<26?slowWindows+1:0;
@@ -1623,7 +1653,7 @@ function frame(now){requestAnimationFrame(frame);dispatch?.tick(elapsed,driving,
       slowWindows=fastWindows=0;
     }
   }
-  $('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+quality.toUpperCase();frameCount=0;frameTime=0;}
+  $('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+($('#quality').value==='raw'?'RAW':quality.toUpperCase());frameCount=0;frameTime=0;}
 }
 
 let pfNetworkBusy=false
@@ -1691,3 +1721,4 @@ if(new URLSearchParams(location.search).has('debug'))window.__PERUNNA__={aquatic
  }
  metro.update(0);renderer.render(scene,camera);
 },depot,interact,getDriving:()=>driving,enterTeaShop,exitTeaShop,openTeaMenu,buyItem,interiors,spendMoney,getMoney:()=>money,setMoney:v=>{money=v;},teaShopNearby,renderer,scene,camera,player,world,dispatch,terrainHeight,groundHeight,waterLevelAt,get driving(){return driving;},get drivingPlane(){return drivingPlane},get startupPlane(){return startupPlane},get paused(){return paused;},blocked,vehicleBlocked,setWeather,enterExit,get visited(){return [...visited];},setQuality,updateUI,updateMission,uiState(){return {pos:activePosition().toArray(),uiTimer,waypoint};},teleport(x,z,yaw=0){driving=null;drivingPlane=null;player.visible=true;player.position.set(x,terrainHeight(x,z)+.18,z);player.rotation.y=yaw;orbit=yaw;verticalSpeed=0;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(yaw)*6.5,3,Math.cos(yaw)*6.5));updateLights(.01);updateCamera(1);updateUI(.2);renderer.render(scene,camera);},step(dt){elapsed+=dt;updatePlayer(dt);updateTraffic(dt);updateUI(.2);updateLights(dt);updateCamera(dt);},get missionIndex(){return missionIndex;}};
+
