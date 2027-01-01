@@ -1,3 +1,4 @@
+import {furnish} from './clinical.js';
 import {fenceEstates} from './systems/estate.js';
 import {lowlands} from './lowlands.js'
 import {understory} from './ghats.js'
@@ -191,7 +192,90 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
   // Reserve the paved yard before placing trees, rocks and grass.
   const yard=(()=>{const hw=46,hd=15;for(let r=0;r<=700;r+=18)for(let a=0;a<(r?16:1);a++){const ang=a/16*Math.PI*2+r*.3,cx=130+Math.cos(ang)*r,cz=-40+Math.sin(ang)*r*.8;if(town.validFootprint(cx,cz,hw,hd,0,{roadMargin:2.5,slope:2.2,margin:.5}))return {cx,cz,hw,hd};}return null;})();
   const inYard=(x,z,r=0)=>yard&&Math.abs(x-yard.cx)<=yard.hw+2+r&&Math.abs(z-yard.cz)<=yard.hd+2+r;
-  const infrastructure=(x,z,r=0)=>inYard(x,z,r)||town.plantingBlocked(x,z,r)||railway.excludesVegetation(x,z)||!!parking.area(x,z,r+2);
+  const hospital=(()=>{
+    for(let r=90;r<=950;r+=12) for(let i=0;i<r/2;i++){
+      const x=r*Math.cos(i*2.4),z=r*Math.sin(i*2.4);
+      const {road,distance,t}=nearestRoad(x,z);
+      if(distance<13+road.width/2||distance>20+road.width/2)continue;
+      const a=Math.atan2(road.a[0]+t*(road.b[0]-road.a[0])-x,road.a[1]+t*(road.b[1]-road.a[1])-z);
+      const s=Math.sin(a),c=Math.cos(a);
+      if(!town.validFootprint(x,z,15,10,a,{slope:.32,roadMargin:2}))continue;
+      let clear=true, y=-Infinity;
+      for(let u=-15;u<=15;u+=3)for(let v=-10;v<=10;v+=2){
+        const X=x+c*u+s*v,Z=z-s*u+c*v;
+        y=Math.max(y,terrainHeight(X,Z));
+        if(inYard(X,Z)||railway.excludesVegetation(X,Z)||paddy.contains(X,Z)||tea.contains(X,Z)||town.onForecourt(X,Z)||isWater(X,Z))clear=false;
+      }
+      if(clear)return {x,z,y,a,s,c,street:road.name,edge:distance-road.width/2+.18};
+    }
+  })();
+  if(hospital){
+    const {x,z,y,a,s,c}=hospital;
+    const model=(await new GLTFLoader().loadAsync(new URL('../assets/hospital.glb',import.meta.url).href)).scene;
+    model.position.set(x-2*s,y,z-2*c);model.rotation.y=a;
+    model.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});
+    scene.add(model);
+    const solid=(u,v,w,d,height)=>collision.add({x:x+c*u+s*v,z:z-s*u+c*v,w,d,rot:a,baseY:y,height,kind:'building'});
+    await furnish(scene,hospital,solid);
+    for(const side of [-1,1]){
+      solid(side*3,8.8,.42,.42,3.5);
+      solid(side*8,5,10.6,1.8,3.5);
+    }
+    // From the casualty canopy to the near edge of Town Street.
+    const edge=hospital.edge, start=6, len=edge-start;
+    const cn=document.createElement('canvas');cn.width=2048;cn.height=1024;
+    const ctx=cn.getContext('2d');ctx.scale(2048/28,1024/len);ctx.translate(14,0);
+    ctx.fillStyle='#786f62';ctx.fillRect(-14,0,28,len);
+    let seed=321;
+    const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    for(let j=0;j<len/.32;j++)for(let i=-15;i<14;i+=.64){
+      ctx.fillStyle=['#c5b6a2','#b8ae9f','#cec2af','#bdb4a9'][Math.floor(rand()*4)];
+      ctx.fillRect(i+(j%2)*.32,j*.32,.623,.303);
+    }
+    const path=(pts,color)=>{
+      ctx.beginPath();for(const [u,v] of pts)ctx.lineTo(u,v);
+      ctx.closePath();ctx.fillStyle=color;ctx.fill();
+    };
+    path([[-2.6,0],[2.6,0],[3.8,4],[3.8,len-3],[6,len],[-6,len],[-3.8,len-3],[-3.8,4]],'#555658');
+    for(let i=0;i<85000;i++){
+      ctx.fillStyle=rand()<.5?'#ffffff20':'#00000020';ctx.fillRect(rand()*28-14,rand()*len,.024,.024);
+    }
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(side*2.3,0);ctx.lineTo(side*3.5,4);ctx.lineTo(side*3.5,len-3);ctx.lineTo(side*5.6,len);
+      ctx.lineWidth=.13;ctx.strokeStyle='#ffcf53';ctx.stroke();
+      for(let i=0;i<5;i++){
+        ctx.fillStyle='#faf5df';ctx.fillRect(side*4.5-.45,4+i*.53,.9,.28);
+      }
+    }
+    ctx.fillStyle='#fff8e6';ctx.font='bold 1.01px Arial';ctx.textAlign='center';ctx.fillText('AMBULANCE',0,5.8,6);
+    path([[0,6.3],[.83,7.6],[.25,7.6],[.25,8.65],[-.25,8.65],[-.25,7.6],[-.83,7.6]],'#fff8e6');
+    const tex=new THREE.CanvasTexture(cn);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+    const geo=new THREE.PlaneGeometry(28,len,112,64);geo.rotateX(-Math.PI/2);
+    const pos=geo.attributes.position;
+    function apronHeight(u,v){
+      const X=x+c*u+s*v,Z=z-s*u+c*v;
+      const h=roadVis.pavementHeight(X,Z,terrainHeight(X,Z));
+      return Math.max(h+.018,y+.055+.17*THREE.MathUtils.smoothstep(v,9,edge-2));
+    }
+    for(let i=0;i<pos.count;i++){
+      const u=pos.getX(i),v=pos.getZ(i)+start+len/2;
+      pos.setXYZ(i,u,apronHeight(u,v)-y,v);
+    }
+    geo.computeVertexNormals();
+    const apron=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:.94}));
+    apron.position.set(x,y,z);apron.rotation.y=a;apron.receiveShadow=true;scene.add(apron);
+    const basePaving=roadVis.pavementHeight;
+    roadVis.pavementHeight=(X,Z,base)=>{
+      const u=(X-x)*c-(Z-z)*s,v=(X-x)*s+(Z-z)*c;
+      const h=basePaving(X,Z,base);
+      return Math.abs(u)<=14&&v>=start&&v<=edge?Math.max(h,y+.055+.17*THREE.MathUtils.smoothstep(v,9,edge-2)):h;
+    };
+
+    console.info('Government Hospital',hospital);
+  }
+  const hospitalGround=(x,z)=>hospital&&Math.hypot(x-hospital.x,z-hospital.z)<25;
+
+  const infrastructure=(x,z,r=0)=>hospitalGround(x,z)||inYard(x,z,r)||town.plantingBlocked(x,z,r)||railway.excludesVegetation(x,z)||!!parking.area(x,z,r+2);
   const exclude=(x,z,r=0)=>infrastructure(x,z,r)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z);
   const placement={town,roads:roadVis,collision,field,W,exclude};
   const clear=groundClearance(placement);
@@ -281,8 +365,8 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
   const CULL={atlas:1900,atlasS:520,roof:1900,sign:900,poster:240,billboard:1200,roadSign:450,lamp:700,road:2600,roadPad:1300,shoulder:2000,mark:380};
   let lastT=0;
   function setNight(v){const k=Math.min(1,v/.35),e=k*k*(3-2*k);am.atlas.emissiveIntensity=e*1.25;am.sign.emissiveIntensity=e*.9;am.billboard.emissiveIntensity=e*.55;}   // lit windows, signs and hoardings glow up as dusk deepens
-  function update(t,p,q,metroTime=Date.now()/1000,mobileStreet=false){
-    localDetails?.(p,q);
+  function update(t,p,q,metroTime=Date.now()/1000,mobileStreet=false,hour=16.33){
+    hospital?.tick(t,p,hour);localDetails?.(p,q);
     // Reduce the far city detail progressively at street level, preserving aerial views.
     const cityWeight=q==='high'?0:Math.max(0,Math.min(1,(550-Math.abs(p.x-2800))/280,(1740-Math.abs(p.z-850))/440,(160-p.y)/40))
     cover(p);ghats(p);low(p);parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q,mobileStreet?.55:1-cityWeight*.29);
@@ -290,13 +374,14 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
     for(const m of kitMeshes){const c=m.userData.center,d=Math.hypot(c.x-p.x,c.z-p.z);m.visible=d<(mobileStreet?410:CULL[m.userData.key]*k+260);m.castShadow=m.userData.canCast&&d<sd;}
     for(const w of roadside.wireMeshes)w.visible=Math.hypot(w.userData.center.x-p.x,w.userData.center.z-p.z)<(600*k+200);
     for(const m of staticMeshes){const d=Math.hypot(m.userData.center.x-p.x,m.userData.center.z-p.z);m.visible=d<(mobileStreet?450:q==='high'?5000:q==='low'?1800:3200)*(1-cityWeight*.38);m.castShadow=d<sd;}
-    for(const v of parked){const d=v.mesh.position.distanceTo(p);v.mesh.visible=d<(mobileStreet?145:q==='low'?450:1000)*(1-cityWeight*.38);lodVehicle(v,d);}
+    for(const v of parked){const d=v.mesh.position.distanceTo(p);v.mesh.visible=d<(mobileStreet?145:q==='low'?450:1000)*(1-cityWeight*.38);if(v.kind!=="ambulance")lodVehicle(v,d);}
     const pd=mobileStreet?65:q==='high'?260:q==='low'?100:160;   // people are ~10 draw calls each: only draw those close enough to matter
     for(const n of npcs)n.mesh.visible=!n.asleep&&!n.aboard&&n.active!==false&&n.mesh.position.distanceTo(p)<pd;
   }
   Object.assign(counts,{buildings:town.placed.length,teaShops:town.teaShops.length,colliders:collision.all.length,vegetation:veg.count,kitTriangles:Math.round(kitMeshes.reduce((s,m)=>s+m.geometry.index.count/3,0)),kitMeshes:kitMeshes.length,streams:streamStats.streams,waterTriangles:waterSys.stats.water,timing,townStats:town.stats,vegStats});
   lap('done');
   await progress?.(91);
-  return {...landscape,pavementHeight:(x,z,base)=>yardSurface.height(x,z,roadVis.pavementHeight(x,z,base)),update,mapCanvas,counts,railway,parking,bridges:roadVis.bridgeDecks.length,colliders,structures,staticMeshes,roadMaterials,lamps,parked,traffic:trafficSys.vehicles,createRider,npcs,boats,markers,roads,landmarks,
+  if(hospital){const [hx,hz]=mapPoint(hospital.x,hospital.z);mc.fillStyle='#fff';mc.fillRect(hx-5,hz-5,10,10);mc.fillStyle='#d21e31';mc.fillRect(hx-4,hz-1,8,2);mc.fillRect(hx-1,hz-4,2,8);}
+  return {...landscape,hospital,pavementHeight:(x,z,base)=>yardSurface.height(x,z,roadVis.pavementHeight(x,z,base)),update,mapCanvas,counts,railway,parking,bridges:roadVis.bridgeDecks.length,colliders,structures,staticMeshes,roadMaterials,lamps,parked,traffic:trafficSys.vehicles,createRider,npcs,boats,markers,roads,landmarks,
     jobSites:town.jobSites,teaShops:town.teaShops,collision,field,yard,spawnSpot,trafficSys,npcLife,interiors,fauna,atmosphere,waterSys,veg,town,setNight,lights,lightField};
 }

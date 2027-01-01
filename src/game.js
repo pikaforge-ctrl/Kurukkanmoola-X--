@@ -1,3 +1,4 @@
+import {rescue} from './rescue.js';
 import {eastRoad,eastTick,eastFloor} from './east.js';
 import {soundscape as ridgeSoundscape} from './ridge-life.js'
 const mountainAudio=ridgeSoundscape()
@@ -543,6 +544,7 @@ function updateJob(dt){
  }
 }
 function interact(){
+ if(!driving&&!drivingPlane){const result=world.hospital?.use();if(result){toast(result);return}}
  if(!driving&&!drivingPlane&&newCity.use(player.position))return;
  if(!driving&&!drivingPlane&&depot?.use(player.position,characters[character].mesh))return;
  const p=activePosition();
@@ -667,7 +669,11 @@ $('#pauseButton').onclick=()=>openDialog('pause');$('#resume').onclick=()=>close
 export async function enterWorld(){playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;chooseBody();localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:player.position.x,z:player.position.z,score:visited.size})});if((await bank('sync')).error){throw Error('Could not load saved progress.')}startEnvironmentAudio();setEnvironmentAudioEnabled(true);await window.loadingStep?.(96);started=true;say(character+'Start');document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;
  const region=new URLSearchParams(location.search).get('region')
  const startPoint=new Map([['Estate',[1250,1764]],['Dam',[1180,2190]],['Town',[155,75]],['Paddy',[-1720,-1950]]]).get(region)
- if(startPoint){const [x,z]=startPoint;player.position.set(x,terrainHeight(x,z)+.29,z);orbit=0;player.rotation.y=0}
+ if(region==='Hospital'&&dispatch){
+  const h=world.hospital,P=dispatch.v.mesh.position;
+  player.position.set(P.x+2.35*h.c,P.y+.1,P.z-2.35*h.s);
+  orbit=h.a+Math.PI/2;player.rotation.y=orbit;
+ }else if(startPoint){const [x,z]=startPoint;player.position.set(x,terrainHeight(x,z)+.29,z);orbit=0;player.rotation.y=0}
  else if(new URLSearchParams(location.search).has('jungle')){
  player.position.set(-2800,94.52,-615);orbit=-.52;player.rotation.y=orbit;
  }else if(new URLSearchParams(location.search).has('bank')){
@@ -708,6 +714,12 @@ const pf=paddock({scene,world,toast,car:()=>driving,pos:activePosition,quality:(
  mount:v=>{driving=v;player.visible=false;player.position.copy(v.mesh.position);orbit=v.mesh.rotation.y;pitch=.21;camDistance=Math.max(5.5,v.length*1.72);gesture='';firstPerson=false;syncDriveAudio();return sendPlayerState()}})
 {const b=document.createElement('button');b.textContent=kmxGate.name;b.onclick=()=>{waypoint=kmxGate;manualWaypoint=true;closeDialog('garage');toast('KMX • Eastern Bypass • Y for events inside')};$('#vehicleList').appendChild(b)}
 if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoola Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};manualWaypoint=true;closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
+let savedDispatchRoute;
+const dispatch=world.hospital?.van?rescue(scene,world,driveHeight,p=>{
+ if(p){savedDispatchRoute??={waypoint,manualWaypoint};waypoint=p;manualWaypoint=true}
+ else if(savedDispatchRoute){({waypoint,manualWaypoint}=savedDispatchRoute);savedDispatchRoute=null}
+},toast):null;
+if(dispatch)world.parked.push(dispatch.v);
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};manualWaypoint=true;closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
 function driveHeight(x,z){return Math.max(eastFloor(x,z),ridgeLife?.floor(x,z)??-Infinity,world.pavementHeight(x,z,terrainHeight(x,z)),world.parking.bridgeHeight(x,z));}
 function blocked(x,z,r=.32,ignoreVehicle=null,swimmer=false,atY=activePosition().y){
@@ -725,7 +737,7 @@ function blocked(x,z,r=.32,ignoreVehicle=null,swimmer=false,atY=activePosition()
  if(x<worldBounds.west+r||x>worldBounds.east-r||z<worldBounds.south+r||z>worldBounds.north-r)return true;
  const nearby=nearestRoad(x,z);if(!swimmer&&isWater(x,z)&&nearby.distance>nearby.road.width/2-r&&!Number.isFinite(world.parking.bridgeHeight(x,z)))return true;
  const height=ignoreVehicle?Math.max(1.75,ignoreVehicle.spec.height||0,ignoreVehicle.length>5?3.25:2):1.75;
- if(world.collision.circleHits(x,z,r,atY-.4,atY+height))return true;
+ if(world.hospital?.hits(x,z,atY,r)||world.collision.circleHits(x,z,r,atY-.4,atY+height))return true;
  for(const v of [...depot?.fleet||[],...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol])if(v!==ignoreVehicle&&vehicleCircleHits(v,x,z,r,atY,height))return true;
  return false;
 }
@@ -972,7 +984,7 @@ function enterExit(){
    else if(v.kind==='auto')say('auto');
    else if(busKind(v.kind))say('bus');
    driving=v;gameSfx.door(v.kind);syncDriveAudio();act('Enter',.42);player.visible=false;v.speed=0;v.steer=0;orbit=v.mesh.rotation.y;camDistance=Math.max(8,v.length*1.35);
-   if(!v.machine&&!player.visible&&!v.driver&&v.visual){v.driver=seatedDriver(v);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
+   if(v.kind!=="ambulance"&&!v.machine&&!player.visible&&!v.driver&&v.visual){v.driver=seatedDriver(v);v.visual.add(v.driver);v.playerRider=true;}   // you sit at the wheel too
    toast(hijacked?'You hijacked the '+v.spec.name+'! The driver bails out.':v.spec.name+' · W/S accelerate & reverse · Space brakes'+(v.kind==='bicycle'?' · N bell':' · N horn'));
  }
 }
@@ -1006,7 +1018,7 @@ $('#prompt').onclick=()=>{
 window.addEventListener('keydown',e=>{
  const k=gameCode(e);if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(k)&&!paused)e.preventDefault();if(e.repeat)return;
  if(k==='Escape'){if(!dialogs.some(d=>d.open)&&started){e.preventDefault();openDialog('pause');}return;}
- if(paused)return;if((lens.free||!driving&&!drivingPlane&&!passenger&&!cabin.riding)&&lens.control(e,keys)){if(k==='F8')toast(lens.free?'Free camera · WASD · Q/E · arrows · F8 to exit':'Camera restored');return}if(k==='BracketRight'){ridgeLife.next();return}if(k==='KeyO'&&!passenger&&!drivingPlane&&(!driving?.machine||e.shiftKey)){if(!e.repeat)ridgeLife.use();return}if(walkin.active&&['KeyE','KeyR','Backspace'].includes(k)){e.preventDefault();walkin.action(k);return}if(k==='KeyU'){crew.toggle();return}
+ if(paused)return;if(dispatch&&driving===dispatch.v&&dispatch.key(k,e.shiftKey)){e.preventDefault();return}if((lens.free||!driving&&!drivingPlane&&!passenger&&!cabin.riding)&&lens.control(e,keys)){if(k==='F8')toast(lens.free?'Free camera · WASD · Q/E · arrows · F8 to exit':'Camera restored');return}if(k==='BracketRight'){ridgeLife.next();return}if(k==='KeyO'&&!passenger&&!drivingPlane&&(!driving?.machine||e.shiftKey)){if(!e.repeat)ridgeLife.use();return}if(walkin.active&&['KeyE','KeyR','Backspace'].includes(k)){e.preventDefault();walkin.action(k);return}if(k==='KeyU'){crew.toggle();return}
  if(k==='Digit0'&&journey.state.aboard!==null){toast(world.railway.switchTrack(journey.now(),journey.state.aboard));return}
  if(k==='KeyM'&&driving?.machine&&e.shiftKey){pf.action(k);return}
  if(k==='KeyM'){e.preventDefault();openDialog('fullMap');return}
@@ -1068,7 +1080,7 @@ function updateLights(dt){
  const pos=activePosition();sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
  mountainAudio(()=>[ambienceCtx,ambienceMaster],camera,world,atmosphere,night,elapsed,started&&!paused&&!interiors.active);ridgeLife.tick(pos,elapsed,night,atmosphere,started&&!paused&&!drivingPlane,quality);
  const mobileStreet=(touch||compactStart)&&quality==='low'&&started&&!drivingPlane&&!metro.state.active&&!interiors.active
- billboards.update(pos,time,paused?0:dt);walkin.update(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active);kmx.update(pos,paused?0:dt,night,atmosphere==='rain',quality);world.update(elapsed,pos,quality,journey.now(),mobileStreet);newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
+ billboards.update(pos,time,paused?0:dt);walkin.update(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active);kmx.update(pos,paused?0:dt,night,atmosphere==='rain',quality);world.update(elapsed,pos,quality,journey.now(),mobileStreet,time);newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
  depot?.draw(elapsed,pos,night,rain.visible);
  world.atmosphere.update(.016,elapsed,activePosition(),day,atmosphere);world.setNight(world.atmosphere.night);M.lamp.emissiveIntensity=night?2:.5;
  if(!mobileStreet)cityView(camera,scene.fog,pos,quality,!started||drivingPlane||metro.state.active||interiors.active,atmosphere==='rain'&&night&&!!driving);
@@ -1197,7 +1209,7 @@ function updatePlayer(dt){
   if(escalator)moveWithCollision(player.position,escalator.x*dt*.85,escalator.z*dt*.85,(a,b)=>blocked(a,b));
   if(afloat){player.position.y=wet.y;verticalSpeed=0;gesture='';swimPose(characters[character],externalCharacters[character],wet,len,dt);return;}
   player.rotation.x=0;const under=aquatics.sampleAt(player.position.x,player.position.z,player.position.y);if(under&&player.position.y>under.surface-.02)aquatics.swim.vy=verticalSpeed;
-  const impact=-verticalSpeed;verticalSpeed-=12*dt;const groundY=metro.state.active?metro.floorY:interiors.active?interiors.floorY:walkin.floor(player.position)??Math.max(deck(player.position),gallery(player.position.x,player.position.z,player.position.y),(under&&under.floor<driveHeight(player.position.x,player.position.z)-1?under.floor:driveHeight(player.position.x,player.position.z)),world.railway.floorAt(player.position.x,player.position.z,player.position.y));const targetGround=groundY+(canFight()?0:.18);player.position.y=Math.max(targetGround,player.position.y+verticalSpeed*dt);if(player.position.y<=targetGround+.001)verticalSpeed=0;
+  const impact=-verticalSpeed;verticalSpeed-=12*dt;const groundY=world.hospital?.floor(player.position.x,player.position.z,player.position.y)??(metro.state.active?metro.floorY:interiors.active?interiors.floorY:walkin.floor(player.position)??Math.max(deck(player.position),gallery(player.position.x,player.position.z,player.position.y),(under&&under.floor<driveHeight(player.position.x,player.position.z)-1?under.floor:driveHeight(player.position.x,player.position.z)),world.railway.floorAt(player.position.x,player.position.z,player.position.y)));const targetGround=groundY+(world.hospital?.inside(player.position.x,player.position.z)||canFight()?0:.18);player.position.y=Math.max(targetGround,player.position.y+verticalSpeed*dt);if(player.position.y<=targetGround+.001)verticalSpeed=0;
   if(started&&impact>3&&verticalSpeed===0){environment?.cue('thud',.44);gameSfx.play(footMaterial(),.28,.87)}
   else if(started)gameSfx.walk(currentSpeed*dt,currentSpeed,verticalSpeed===0&&player.position.y<=targetGround+.001,crouch,footMaterial,atmosphere==='rain'&&!metro.state.active&&!interiors.active&&!shop.active);
   walkPhase+=dt*(currentSpeed<.1?1:Math.min(1.55,currentSpeed*.43));characters[character].animate(currentSpeed,walkPhase);
@@ -1463,6 +1475,12 @@ function updateCamera(dt){
  pf.tick(dt,{night:time>=19||time<6,rain:atmosphere==='rain'},camera)
  if(driving?.machine&&pf.view(camera,dt))return
  if(!started){const a=elapsed*.018;camera.position.set(-35+Math.sin(a)*3,terrainHeight(-35,690)+7,690);camera.lookAt(50,terrainHeight(50,520)+3,520);return;}
+ if(firstPerson && driving?.kind==='ambulance'){
+  const pose=driving.mesh;
+  camera.position.set(.44,1.96,-2.45).applyQuaternion(pose.quaternion).add(pose.position);
+  camera.lookAt(camera.position.clone().add(new THREE.Vector3(-Math.sin(orbit),-Math.sin(pitch),-Math.cos(orbit))));
+  characters[character].mesh.visible=false;return
+ }
  const p=activePosition();look.copy(p);look.y+=drivingPlane?2.3:driving?Math.min(2.2,driving.length*.19+1):1.5;
  if(journey.state.aboard!==null){
   const frame=world.railway.trainFrame(journey.now(),journey.state.aboard);
@@ -1478,7 +1496,7 @@ function updateCamera(dt){
   const gaze=new THREE.Vector3(-Math.sin(orbit),-Math.sin(pitch),-Math.cos(orbit)).applyQuaternion(frame.q);
   camera.lookAt(look.clone().add(gaze));characters[character].mesh.visible=false;return;
  }
- if(firstPerson&&!driving?.machine){desired.copy(look);desired.y+=drivingPlane?1.0:driving?.25:.12;camera.position.lerp(desired,1-Math.exp(-16*dt));camera.lookAt(desired.clone().add(new THREE.Vector3(-Math.sin(orbit)*10,-Math.sin(pitch)*10,-Math.cos(orbit)*10)));characters[character].mesh.visible=!!driving&&!drivingPlane;return;}
+ if((firstPerson||(!driving&&world.hospital?.inside(p.x,p.z)))&&!driving?.machine){desired.copy(look);desired.y+=drivingPlane?1.0:driving?.25:.12;camera.position.lerp(desired,1-Math.exp(-16*dt));camera.lookAt(desired.clone().add(new THREE.Vector3(-Math.sin(orbit)*10,-Math.sin(pitch)*10,-Math.cos(orbit)*10)));characters[character].mesh.visible=!!driving&&!drivingPlane;return;}
  characters[character].mesh.visible=!drivingPlane;
  const onMetroFloor=!driving&&!drivingPlane&&Math.abs(p.y-world.railway.floorAt(p.x,p.z,p.y))<1;
  const range=driving?.machine&&pf.closeChase?driving.length*.95+1.6:towerAt(p)?1.65:onMetroFloor?Math.min(2.5,camDistance):camDistance;
@@ -1573,7 +1591,7 @@ function renderWorld(dt){eastTick(paused?0:dt,player.position);
  try{if(quality==='low')renderer.render(scene,camera);else composer.render(dt)}
  finally{if(shell)shell.visible=visible;lens.finish()}
 }
-function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){if(!window.__manualRender)renderer.render(scene,camera);return;}if(document.hidden||$('#pfGarage').open){syncDriveAudio();previous=now;return}
+function frame(now){requestAnimationFrame(frame);dispatch?.tick(elapsed,driving,paused);if(window.__captureFreeze){if(!window.__manualRender)renderer.render(scene,camera);return;}if(document.hidden||$('#pfGarage').open){syncDriveAudio();previous=now;return}
  if(paused && started && ($('#pause').open || $('#fullMap').open)){
   // Keep the last scene on screen. The atlas still needs pan/zoom updates.
   previous=now
@@ -1672,4 +1690,4 @@ if(new URLSearchParams(location.search).has('debug'))window.__PERUNNA__={aquatic
   camera.lookAt(f.p.x,f.p.y+4,f.p.z);
  }
  metro.update(0);renderer.render(scene,camera);
-},depot,interact,getDriving:()=>driving,enterTeaShop,exitTeaShop,openTeaMenu,buyItem,interiors,spendMoney,getMoney:()=>money,setMoney:v=>{money=v;},teaShopNearby,renderer,scene,camera,player,world,terrainHeight,groundHeight,waterLevelAt,get driving(){return driving;},get drivingPlane(){return drivingPlane},get startupPlane(){return startupPlane},get paused(){return paused;},blocked,vehicleBlocked,setWeather,enterExit,get visited(){return [...visited];},setQuality,updateUI,updateMission,uiState(){return {pos:activePosition().toArray(),uiTimer,waypoint};},teleport(x,z,yaw=0){driving=null;drivingPlane=null;player.visible=true;player.position.set(x,terrainHeight(x,z)+.18,z);player.rotation.y=yaw;orbit=yaw;verticalSpeed=0;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(yaw)*6.5,3,Math.cos(yaw)*6.5));updateLights(.01);updateCamera(1);updateUI(.2);renderer.render(scene,camera);},step(dt){elapsed+=dt;updatePlayer(dt);updateTraffic(dt);updateUI(.2);updateLights(dt);updateCamera(dt);},get missionIndex(){return missionIndex;}};
+},depot,interact,getDriving:()=>driving,enterTeaShop,exitTeaShop,openTeaMenu,buyItem,interiors,spendMoney,getMoney:()=>money,setMoney:v=>{money=v;},teaShopNearby,renderer,scene,camera,player,world,dispatch,terrainHeight,groundHeight,waterLevelAt,get driving(){return driving;},get drivingPlane(){return drivingPlane},get startupPlane(){return startupPlane},get paused(){return paused;},blocked,vehicleBlocked,setWeather,enterExit,get visited(){return [...visited];},setQuality,updateUI,updateMission,uiState(){return {pos:activePosition().toArray(),uiTimer,waypoint};},teleport(x,z,yaw=0){driving=null;drivingPlane=null;player.visible=true;player.position.set(x,terrainHeight(x,z)+.18,z);player.rotation.y=yaw;orbit=yaw;verticalSpeed=0;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(yaw)*6.5,3,Math.cos(yaw)*6.5));updateLights(.01);updateCamera(1);updateUI(.2);renderer.render(scene,camera);},step(dt){elapsed+=dt;updatePlayer(dt);updateTraffic(dt);updateUI(.2);updateLights(dt);updateCamera(dt);},get missionIndex(){return missionIndex;}};
