@@ -64,7 +64,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=ground27';
+import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=fix271';
 const worldBounds=WORLD_BOUNDS;
 import {wardrobe,outfit} from './wardrobe.js';
 import {createPerson,createVehicle,createAircraft} from './entities.js';
@@ -73,7 +73,7 @@ import {signalModels,headlamps} from './systems/street-lights.js';
 import {materials as M,loadPBR,box,sign} from './materials.js';
 import {initializePeople} from './people-detail.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
-import {clamp,circleBox,moveWithCollision,driveStep} from './physics.js';
+import {clamp,moveWithCollision,driveStep,vehicleCircleHits} from './physics.js';
 import {paddock,packet,receive,interpolate} from './pf-controls.js'
 import {buildRacer} from './pf-model.js'
 import {lookup as pfSpecs} from './pf-fleet.js'
@@ -90,7 +90,7 @@ const missionCompleted=new Set(Array.isArray(savedMissionState.completed)?savedM
 const missionProgress=savedMissionState.progress&&typeof savedMissionState.progress==='object'?savedMissionState.progress:{};
 let activeMissionId=missions.some(m=>m.id===savedMissionState.active&&!missionCompleted.has(m.id))?savedMissionState.active:null;
 const $=s=>document.querySelector(s),scene=new THREE.Scene();scene.background=new THREE.Color('#b5c5bc');scene.fog=new THREE.FogExp2('#b5c5bc',.000012);
-await eastRoad(scene);
+await eastRoad(scene).catch(error=>console.warn('Optional east scenery unavailable',error));
 function startGraphics(){
  for(const powerPreference of ['default','low-power','high-performance']){
   const canvas=document.createElement('canvas')
@@ -585,7 +585,12 @@ const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scen
 const realism=createRealism({renderer,composer,scene,camera,sun,collision:world.collision,water:scene.userData.water});
 const cascadeLight=shadowCascade(scene,sun)
 const lens=cinema(scene,camera,renderer,composer,realism.pass);
-const aquatics=createAquatics({boats:world.boats,ground:groundHeight,deck:(x,z)=>driveHeight(x,z),watercourses});
+const aquatics=createAquatics({boats:world.boats,ground:groundHeight,deck:(x,z)=>driveHeight(x,z),watercourses,
+ exitClear:(x,z,y)=>!blocked(x,z,.34,null,true,y),
+ boardClear:(p,b)=>{
+  const dx=b.x-p.x,dy=b.y+.5-p.y,dz=b.z-p.z,d=Math.hypot(dx,dy,dz);
+  return d<.01||world.collision.rayDistance(p.x,p.y+.7,p.z,dx/d,dy/d,dz/d,d,.25)===Infinity;
+ }});
 const water=createUnderwater({scene,composer,camera,water:aquatics.water});
 const rainCount=1800,rainPositions=new Float32Array(rainCount*6);for(let i=0;i<rainCount;i++){const n=i*6;rainPositions[n]=(Math.random()-.5)*90;rainPositions[n+1]=Math.random()*45;rainPositions[n+2]=(Math.random()-.5)*90;rainPositions[n+3]=rainPositions[n]+.12;rainPositions[n+4]=rainPositions[n+1]-.8;rainPositions[n+5]=rainPositions[n+2];}const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#c0d9de',transparent:true,opacity:.3,depthWrite:false}));scene.add(rain);rain.visible=false;
 let previousView;
@@ -705,7 +710,7 @@ const pf=paddock({scene,world,toast,car:()=>driving,pos:activePosition,quality:(
 if(depot){const b=document.createElement("button");b.textContent="Kurukkanmoola Bus Stand · 4 bays";b.onclick=()=>{waypoint={name:"Bus Stand",...world.town.bus.door};manualWaypoint=true;closeDialog("garage");toast("Follow the blue marker to the terminal")};$("#vehicleList").appendChild(b)}
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};manualWaypoint=true;closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
 function driveHeight(x,z){return Math.max(eastFloor(x,z),ridgeLife?.floor(x,z)??-Infinity,world.pavementHeight(x,z,terrainHeight(x,z)),world.parking.bridgeHeight(x,z));}
-function blocked(x,z,r=.32,ignoreVehicle=null,swimmer=false){
+function blocked(x,z,r=.32,ignoreVehicle=null,swimmer=false,atY=activePosition().y){
 
  if(ridgeLife?.blocks(x,z,r))return true;
  if(!driving&&!drivingPlane&&towerWall(player.position,x,z))return true;
@@ -715,21 +720,22 @@ function blocked(x,z,r=.32,ignoreVehicle=null,swimmer=false){
  }
  if(walkin.blocked(x,z,!!driving))return true;if(shop.active)return shop.blocked(x,z);
  if(metro.state.active)return !metro.canMove(x,z);
- if(!driving&&world.railway.blocks(x,z,player.position.y,r))return true;
+ if(!driving&&world.railway.blocks(x,z,atY,r))return true;
  // Collision: world bounds, open-water barriers, solid structures (CollisionWorld: oriented boxes in a spatial hash) and other vehicles.
  if(x<worldBounds.west+r||x>worldBounds.east-r||z<worldBounds.south+r||z>worldBounds.north-r)return true;
  const nearby=nearestRoad(x,z);if(!swimmer&&isWater(x,z)&&nearby.distance>nearby.road.width/2-r&&!Number.isFinite(world.parking.bridgeHeight(x,z)))return true;
- {const py=activePosition().y;if(world.collision.circleHits(x,z,r,py-.4,py+(ignoreVehicle?Math.max(1.75,ignoreVehicle.spec.height||0,ignoreVehicle.length>5?3.25:2):1.75)))return true;}
- for(const v of [...depot?.fleet||[],...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol]){if(!v?.mesh.visible||v===ignoreVehicle)continue;const dx=x-v.mesh.position.x,dz=z-v.mesh.position.z,a=-v.mesh.rotation.y;const lx=Math.cos(a)*dx+Math.sin(a)*dz,lz=-Math.sin(a)*dx+Math.cos(a)*dz;if(circleBox(lx,lz,r,{minX:-v.spec.width/2,maxX:v.spec.width/2,minZ:-v.length/2,maxZ:v.length/2}))return true;}
+ const height=ignoreVehicle?Math.max(1.75,ignoreVehicle.spec.height||0,ignoreVehicle.length>5?3.25:2):1.75;
+ if(world.collision.circleHits(x,z,r,atY-.4,atY+height))return true;
+ for(const v of [...depot?.fleet||[],...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol])if(v!==ignoreVehicle&&vehicleCircleHits(v,x,z,r,atY,height))return true;
  return false;
 }
 function structureBlocksVehicle(x,z,r=.7){ if(Math.abs(x-2750)<19+r&&Math.abs(z-1340)<16+r)return true; return false; }
 function findSafeSpawn(){
   // Start on the verge beside the starter car, never on the carriageway.
   const s=world.spawnSpot;
-  if(s)for(const [dx,dz] of [[0,4.8],[0,-4.8],[4.8,0],[-4.8,0],[3.6,3.6],[-3.6,-3.6],[3.6,-3.6],[-3.6,3.6]]){const x=s.x+dx,z=s.z+dz;if(world.field.clearance(x,z)>1.3&&!isWater(x,z)&&!blocked(x,z,.34))return {x,z,y:terrainHeight(x,z)};}
+  if(s)for(const [dx,dz] of [[0,4.8],[0,-4.8],[4.8,0],[-4.8,0],[3.6,3.6],[-3.6,-3.6],[3.6,-3.6],[-3.6,3.6]]){const x=s.x+dx,z=s.z+dz;if(world.field.clearance(x,z)>1.3&&!isWater(x,z)&&!blocked(x,z,.34,null,false,terrainHeight(x,z)))return {x,z,y:terrainHeight(x,z)};}
   const candidates=[PLAYER_SPAWN,{x:0,z:650},{x:-80,z:650},{x:80,z:650},{x:0,z:520},{x:-120,z:520},{x:120,z:520}];
-  for(const c of candidates){const y=terrainHeight(c.x,c.z);if(!isWater(c.x,c.z)&&!blocked(c.x,c.z,.34))return {x:c.x,z:c.z,y};}
+  for(const c of candidates){const y=terrainHeight(c.x,c.z);if(!isWater(c.x,c.z)&&!blocked(c.x,c.z,.34,null,false,y))return {x:c.x,z:c.z,y};}
   return {x:0,z:650,y:terrainHeight(0,650)};
 }
 function vehicleBlocked(x,z,v){const a=v.mesh.rotation.y,offset=v.length*.39;
@@ -798,7 +804,7 @@ startupPlane.position.copy(startupPlane.userData.home);
 startupPlane.rotation.y=0;
 // The starter plane was removed (it sat on the road next to the spawn point): it is never added to the scene and can never be entered.
 startupPlane.visible=false;startupPlane.position.set(0,-2000,0);startupPlane.userData.home.set(0,-2000,0);
-function nearestVehicle(){let best=null,d=Infinity;for(const v of world.parked){const n=player.position.distanceTo(v.mesh.position);if(n<d){d=n;best=v;}}for(const v of world.traffic){if(!v.ai.active)continue;const n=player.position.distanceTo(v.mesh.position);if(n<d){d=n;best=v;}}return d<4.8?best:null;}
+function nearestVehicle(){let best=null,d=Infinity;for(const v of world.parked){if(!v.mesh.visible)continue;const n=player.position.distanceTo(v.mesh.position);if(n<d){d=n;best=v;}}for(const v of world.traffic){if(!v.ai.active||!v.mesh.visible)continue;const n=player.position.distanceTo(v.mesh.position);if(n<d){d=n;best=v;}}return d<4.8?best:null;}
 function nearestPlane(){return null;}
 function updatePlane(dt){
   if(!drivingPlane){
@@ -930,8 +936,8 @@ function stoppedForExit(speed){return Math.abs(speed)<=1.2}
 function enterExit(){
  if(cabin.riding){cabin.key('KeyE',elapsed);return}
  if(depot?.active())return;
- if(aquatics.boat){const out=aquatics.disembark();player.position.set(out.x,out.y,out.z);player.rotation.x=0;poseRider(characters[character].mesh,false);toast(out.land?'Stepped ashore':'Jumped into the water · Space up · X dive');return;}
- if(!shop.active&&!walkin.active&&!passenger&&!metro.state.active&&!driving&&!drivingPlane&&!interiors.active){const b=aquatics.boardable(player.position);if(b){aquatics.board(b);stride.set(0,0);camDistance=14;orbit=b.state.yaw;toast('Boat · W/S throttle · A/D steer · E to leave');return;}}
+ if(aquatics.boat){const out=aquatics.disembark();if(!out){toast('Move the boat to a clear landing');return;}verticalSpeed=0;stride.set(0,0);player.position.set(out.x,out.y,out.z);player.rotation.x=0;poseRider(characters[character].mesh,false);toast(out.land?'Stepped ashore':'Jumped into the water · Space up · X dive');return;}
+ if(!shop.active&&!walkin.active&&!passenger&&!metro.state.active&&!driving&&!drivingPlane&&!interiors.active&&journey.state.aboard===null&&!journey.state.lift){const b=aquatics.boardable(player.position);if(b){aquatics.board(b);stride.set(0,0);camDistance=14;orbit=b.state.yaw;toast('Boat · W/S throttle · A/D steer · E to leave');return;}}
  if(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active&&walkin.enter()){verticalSpeed=0;return}
  if(!driving&&!drivingPlane&&!metro.state.active&&(!interiors.active||shop.active)&&shop.use())return;
  if(!driving&&!drivingPlane&&!interiors.active&&metroInteract())return;
@@ -948,7 +954,7 @@ function enterExit(){
  if(driving){
  const parkingArea=world.parking.area(driving.mesh.position.x,driving.mesh.position.z);
  if(parkingArea&&parkingArea.u>=0&&parkingArea.v>0){toast('Gold bays are reserved for KMMR. Use a teal bay.');return;}
- if(!stoppedForExit(driving.speed)){toast('Brake to a stop before getting out.');return;}const v=driving;let exit=null;for(const side of [1,-1])for(const back of [0,v.length*.65,-v.length*.65]){const ox=side*(v.spec.width/2+.85),a=v.mesh.rotation.y,x=v.mesh.position.x+Math.cos(a)*ox+Math.sin(a)*back,z=v.mesh.position.z-Math.sin(a)*ox+Math.cos(a)*back;if(!blocked(x,z,.32,v)){exit={x,z};break;}}if(!exit){toast('No clear exit here. Move the vehicle a little.');return;}cabin.reset();if(v.machine){v.pilot.visible=false;v.animate(0,{active:false});pf.resetReplay()}if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}player.position.set(exit.x,driveHeight(exit.x,exit.z),exit.z);player.rotation.y=v.mesh.rotation.y;player.visible=true;act('Exit',.5);v.speed=0;driving=null;firstPerson=false;camDistance=6.5;
+ if(!stoppedForExit(driving.speed)){toast('Brake to a stop before getting out.');return;}const v=driving;let exit=null;for(const side of [1,-1])for(const back of [0,v.length*.65,-v.length*.65]){const ox=side*(v.spec.width/2+.85),a=v.mesh.rotation.y,x=v.mesh.position.x+Math.cos(a)*ox+Math.sin(a)*back,z=v.mesh.position.z-Math.sin(a)*ox+Math.cos(a)*back;const y=driveHeight(x,z);if(Math.abs(y-v.mesh.position.y)<2&&!blocked(x,z,.32,v,false,y)){exit={x,z};break;}}if(!exit){toast('No clear exit here. Move the vehicle a little.');return;}cabin.reset();if(v.machine){v.pilot.visible=false;v.animate(0,{active:false});pf.resetReplay()}if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}player.position.set(exit.x,driveHeight(exit.x,exit.z),exit.z);player.rotation.y=v.mesh.rotation.y;player.visible=true;act('Exit',.5);v.speed=0;driving=null;firstPerson=false;camDistance=6.5;
  gameSfx.door(v.kind);const parkedAt=world.parking.spot(v);
  toast(parkedAt?'Parked at '+parkedAt.name+' · Entrance B':'Back on foot.');
  }else{
@@ -1018,7 +1024,7 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyG'&&!driving&&!drivingPlane){openDialog('gestures');return}
  if(k==='KeyR'&&driving&&driving.kind!=='bicycle'&&Math.abs(driving.speed)<1){driving.fuel=100;toast('Tank filled');return}
  if(k==='KeyP'){phone.open();say('phone');return}if(k==='KeyL'){localLife.open();return}keys.add(k);
- if((k==='KeyJ'||k==='KeyK')&&canFight()&&!atSite(player.position)?.grand)combat.attack(k==='KeyJ'?'punch':'kick');
+ if((k==='KeyJ'||k==='KeyK')&&!aquatics.boat&&['grounded','wading'].includes(aquatics.swim.mode)&&canFight()&&!atSite(player.position)?.grand)combat.attack(k==='KeyJ'?'punch':'kick');
  if(k==='KeyE')enterExit();if(k==='KeyB'&&!shop.active&&!document.body.dataset.voice)shop.navigate();if(k==='KeyF'&&!shop.active)interact();if(k==='KeyV')openDialog('garage');if(k==='KeyH')document.body.classList.toggle('hide-hud');if(k==='KeyT'){const list=['sun','cloud','rain','night','nightRain','snow'];setWeather(list[(list.indexOf($('#weatherSelect').value)+1)%list.length]);}if(k==='KeyC'){firstPerson=!firstPerson;toast(firstPerson?'First-person camera':'Third-person camera');}
  if(k==='Space'&&!driving&&!drivingPlane&&!aquatics.boat&&aquatics.swim.mode==='grounded'&&verticalSpeed===0&&player.position.y<driveHeight(player.position.x,player.position.z)+.22){verticalSpeed=5;environment?.cue('hop',.31);}
 });window.addEventListener('keyup',e=>keys.delete(gameCode(e)));window.addEventListener('blur',()=>{keys.clear();if(started&&!dialogs.some(d=>d.open))openDialog('pause');});document.addEventListener('visibilitychange',syncPause);
@@ -1117,7 +1123,7 @@ function waterEffects(wet,dt){
  if(inside&&currentSpeed>.8&&p.y+1.4>surface&&Math.random()<dt*14)water.wake(p.x,surface,p.z,currentSpeed);
  if(surface!==undefined&&p.y+1.6<surface&&(bubbleTimer-=dt)<0){bubbleTimer=.18;water.bubble(p.x,p.y+1.6,p.z,surface);}
  if(wet.damage){combat.state.health=Math.max(0,combat.state.health-wet.damage);combat.state.flash=.25;
-  if(!combat.state.health){combat.state.health=100;aquatics.swim.oxygen=1;aquatics.swim.mode='grounded';player.rotation.x=0;const spot=findSafeSpawn();p.set(spot.x,spot.y,spot.z);verticalSpeed=0;stride.set(0,0);toast('You drowned · Recovered in town');return true;}}
+  if(!combat.state.health){combat.state.health=100;resetWaterTravel();keys.clear();const spot=findSafeSpawn();p.set(spot.x,spot.y,spot.z);verticalSpeed=0;stride.set(0,0);toast('You drowned · Recovered in town');return true;}}
 }
 function updatePlayer(dt){
  pf.resetReplay();
@@ -1170,7 +1176,7 @@ function updatePlayer(dt){
   if(!dragging)orbit+=Math.atan2(Math.sin(v.mesh.rotation.y-orbit),Math.cos(v.mesh.rotation.y-orbit))*(1-Math.exp(-3*dt));externalVehicles.get(v)?.update(dt,'drive');
  }else{
   const x=(right?1:0)-(left?1:0),z=(backward?1:0)-(forward?1:0),len=Math.hypot(x,z),crouch=keys.has('KeyX'),sprint=!tired&&!crouch&&len&&(keys.has('AltLeft')||keys.has('AltRight')),speed=crouch?1.3:sprint?7.8:(keys.has('ShiftLeft')||keys.has('ShiftRight'))?5.6:2.6;
-   const wet=aquatics.step(player.position,{up:keys.has('Space'),down:keys.has('KeyX')||keys.has('KeyC'),fast:keys.has('ShiftLeft')||keys.has('ShiftRight'),moving:len>0},dt),afloat=wet.y!==null;
+   const wet=aquatics.step(player.position,{up:keys.has('Space'),down:keys.has('KeyX'),fast:keys.has('ShiftLeft')||keys.has('ShiftRight'),moving:len>0},dt),afloat=wet.y!==null;
    if(waterEffects(wet,dt))return;
   stamina=clamp(stamina+dt*(sprint?-18:12),0,100)
   if(stamina<=0)tired=true

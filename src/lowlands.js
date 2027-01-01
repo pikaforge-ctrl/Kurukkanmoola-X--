@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {terrainHeight as H,forestZone,isWater} from './world-layout.js'
 import {eastFloor} from './east.js'
-const source=await (await fetch(new URL('../assets/lowlands.json',import.meta.url))).json()
+const source=await fetch(new URL('../assets/lowlands.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).catch(error=>{console.warn('lowlands detail unavailable',error);return {}})
 export function lowlands(scene,field,collision,estate,paddy,exclude=()=>false){
+ if(!Object.keys(source).length)return ()=>{};
  const meshes={},d=new T.Object3D(),color=new T.Color(),up=new T.Vector3(0,1,0),axis=new T.Vector3()
  for(const [key,[v,c,f]] of Object.entries(source)){
   const g=new T.BufferGeometry()

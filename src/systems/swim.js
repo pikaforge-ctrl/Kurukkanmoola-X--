@@ -12,7 +12,7 @@ export function stepSwim(s, {y, water, up = false, down = false, fast = false, m
   const damage = under && s.oxygen <= 0 ? 12 * dt : 0;
   if (!afloat) {
     s.mode = inWater ? 'wading' : 'grounded';
-    if (s.mode === 'grounded') s.vy = 0;
+    s.vy = 0;
     return {y: null, speed: inWater ? 2.6 * (1 - .5 * Math.min(1, (water.surface - y) / SWIM.wadeMax)) : null, damage};
   }
   const rest = water.surface - SWIM.floatDepth;

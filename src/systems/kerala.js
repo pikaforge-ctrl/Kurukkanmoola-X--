@@ -1,3 +1,4 @@
+import {shopAt,findShopEntry} from './shop-access.js';
 import {shopping} from './shopping.js';
 import {shopDisplays} from './shop-fit.js';
 import {sheets} from '../vernacular.js';
@@ -88,7 +89,7 @@ export function keralaTown({scene,world,player,spend,toast,view,camera,receive,p
   const cells=new Map();for(const [list,geo] of[[trim,cube],[leaves,new THREE.SphereGeometry(.5,6,4)]]){const by=new Map();for(const it of list){const k=(it[0]/150|0)+':'+(it[2]/150|0);(by.get(k)||by.set(k,[]).get(k)).push(it);}
     for(const part of by.values()){const m=new THREE.InstancedMesh(geo,list===trim?trimPaint:paint,part.length);part.forEach(([x,y,z,w,h,d,c,rot],i)=>{o3.position.set(x,y,z);o3.rotation.set(0,rot,0);o3.scale.set(w,h,d);o3.updateMatrix();m.setMatrixAt(i,o3.matrix);m.setColorAt(i,col.set(c));});
       m.computeBoundingSphere();m.castShadow=m.receiveShadow=true;scene.add(m);cells.set(m,m.boundingSphere.center);}}
-  const at=(x,z)=>shops.find(r=>{if(Math.abs(x-r.x)>30||Math.abs(z-r.z)>30)return false;const [a,b]=toLocal(r,x,z);return Math.abs(a)<r.info.hw&&b<r.info.hd&&b>-r.info.hd;});
+  const at=(x,z,y=null)=>shopAt(shops,x,z,y);
   // five shopkeepers and five customers, reused at the nearest shops
   const people=Array.from({length:10},(_,i)=>{const c=createPerson('vendor',i%2===0),m=c.mesh;m.visible=false;scene.add(m);return{m,c,t:i*3.7};});
   function crowd(dt,p){
@@ -103,7 +104,7 @@ export function keralaTown({scene,world,player,spend,toast,view,camera,receive,p
   function doorway(){
     const p=player.position
     for(const r of shops){
-      if(Math.abs(p.y-r.y)>2||Math.hypot(p.x-r.x,p.z-r.z)>16)continue
+      if(p.y>r.y+2.2||p.y<r.y-3||Math.hypot(p.x-r.x,p.z-r.z)>16)continue
       const [a,b]=toLocal(r,p.x,p.z)
       if(b<r.info.hd||b>r.info.hd+3)continue
       const u=r.info.units.find(u=>u.kind!=='closed'&&a>u.x0-.15&&a<u.x1+.15)
@@ -117,8 +118,9 @@ export function keralaTown({scene,world,player,spend,toast,view,camera,receive,p
     enter(){
       if(shoppingUI.active){shoppingUI.action('KeyE');return true}
       const d=doorway();if(!d)return false
-      const {r,u}=d,[x,z]=toWorld(r,(u.x0+u.x1)/2,r.info.hd-.69)
-      player.position.set(x,r.y+.11,z);return true
+      const {r,u}=d,spot=findShopEntry(r,u,(x,z,y)=>!world.collision.circleHits(x,z,.32,y-.15,y+1.75));
+      if(!spot){toast('Shop entrance is blocked');return true;}
+      player.position.set(spot.x,spot.y,spot.z);return true
     },
     blocked:(x,z,driving)=>driving&&!!at(x,z),
     floor(p){const r=at(p.x,p.z);return r&&p.y<r.y+3?r.y+.101:undefined;},
@@ -130,9 +132,9 @@ export function keralaTown({scene,world,player,spend,toast,view,camera,receive,p
         if(r.closeDetails)for(const m of r.closeDetails)m.visible=dist<48;
       }for(const [m,c] of cells)m.visible=Math.hypot(c.x-p.x,c.z-p.z)<300;
       crowd(dt,p);
-      const r=onFoot&&p.y<900?at(p.x,p.z):null;
+      const r=onFoot?at(p.x,p.z,p.y):null;
       if(!!r!==inside){inside=!!r;if(inside){before=view.get();view.set(true);}else view.set(before);}
-      const u=r&&r.info.units.find(u=>{const [a]=toLocal(r,p.x,p.z);return a>=u.x0-.15&&a<=u.x1+.15;});
+      const u=r&&r.info.units.find(u=>{const [a]=toLocal(r,p.x,p.z);return u.kind!=='closed'&&a>=u.x0-.15&&a<=u.x1+.15;});
       shoppingUI.update(u&&GOODS[u.kind]?u:null);
     }
   };

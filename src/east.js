@@ -26,12 +26,13 @@ export function eastFloor(x,z){
   const a=(u+30)*4,b=(v-4)*4,i=Math.floor(a)*73+Math.floor(b),f=a%1,g=b%1
   return 275+(profile[i]*(1-f)+profile[i+73]*f)*(1-g)+(profile[i+1]*(1-f)+profile[i+74]*f)*g
  }
- if(!bank||x<44||x>=79||z< x/18+5.65-.11*Math.sin(3*x)||z>=34)return 0
+ if(!bank||x<44||x>=79||z< x/18+5.65-.11*Math.sin(3*x)||z>=34)return -Infinity
  const i=Math.round((x-44)*240/35),j=Math.round((34-z)*180/(28.35-x/18+.11*Math.sin(x*3)))
- return 85+bank[3*(241*j+i)+1]
+ const h=bank[3*(241*j+i)+1]
+ return Number.isFinite(h)?85+h:-Infinity
 }
 export function eastTick(dt,p){
- time.value+=dt;hillside.visible=Math.hypot(p.x+3300,p.z-1700)<170
+ time.value+=dt;if(hillside)hillside.visible=Math.hypot(p.x+3300,p.z-1700)<170
  const d=Math.hypot(p.x-59,p.z-15)
  for(const [o,k] of parts){
   o.visible=o.userData.kurinji?Math.hypot(p.x+5000,p.z+3048)<1200:d<(k===3?225:k===4?55:180)

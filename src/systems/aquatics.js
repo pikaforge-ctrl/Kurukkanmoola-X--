@@ -3,8 +3,8 @@ import {WaterManager} from './water-manager.js';
 import {newSwimState, stepSwim} from './swim.js';
 import {stepBoat, canFloat} from './boat-physics.js';
 
-export function createAquatics({boats, ground, deck, watercourses}) {
-  const water = new WaterManager(), swim = newSwimState();
+export function createAquatics({boats, ground, deck, watercourses, water = new WaterManager(), exitClear = () => true, boardClear = () => true}) {
+  const swim = newSwimState();
   water.flow = (x, z) => {
     let best = Infinity, out = [0, 0];
     for (const c of watercourses) for (let i = 1; i < c.points.length; i++) {
@@ -23,6 +23,7 @@ export function createAquatics({boats, ground, deck, watercourses}) {
       b.state = {x, z, yaw, speed: 0, turn: 0, y: water.sample(x, z).level + .12, pitch: 0, roll: 0}; break search;
     }
     b.mesh.rotation.order = 'YXZ';
+    if(!b.state)b.mesh.visible=false;
   }
   const fleet = boats.filter(b => b.state);
   const place = b => { const s = b.state; b.mesh.position.set(s.x, s.y, s.z); b.mesh.rotation.set(s.pitch, s.yaw, s.roll); };
@@ -52,17 +53,37 @@ export function createAquatics({boats, ground, deck, watercourses}) {
       }
     },
     remoteBoat(v) { const b = fleet[v.id]; if (b && b !== this.boat && [v.x, v.y, v.z, v.yaw].every(Number.isFinite)) b.remote = {x: v.x, y: v.y, z: v.z, yaw: v.yaw, until: water.time + 3}; },
-    boardable(p) { return fleet.find(b => !(b.remote && water.time < b.remote.until) && Math.hypot(b.state.x - p.x, b.state.z - p.z) < 9 && Math.abs(b.state.y - p.y) < 5); },
+    boardable(p) {
+      let best=null,dist=Infinity;
+      for(const b of fleet){
+        const s=b.state,dy=Math.abs(s.y+.5-p.y),d=Math.hypot(s.x-p.x,s.z-p.z);
+        if(b.mesh.visible===false||(b.remote&&water.time<b.remote.until)||d>=9||dy>2.8||!boardClear(p,s))continue;
+        const score=Math.hypot(d,dy);
+        if(score<dist){best=b;dist=score;}
+      }
+      return best;
+    },
     board(b) { this.boat = b; swim.mode = 'boating'; swim.oxygen = 1; swim.vy = 0; },
     /** Leave the boat: onto land if a bank is close, otherwise into the water beside the hull. */
     disembark() {
-      const s = this.boat.state; let spot = null;
-      for (let r = 3; r <= 11 && !spot; r += 1.5) for (let a = 0; a < 6.28; a += .4) {
-        const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, y = deck(x, z);
-        if (!water.sample(x, z) && y < s.y + 3 && y > s.y - 1.5) { spot = {x, z, y, land: true}; break; }
+      if(!this.boat)return null;
+      const s=this.boat.state;
+      let spot=null;
+      // Prefer clear land or a jetty/deck at a reachable height.
+      for(let r=3;r<=11&&!spot;r+=1.5)for(let a=0;a<6.28;a+=.4){
+        const x=s.x+Math.cos(a)*r,z=s.z+Math.sin(a)*r,y=deck(x,z),w=water.sample(x,z);
+        if(Number.isFinite(y)&&(!w||y>w.surface+.22)&&y<s.y+2.4&&y>s.y-1.5&&exitClear(x,z,y,true)){spot={x,z,y,land:true};break;}
       }
-      spot ??= {x: s.x + Math.cos(s.yaw) * 3, z: s.z - Math.sin(s.yaw) * 3, y: s.y - 1.4, land: false};
-      s.speed *= .3; this.boat = null; swim.mode = spot.land ? 'grounded' : 'swimming'; return spot;
+      // Fall back to either side of the hull only if there is real water and room.
+      for(const r of [3,4.5,6])for(const side of [-1,1]){
+        if(spot)break;
+        const x=s.x+Math.cos(s.yaw)*r*side,z=s.z-Math.sin(s.yaw)*r*side,w=water.sample(x,z);
+        if(!w||w.depth<.7)continue;
+        const y=Math.max(ground(x,z)+.05,w.surface-1.4);
+        if(exitClear(x,z,y,false))spot={x,z,y,land:false};
+      }
+      if(!spot)return null; // Stay aboard instead of teleporting into a solid or dry bank.
+      s.speed*=.3;this.boat=null;swim.vy=0;swim.mode=spot.land?'grounded':'swimming';return spot;
     }
   };
 }
