@@ -43,7 +43,7 @@ export function roof(parent,w,d,y,x=0,z=0){
 // normal and roughness maps remain linear data.
 export async function loadPBR(renderer){
  const loader=new THREE.TextureLoader();const sets={road:'asphalt',grass:'grass',plaster:'plaster',roof:'roof',paving:'paving',wood:'wood'};
- const anisotropy=Math.min(2,renderer.capabilities.getMaxAnisotropy());
+ const anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
  await Promise.all(Object.entries(sets).map(async([key,name])=>{
   const [color,normal,roughness]=await Promise.all(['Diffuse','nor_gl','Rough'].map(s=>loader.loadAsync('./assets/textures/'+name+'-'+s+'.jpg')));
   const repeat=materials[key].map.repeat.clone();if(key==='grass')repeat.set(180,180);if(key==='paving')repeat.set(1,1);

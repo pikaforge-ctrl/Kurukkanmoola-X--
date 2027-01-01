@@ -101,7 +101,7 @@ try{
     music.play().catch(console.warn)
     try{
       await window.loadingStep(5)
-      const game=await import('./src/game.js?v=fix271')
+      const game=await import('./src/game.js?v=28')
       await window.loadingStep(92)
       await game.enterWorld()
       trip.hidden=true

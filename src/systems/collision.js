@@ -83,10 +83,29 @@ export class CollisionWorld {
     for (const o of this.candidates(x - ex, x + ex, z - ez, z + ez)) if (satOverlap(x, z, hw, hd, c, s, o.cx, o.cz, o.hw, o.hd, o.c, o.s)) return o;
     return null;
   }
-  /** March along a ray and return the first t inside a solid (optionally only solids of given kinds). */
-  rayDistance(ox, oy, oz, dx, dy, dz, maxT, step = 0.5, only = null) {
-    for (let t = step; t <= maxT; t += step) if (this.pointInside(ox + dx * t, oz + dz * t, oy + dy * t, only)) return t;
-    return Infinity;
+  /** Exact ray / oriented-box slab intersection, with optional conservative radius.
+   * Keep the legacy step parameter for callers; thin walls no longer vanish between samples. */
+  rayDistance(ox, oy, oz, dx, dy, dz, maxT, step = 0.5, only = null, radius = 0) {
+    if(![ox,oy,oz,dx,dy,dz,maxT,radius].every(Number.isFinite)||maxT<0)return Infinity;
+    radius=Math.max(0,radius);
+    const ex=ox+dx*maxT,ez=oz+dz*maxT;
+    let best=maxT,hit=false;
+    for(const o of this.candidates(Math.min(ox,ex)-radius,Math.max(ox,ex)+radius,Math.min(oz,ez)-radius,Math.max(oz,ez)+radius)){
+      if(only&&!only.includes(o.kind))continue;
+      const x=ox-o.cx,z=oz-o.cz;
+      const axes=[[x*o.c-z*o.s,dx*o.c-dz*o.s,-o.hw-radius,o.hw+radius],
+        [oy,dy,o.baseY-radius,o.baseY+o.height+radius],
+        [x*o.s+z*o.c,dx*o.s+dz*o.c,-o.hd-radius,o.hd+radius]];
+      let lo=0,hi=best,clear=true;
+      for(const [origin,dir,min,max] of axes){
+        if(Math.abs(dir)<1e-10){if(origin<min||origin>max){clear=false;break;}continue;}
+        const t1=(min-origin)/dir,t2=(max-origin)/dir;
+        lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));
+        if(lo>hi){clear=false;break;}
+      }
+      if(clear&&lo<=best){best=lo;hit=true;}
+    }
+    return hit?best:Infinity;
   }
 }
 function satOverlap(ax, az, ahw, ahd, ac, as, bx, bz, bhw, bhd, bc, bs) {

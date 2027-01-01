@@ -8,14 +8,15 @@ export function moveWithCollision(position,dx,dz,blocked){
 }
 export function driveStep(state,input,dt,maxSpeed){
  const throttle=(input.forward?1:0)-(input.backward?1:0),braking=input.brake||throttle*state.speed<0;
- const accel=braking?17*(input.fade??1):throttle?7*(input.load??1):2.7;
+ const grip=clamp(input.surfaceGrip??1,.2,1.25);
+ const accel=braking?17*(input.fade??1)*Math.min(1,grip):throttle?7*(input.load??1)*Math.min(1,grip):2.7;
  if(braking){const n=Math.max(0,Math.abs(state.speed)-accel*dt);state.speed=Math.sign(state.speed)*n;}
  else if(throttle)state.speed+=throttle*accel*dt;
  else state.speed=Math.sign(state.speed)*Math.max(0,Math.abs(state.speed)-accel*dt);
  state.speed=clamp(state.speed,-maxSpeed*.3,maxSpeed);
  const target=((input.left?1:0)-(input.right?1:0))*.48;
  state.steer+=(target-state.steer)*(1-Math.exp(-8*dt));
- state.yaw+=(input.surfaceGrip??1)*state.steer*state.speed/Math.max(2.1,state.wheelbase)*dt/(1+Math.abs(state.speed)*.026);
+ state.yaw+=grip*state.steer*state.speed/Math.max(1.15,state.wheelbase)*dt/(1+Math.abs(state.speed)*.026);
  return {dx:-Math.sin(state.yaw)*state.speed*dt,dz:-Math.cos(state.yaw)*state.speed*dt};
 }
 

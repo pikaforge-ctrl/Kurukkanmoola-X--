@@ -1,7 +1,7 @@
 /* Glue between the water model, the player controller and the boats. */
 import {WaterManager} from './water-manager.js';
 import {newSwimState, stepSwim} from './swim.js';
-import {stepBoat, canFloat} from './boat-physics.js';
+import {stepBoat, canFloat, hullOverlap} from './boat-physics.js?v=28';
 
 export function createAquatics({boats, ground, deck, watercourses, water = new WaterManager(), exitClear = () => true, boardClear = () => true}) {
   const swim = newSwimState();
@@ -20,7 +20,9 @@ export function createAquatics({boats, ground, deck, watercourses, water = new W
     search: for (let r = 0; r <= 600; r += 8) for (let a = 0; a < 6.28; a += r ? 8 / r : 7) {
       const x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r;
       if (!canFloat(water, x, z, yaw, obstructed)) continue;
-      b.state = {x, z, yaw, speed: 0, turn: 0, y: water.sample(x, z).level + .12, pitch: 0, roll: 0}; break search;
+      const candidate={x,z,yaw,speed:0,turn:0,y:water.sample(x,z).level+.12,pitch:0,roll:0};
+      if(boats.some(other=>other!==b&&other.state&&hullOverlap(candidate,other.state)>0))continue;
+      b.state=candidate;break search;
     }
     b.mesh.rotation.order = 'YXZ';
     if(!b.state)b.mesh.visible=false;
@@ -38,6 +40,7 @@ export function createAquatics({boats, ground, deck, watercourses, water = new W
     step(position, input, dt) { const w = this.sampleAt(position.x, position.z, position.y); return {...stepSwim(swim, {y: position.y, water: w, ...input}, dt), water: w}; },
     /** Drifting and moored boats bob; the manned one is driven. */
     updateBoats(input, dt, focus) {
+      const hulls=fleet.map(b=>b.state);
       for (const b of fleet) {
         const manned = b === this.boat;
         if (!manned && b.remote && water.time < b.remote.until) {   // another player is driving: glide to their position
@@ -47,7 +50,7 @@ export function createAquatics({boats, ground, deck, watercourses, water = new W
         }
         if (!manned && Math.hypot(b.state.x - focus.x, b.state.z - focus.z) > 700) continue;
         const moving = manned || Math.abs(b.state.speed) > .05;
-        if (moving) stepBoat(b.state, manned ? {...input, manned} : {manned}, water, dt, obstructed);
+        if (moving) stepBoat(b.state, manned ? {...input, manned} : {manned}, water, dt, obstructed,hulls);
         else { const w = water.sample(b.state.x, b.state.z); if (w) { const s = b.state; s.y = w.surface + .12; s.pitch = Math.sin(water.time * .9 + s.x) * .012 * water.storm; s.roll = Math.sin(water.time * .7 + s.z) * .022 * water.storm; } }
         place(b);
       }

@@ -74,7 +74,7 @@ export const grade=`
 export function cinema(scene,camera,renderer,composer,pass){
  const u=pass.uniforms,copy=new FullScreenQuad(new T.MeshBasicMaterial({toneMapped:false,depthTest:false,depthWrite:false}))
  let history,frame=0,active=false,free=false,target=new T.Vector3(),velocity=new T.Vector3(),rot=new T.Euler(0,0,0,'YXZ')
- let clock=0,count=0
+ const lastEye=new T.Vector3(),lastRotation=new T.Quaternion();let viewValid=false
  const baseRender=pass.render.bind(pass)
  pass.render=(r,w,b,dt,mask)=>{
   if(active&&(!history||history.width!==b.width||history.height!==b.height)){
@@ -145,14 +145,10 @@ export function cinema(scene,camera,renderer,composer,pass){
  particles.geometry.setDrawRange(0,flakes?(quality==='low'?600:1800):90)
  active=quality==='high'&&document.getElementById('quality').value==='ultra'&&outdoors&&pass.enabled
  u.ultra.value=+active;u.raining.value=wetness.value
- if(!active){u.historyOK.value=0;history?.dispose();history=null}
+ if(!active){u.historyOK.value=0;history?.dispose();history=null;viewValid=false}
  if(active&&dt>0){
- clock+=dt;count++
- if(clock>2.5){
- const scale=renderer.getPixelRatio(),fps=count/clock,next=Math.max(.65,Math.min(devicePixelRatio,1.25,scale+(fps<46?-.1:fps>58?.05:0)))
- if(Math.abs(next-scale)>.01){renderer.setPixelRatio(next);composer.setPixelRatio(next)}
- clock=count=0
- }
+ if(!viewValid||lastEye.distanceTo(camera.position)>8||lastRotation.angleTo(camera.quaternion)>.35)u.historyOK.value=0;
+ lastEye.copy(camera.position);lastRotation.copy(camera.quaternion);viewValid=true;
  const v=renderer.getDrawingBufferSize(new T.Vector2())
  frame=(frame+1)%8
  camera.projectionMatrix.elements[8]=([.5,.25,.75,.125,.625,.375,.875,.0625][frame]-.5)*2/v.x

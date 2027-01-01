@@ -24,7 +24,8 @@ import {Batcher} from './kit/batcher.js';
 import {Kit} from './kit/kit.js';
 import {createBuildings} from './kit/buildings.js';
 import {Vegetation} from './kit/vegetation.js';
-import {CollisionWorld} from './systems/collision.js';
+import {CollisionWorld} from './systems/collision.js?v=28';
+import {StaticCullTracker} from './systems/render-budget.js';
 import {buildRoadGraph} from './systems/road-graph.js';
 import {RoadField} from './systems/road-field.js';
 import {buildRoads} from './systems/roads-core.js';
@@ -363,7 +364,7 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
   mc.fillStyle='#4ce9ed';
   for(const s of railway.stations)if(s.entrance){const [x,y]=mapPoint(s.entrance.x,s.entrance.z);mc.fillRect(x-2,y-2,4,4);}
   const CULL={atlas:1900,atlasS:520,roof:1900,sign:900,poster:240,billboard:1200,roadSign:450,lamp:700,road:2600,roadPad:1300,shoulder:2000,mark:380};
-  let lastT=0;
+  let lastT=0;const staticCull=new StaticCullTracker();
   function setNight(v){const k=Math.min(1,v/.35),e=k*k*(3-2*k);am.atlas.emissiveIntensity=e*1.25;am.sign.emissiveIntensity=e*.9;am.billboard.emissiveIntensity=e*.55;}   // lit windows, signs and hoardings glow up as dusk deepens
   function update(t,p,q,metroTime=Date.now()/1000,mobileStreet=false,hour=16.33){
     hospital?.tick(t,p,hour);localDetails?.(p,q);
@@ -371,9 +372,11 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
     const cityWeight=q==='high'?0:Math.max(0,Math.min(1,(550-Math.abs(p.x-2800))/280,(1740-Math.abs(p.z-850))/440,(160-p.y)/40))
     cover(p);ghats(p);low(p);parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q,mobileStreet?.55:1-cityWeight*.29);
     const k=(q==='high'?1.25:q==='low'?.45:.72)*(1-cityWeight*.36),sd=q==='high'?170:q==='low'?0:95;   // shadow-casting distance: the shadow pass re-draws everything inside it
-    for(const m of kitMeshes){const c=m.userData.center,d=Math.hypot(c.x-p.x,c.z-p.z);m.visible=d<(mobileStreet?410:CULL[m.userData.key]*k+260);m.castShadow=m.userData.canCast&&d<sd;}
-    for(const w of roadside.wireMeshes)w.visible=Math.hypot(w.userData.center.x-p.x,w.userData.center.z-p.z)<(600*k+200);
-    for(const m of staticMeshes){const d=Math.hypot(m.userData.center.x-p.x,m.userData.center.z-p.z);m.visible=d<(mobileStreet?450:q==='high'?5000:q==='low'?1800:3200)*(1-cityWeight*.38);m.castShadow=d<sd;}
+    if(staticCull.shouldUpdate(p,t,q+':'+mobileStreet)){
+     for(const m of kitMeshes){const c=m.userData.center,d=Math.hypot(c.x-p.x,c.z-p.z);m.visible=d<(mobileStreet?410:CULL[m.userData.key]*k+260);m.castShadow=m.userData.canCast&&d<sd;}
+     for(const w of roadside.wireMeshes)w.visible=Math.hypot(w.userData.center.x-p.x,w.userData.center.z-p.z)<(600*k+200);
+     for(const m of staticMeshes){const d=Math.hypot(m.userData.center.x-p.x,m.userData.center.z-p.z);m.visible=d<(mobileStreet?450:q==='high'?5000:q==='low'?1800:3200)*(1-cityWeight*.38);m.castShadow=d<sd;}
+    }
     for(const v of parked){const d=v.mesh.position.distanceTo(p);v.mesh.visible=d<(mobileStreet?145:q==='low'?450:1000)*(1-cityWeight*.38);if(v.kind!=="ambulance")lodVehicle(v,d);}
     const pd=mobileStreet?65:q==='high'?260:q==='low'?100:160;   // people are ~10 draw calls each: only draw those close enough to matter
     for(const n of npcs)n.mesh.visible=!n.asleep&&!n.aboard&&n.active!==false&&n.mesh.position.distanceTo(p)<pd;
