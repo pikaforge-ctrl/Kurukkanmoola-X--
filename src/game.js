@@ -671,7 +671,7 @@ function closeDialog(id){$('#'+id).close();syncPause();}
 for(const d of dialogs){d.addEventListener('close',syncPause);d.addEventListener('cancel',()=>setTimeout(syncPause));}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeDialog(b.dataset.close));
 $('#pauseButton').onclick=()=>openDialog('pause');$('#resume').onclick=()=>closeDialog('pause');$('#leaderboardButton').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#messageButton').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sceneLeaderboard').onclick=()=>{openDialog('leaderboard');refreshLeaderboard();};$('#sceneMessages').onclick=()=>{openDialog('messages');refreshOnlinePlayers();};$('#sendMessage').onclick=async()=>{const to=$('#messageTo').value.trim(),text=$('#messageText').value.trim();if(!to||!text)return toast('Enter a player ID and message.');const r=await net('/api/message',{method:'POST',body:JSON.stringify({from:playerId,to,text})});if(r?.ok){$('#messageText').value='';toast('Private message sent.');}else toast('Player not found or offline.');};
-export async function enterWorld(){playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;chooseBody();localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:player.position.x,z:player.position.z,score:visited.size})});if((await bank('sync')).error){throw Error('Could not load saved progress.')}startEnvironmentAudio();setEnvironmentAudioEnabled(true);await window.loadingStep?.(100);started=true;say(character+'Start');document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;
+export async function enterWorld(){playerName=$('#playerName').value.trim()||'Player';playerGender=$('#genderSelect').value;chooseBody();localStorage.setItem('kurukkanmoola-x-name',playerName);localStorage.setItem('kurukkanmoola-x-gender',playerGender);sessionStorage.setItem('kurukkanmoola-x-player-id',playerId);await net('/api/player',{method:'POST',body:JSON.stringify({id:playerId,name:playerName,gender:playerGender,...appearance(),x:player.position.x,z:player.position.z,score:visited.size})});if((await bank('sync')).error){throw Error('Could not load saved progress.')}startEnvironmentAudio();setEnvironmentAudioEnabled(true);await window.loadingStep?.(96);started=true;say(character+'Start');document.body.classList.remove('intro-active');$('#start').hidden=true;stopMusic();orbit=0;
  const region=new URLSearchParams(location.search).get('region')
  const startPoint=new Map([['Estate',[1250,1764]],['Dam',[1180,2190]],['Town',[155,75]],['Paddy',[-1720,-1950]]]).get(region)
  if(startPoint){const [x,z]=startPoint;player.position.set(x,terrainHeight(x,z)+.29,z);orbit=0;player.rotation.y=0}
@@ -682,7 +682,15 @@ export async function enterWorld(){playerName=$('#playerName').value.trim()||'Pl
  }else if(new URLSearchParams(location.search).has('east')){
  player.position.set(49,85.33,6);orbit=-1.85;player.rotation.y=orbit;
  }
- camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(orbit)*6.5,2.9,Math.cos(orbit)*6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
+ camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(orbit)*6.5,2.9,Math.cos(orbit)*6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');
+ // Draw only after the player and camera are ready. Keep first-frame errors
+ // inside the menu's retry handler instead of starting a failing render loop.
+ updateLights(0);updateCamera(0);updateUI(.2);
+ await window.loadingStep?.(98);
+ renderWorld(0);
+ await window.loadingStep?.(100);
+ requestAnimationFrame(frame);
+};
 function resetWaterTravel(){
  if(aquatics.boat){aquatics.boat.state.speed=0;aquatics.boat=null;poseRider(characters[character].mesh,false)}
  Object.assign(aquatics.swim,newSwimState());player.rotation.x=0;wasAfloat=false;
@@ -1035,7 +1043,7 @@ function setQuality(q){const label=q;if(q==='ultra')q='high';quality=q;renderer.
  Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:1,far:280});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00016;sun.shadow.normalBias=.035;
  sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=q==='high';$('#quality').value=label;}
-$('#quality').onchange=e=>setQuality(e.target.value);
+$('#quality').onchange=e=>{compactStart=false;autoQuality=false;setQuality(e.target.value)};
 function setWeather(w){
  const storm=w==='nightRain';if(storm)w='rain';
  if(started&&w!==atmosphere&&(w==='rain'||w==='night'))say(w);
@@ -1065,7 +1073,7 @@ function updateLights(dt){
  scene.environmentIntensity=night?.12:weatherFactor*.65;
  const pos=activePosition();sun.position.copy(pos).addScaledVector(sunDir,120);sun.target.position.copy(pos);sun.target.updateMatrixWorld();
  mountainAudio(()=>[ambienceCtx,ambienceMaster],camera,world,atmosphere,night,elapsed,started&&!paused&&!interiors.active);ridgeLife.tick(pos,elapsed,night,atmosphere,started&&!paused&&!drivingPlane,quality);
- const mobileStreet=touch&&quality==='low'&&started&&!drivingPlane&&!metro.state.active&&!interiors.active
+ const mobileStreet=(touch||compactStart)&&quality==='low'&&started&&!drivingPlane&&!metro.state.active&&!interiors.active
  billboards.update(pos,time,paused?0:dt);walkin.update(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active);kmx.update(pos,paused?0:dt,night,atmosphere==='rain',quality);world.update(elapsed,pos,quality,journey.now(),mobileStreet);newCity.update(pos,elapsed,quality,time,atmosphere==='rain');metro.update(elapsed);
  depot?.draw(elapsed,pos,night,rain.visible);
  world.atmosphere.update(.016,elapsed,activePosition(),day,atmosphere);world.setNight(world.atmosphere.night);M.lamp.emissiveIntensity=night?2:.5;
@@ -1528,7 +1536,10 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  if(performance.now()>toastUntil)$('#toast').hidden=true;
 }
 function resize(){if(touch){renderer.setPixelRatio(ratio(quality));composer.setPixelRatio(renderer.getPixelRatio())}camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);}window.addEventListener('resize',resize);
-const preset=touch||renderer.getContext().getContextAttributes()?.powerPreference==='low-power'?'low':'medium';$('#quality').value=preset;setQuality(preset);setWeather('sun');
+// Start without bloom or shadow passes while the first scene uploads.
+let compactStart=true;
+let autoQuality=!touch && renderer.getContext().getContextAttributes()?.powerPreference!=='low-power';
+$('#quality').value='low';setQuality('low');setWeather('sun');
 // Load authored GLBs only when supplied in the manifest; failures leave playable fallbacks.
 loadModelManifest().then(async m=>{manifest=m;for(const key of ['male','female'])try{externalCharacters[key]=await mountModel(m.characters?.[key],characters[key].mesh,characters[key].visual,1.93);}catch(e){console.warn('Character fallback retained:',e);toast('A custom character could not load; the built-in model is active.');}
  for(const v of world.parked)if(m.vehicles?.[v.kind])try{const model=await mountModel(m.vehicles[v.kind],v.mesh,v.visual,Math.max(1.6,v.kind.includes('bus')?3:1.6));externalVehicles.set(v,model);}catch(e){console.warn('Vehicle fallback retained:',v.kind,e);}
@@ -1586,6 +1597,10 @@ function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){if(!
  syncJeepEngine();
  frameCount++;frameTime+=rawDt;if(frameTime>1){
   const fps=frameCount/frameTime;
+  if(autoQuality&&!paused&&!document.hidden){
+    autoQuality=false;
+    if(fps>=35){compactStart=false;$('#quality').value='medium';setQuality('medium')}
+  }
   if(quality==="low")adjustStormResolution(fps);else if(started&&!paused&&!document.hidden){
     slowWindows=fps<26?slowWindows+1:0;
     fastWindows=fps>48?fastWindows+1:0;
@@ -1598,7 +1613,7 @@ function frame(now){requestAnimationFrame(frame);if(window.__captureFreeze){if(!
   }
   $('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+quality.toUpperCase();frameCount=0;frameTime=0;}
 }
-updateUI(.2);requestAnimationFrame(frame);
+
 let pfNetworkBusy=false
 setInterval(async()=>{if(!started||!driving?.machine||pfNetworkBusy||document.hidden||$('#pfGarage').open)return
  pfNetworkBusy=true

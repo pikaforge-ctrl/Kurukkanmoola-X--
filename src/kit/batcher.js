@@ -14,9 +14,17 @@ export const rgb = c => {
 export const mixRGB = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const scaleRGB = (a, k) => [Math.min(1, a[0] * k), Math.min(1, a[1] * k), Math.min(1, a[2] * k)];
 
+// Flush consumes a bucket. Transfer ownership instead of keeping both the
+// growing buffers and their trimmed copies alive during world construction.
+function finishBuffer(view, count) {
+  const buffer = view.buffer;
+  if (!buffer.transferToFixedLength) return view.slice(0, count);
+  return new view.constructor(buffer.transferToFixedLength(count * view.BYTES_PER_ELEMENT));
+}
+
 class Bucket {
   constructor(key, cx, cz) {
-    this.key = key; this.cx = cx; this.cz = cz; this.cap = 2048; this.n = 0; this.ni = 0;
+    this.key = key; this.cx = cx; this.cz = cz; this.cap = 256; this.n = 0; this.ni = 0;
     this.pos = new Float32Array(this.cap * 3); this.nor = new Float32Array(this.cap * 3);
     this.uv = new Float32Array(this.cap * 2); this.col = new Uint8Array(this.cap * 4); this.idx = new Uint32Array(this.cap * 2);
   }
@@ -51,11 +59,11 @@ export class Batcher {
       const material = materials[b.key];
       if (!material) throw new Error('Batcher: no material for key ' + b.key);
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(b.pos.slice(0, b.n * 3), 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(b.nor.slice(0, b.n * 3), 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(b.uv.slice(0, b.n * 2), 2));
-      g.setAttribute('color', new THREE.BufferAttribute(b.col.slice(0, b.n * 4), 4, true));
-      g.setIndex(new THREE.BufferAttribute(b.idx.slice(0, b.ni), 1));
+      g.setAttribute('position', new THREE.BufferAttribute(finishBuffer(b.pos, b.n * 3), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(finishBuffer(b.nor, b.n * 3), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(finishBuffer(b.uv, b.n * 2), 2));
+      g.setAttribute('color', new THREE.BufferAttribute(finishBuffer(b.col, b.n * 4), 4, true));
+      g.setIndex(new THREE.BufferAttribute(finishBuffer(b.idx, b.ni), 1));
       g.computeBoundingSphere(); g.computeBoundingBox();
       const m = new THREE.Mesh(g, material);
       m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = shadowKeys.includes(b.key);

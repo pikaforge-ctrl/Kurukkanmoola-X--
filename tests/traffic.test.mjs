@@ -16,8 +16,12 @@ function simulate(world, {seconds = 240, dt = .05, player = {x: 120, z: 40}} = {
       const st = v.ai; if (!st.active) continue; const p = v.mesh.position, prev = last.get(v); stuckMax = Math.max(stuckMax, st.stuck);
       if (prev && st.speed > 1.5) {
         const dx = p.x - prev.x, dz = p.z - prev.z, l = Math.hypot(dx, dz);
-        if (l > .3 && l < 6) { samples.n++; const fx = -Math.sin(v.mesh.rotation.y), fz = -Math.cos(v.mesh.rotation.y); if ((dx * fx + dz * fz) / l > .75) samples.headingOk++; }
-        if (field.clearance(p.x, p.z) < .6) samples.onRoad++;
+        if (l > .3 && l < 6) {
+          samples.n++;
+          const fx = -Math.sin(v.mesh.rotation.y), fz = -Math.cos(v.mesh.rotation.y);
+          if ((dx * fx + dz * fz) / l > .75) samples.headingOk++;
+          if (field.clearance(p.x, p.z) < .6) samples.onRoad++;
+        }
         if (collision.circleHits(p.x, p.z, .5, -Infinity, Infinity, ['wall', 'prop', 'tree', 'pole']) || collision.pointInside(p.x, p.z, null, ['building'])) samples.inSolid++;
         if (st.mode === 'edge' && st.blend >= 1 && st.e.width >= 6.4) {   // left-hand traffic: the vehicle sits on the LEFT of the centre line for its direction of travel
           const e = st.e, k = Math.max(0, Math.min(e.pts.length - 2, e.cum.findIndex(c => c >= st.s) - 1)), a = e.pts[k], b = e.pts[k + 1], tx = b[0] - a[0], tz = b[1] - a[1], ll = Math.hypot(tx, tz) || 1;

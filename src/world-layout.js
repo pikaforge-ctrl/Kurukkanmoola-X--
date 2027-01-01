@@ -150,6 +150,41 @@ for(const [x,z] of [ridge[0],ridge.at(-1),estateKnots[0],estateKnots.at(-1)]){
  for(const [n] of center.edges)n.height=level
 }
 for(let i=0;i<queue.length;i++){const n=queue[i];for(const [other,drop] of n.edges)if(other.height<n.height-drop-.000001){other.height=n.height-drop;queue.push(other)}}
+// These crossings fall between survey vertices. Tie the overlapping approaches
+// together before grading so terrain, traffic and pavement use the same level.
+const approaches=[];
+for(const [x,z,names] of [
+ [-4123,3156,['Kannadikal Switchback']],
+ [-4511,3424,['Kannadikal Switchback']],
+ [-3290,1695,['Mountain Road','Tea Plantation Road']],
+ [-1463,-1166,['West River Road','Village Lane']]
+]){
+ const apron=new Set();
+ for(const r of list){
+  if(!names.includes(r.name))continue;
+  if(project(x,z,r.a,r.b).d<17){apron.add(r.na);apron.add(r.nb)}
+ }
+ const [first,...rest]=apron;
+ // Match the low end of the higher approach, preserving the uphill grade.
+ const level=Math.max(...names.map(name=>Math.min(...list
+  .filter(r=>r.name===name&&project(x,z,r.a,r.b).d<17)
+  .map(r=>Math.min(r.na.height,r.nb.height)))));
+ for(const n of apron){n.height=level;approaches.push(n)}
+ for(const n of rest){first.edges.push([n,0]);n.edges.push([first,0])}
+}
+// Limit both cut and fill to the approaches, respecting each link's grade.
+for(const sign of [1,-1]){
+ const pending=approaches.slice();
+ for(let i=0;i<pending.length;i++){
+  const n=pending[i];
+  for(const [other,drop] of n.edges){
+   if(sign*(other.height-n.height)>drop+.000001){
+    other.height=n.height+sign*drop;
+    pending.push(other);
+   }
+  }
+ }
+}
 for(const r of list){r.ya=r.na.height;r.yb=r.nb.height;delete r.na;delete r.nb;}
 export const roads=list;
 // Continuous polylines (one per road() call) with final heights: used for ribbons, junction detection and traffic.

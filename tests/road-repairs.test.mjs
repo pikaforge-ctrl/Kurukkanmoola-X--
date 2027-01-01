@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {roadChains,surfaceHeight} from '../src/world-layout.js';
+import {roadChains,surfaceHeight,terrainHeight} from '../src/world-layout.js';
 import {Batcher} from '../src/kit/batcher.js';
-import {buildRoadGraph} from '../src/systems/road-graph.js';
+import {buildRoadGraph,edgePoint} from '../src/systems/road-graph.js';
 import {buildRoads} from '../src/systems/roads-core.js';
 import {RoadField} from '../src/systems/road-field.js';
 import {createRider,TWO_WHEELERS} from '../src/systems/riders.js';
@@ -18,6 +18,23 @@ test('district bridge geometry builds with the production batcher',()=>{
  const graph=buildRoadGraph(roadChains),hub=graph.nodes.find(n=>Math.hypot(n.x,n.z)<2);
  const result=buildRoads({B:new Batcher(),K:{r:()=>[0,0,1,1]},graph,hub});
  assert.ok(result.bridgeDecks.length>0);
+});
+test('road crossings have continuous centre and lane heights',()=>{
+ const graph=buildRoadGraph(roadChains),hub=graph.nodes.find(n=>Math.hypot(n.x,n.z)<2);
+ const {pavementHeight}=buildRoads({B:new Batcher(),K:{r:()=>[0,0,1,1]},graph,hub});
+ const routes=new Set(['Kannadikal Switchback','Tea Plantation Road','Village Lane','West River Road','Mountain Road']);
+ for(const edge of graph.edges){
+  if(!routes.has(edge.name))continue;
+  for(const lateral of [-.23,0,.23]){
+   let last;
+   for(let s=0;s<=edge.len;s+=.5){
+    const p=edgePoint(edge,s),x=p.x-lateral*edge.width*p.tz,z=p.z+lateral*edge.width*p.tx;
+    const y=pavementHeight(x,z,terrainHeight(x,z));
+    assert.ok(last===undefined||Math.abs(y-last)<1,edge.name+' at '+x+', '+z);
+    last=y;
+   }
+  }
+ }
 });
 test('all two-wheelers have finite rider geometry and a solo player',()=>{
  for(const kind of TWO_WHEELERS){
