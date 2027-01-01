@@ -683,9 +683,16 @@ export async function enterWorld(){playerName=$('#playerName').value.trim()||'Pl
  player.position.set(49,85.33,6);orbit=-1.85;player.rotation.y=orbit;
  }
  camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(Math.sin(orbit)*6.5,2.9,Math.cos(orbit)*6.5));syncPause();toast('Press B to mark the supermarket and real estate office.');};
-$('#reset').onclick=()=>{
+function resetWaterTravel(){
  if(aquatics.boat){aquatics.boat.state.speed=0;aquatics.boat=null;poseRider(characters[character].mesh,false)}
  Object.assign(aquatics.swim,newSwimState());player.rotation.x=0;wasAfloat=false;
+}
+$('#reset').onclick=()=>{
+ resetWaterTravel();
+ teaTransition++;
+ $('#fade').classList.remove('on');
+ if(interiors.active)interiors.exit();
+ teaReturn=null;
  cabin.reset();shop.exit();combat.reset();if(drivingPlane){drivingPlane=null;planeSpeed=0;planeThrottle=0;startupPlane.position.copy(startupPlane.userData.home);startupPlane.rotation.set(0,0,0);player.visible=true;}if(driving){const v=driving;if(v.playerRider){v.driver?.removeFromParent();v.driver=null;v.playerRider=false;}driving.speed=0;driving=null;player.visible=true;}if(metro.state.active)metro.exit();journey.stand();journey.state.aboard=null;journey.state.lift=null;journey.state.ticket=null;player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y,SAFE_SPAWN.z);verticalSpeed=0;orbit=0;firstPerson=false;camDistance=6.5;camera.position.copy(player.position).add(new THREE.Vector3(0,2.9,6.5));closeDialog('pause');toast('Returned to the town entrance.');};
 const refNames=['Character','Vehicles','Street','Overview','Buildings','NPCs','Map','Landscape target','World layout'];const refFiles=['01-character','02-vehicles','03-street','04-overview','05-buildings','06-npcs','07-map','08-landscape-target','09-world-layout'];refNames.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{document.querySelectorAll('#referenceTabs button').forEach(c=>c.classList.remove('active'));b.classList.add('active');$('#referenceImage').src='assets/references/'+refFiles[i]+'.png';$('#referenceImage').alt=name+' reference sheet';};$('#referenceTabs').appendChild(b);if(!i)b.click();});
 const elephantBanks=world.fauna.wildlife.forest.elephants.filter((e,i,list)=>list.findIndex(o=>o.river===e.river)===i).map(({river,route:r})=>({name:"Elephants · "+river,x:r.x,z:r.z}));
@@ -754,7 +761,7 @@ combat=createCombat({
  scene,world,player,person:()=>characters[character],playerBlocked:blocked,createVehicle,createPerson,box,sign,height:driveHeight,
  toast,onWarning:()=>say('fight'),
  solid:blocked,
- respawn:cop=>{say(cop?'caught':'doctor',4);player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y+.18,SAFE_SPAWN.z);verticalSpeed=0;keys.clear();}
+ respawn:cop=>{resetWaterTravel();say(cop?'caught':'doctor',4);player.position.set(SAFE_SPAWN.x,SAFE_SPAWN.y+.18,SAFE_SPAWN.z);verticalSpeed=0;keys.clear();}
 });
 Object.assign(world.fauna.wildlife.forest.player,{
  vulnerable:()=>started&&!paused&&canFight()&&!depot?.active(),
@@ -844,10 +851,19 @@ function updatePlane(dt){
 }
 
 // ---- Tea shops: walk in through the door, order at the counter, leave again -----------------------------------
-let teaReturn=null,savedCamDistance=6.5;
+let teaTransition=0,teaReturn=null,savedCamDistance=6.5;
 function spendMoney(n){return addMoney(-n)}
 function teaShopNearby(){if(driving||drivingPlane||interiors.active)return null;for(const t of world.teaShops)if(Math.hypot(t.x-player.position.x,t.z-player.position.z)<3.2)return t;return null;}
-async function fadeThen(fn){const f=$('#fade');f.classList.add('on');await new Promise(r=>setTimeout(r,240));fn();await new Promise(r=>setTimeout(r,120));f.classList.remove('on');}
+async function fadeThen(fn){
+ const transition=++teaTransition,f=$('#fade');
+ f.classList.add('on');
+ await new Promise(r=>setTimeout(r,240));
+ // Returning to town cancels pending shop entry and exit.
+ if(transition!==teaTransition)return;
+ fn();
+ await new Promise(r=>setTimeout(r,120));
+ if(transition===teaTransition)f.classList.remove('on');
+}
 function enterTeaShop(t){fadeThen(()=>{teaReturn=t;interiors.enter(t);const s=interiors.state.spawn;player.position.set(s.x,s.y+.18,s.z);verticalSpeed=0;savedCamDistance=camDistance;camDistance=2.7;orbit=0;});}
 function exitTeaShop(){fadeThen(()=>{const t=teaReturn||interiors.state.shop;interiors.exit();const x=t.x+Math.sin(t.yaw)*1.7,z=t.z+Math.cos(t.yaw)*1.7;player.position.set(x,terrainHeight(x,z)+.18,z);verticalSpeed=0;camDistance=savedCamDistance;orbit=t.yaw+Math.PI;});}
 function openTeaMenu(){
@@ -1491,7 +1507,7 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  $('#lifeFill').style.background=health<=30?'#ff6559':'#67dbac';
  $('#alertState').textContent=wanted?'POLICE '+ '★'.repeat(Math.ceil(wanted/35))+' · '+Math.ceil(wanted)+'s':' ';if(estate.life?.fine)$('#alertState').textContent+=' Fine ₹'+estate.life.fine+(touch?' · More → District':' · L');
  $('#damage').style.opacity=flash;
- const p=mapPosition();hudText('#speed',Math.round(currentSpeed*3.6));hudText('#travelMode',aquatics.boat?'BOAT':driving?driving.spec.name:'ON FOOT');hudText('#district',nearestRoad(p.x,p.z).road.name);const angle=((orbit*180/Math.PI)%360+360)%360;hudText('#heading',['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8]);if(elapsed>=nextMapDraw){drawMap($('#minimap'));nextMapDraw=elapsed+(touch?.28:.16)}if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
+ const p=mapPosition();hudText('#speed',Math.round(currentSpeed*3.6));hudText('#travelMode',aquatics.boat?'BOAT':drivingPlane?'PLANE':driving?driving.spec.name:'ON FOOT');hudText('#district',nearestRoad(p.x,p.z).road.name);const angle=((orbit*180/Math.PI)%360+360)%360;hudText('#heading',['S','SW','W','NW','N','NE','E','SE'][Math.round(angle/45)%8]);if(elapsed>=nextMapDraw){drawMap($('#minimap'));nextMapDraw=elapsed+(touch?.28:.16)}if($('#fullMap').open)drawMap($('#largeMap'),true);updateMission();
  const nearPlane=driving||drivingPlane?null:nearestPlane(),near=driving||drivingPlane?null:nearestVehicle(),npc=!driving&&!drivingPlane&&world.npcs.find(n=>n.mesh.visible&&n.active!==false&&n.mesh.position.distanceTo(player.position)<3.5),jobSite=!driving&&!drivingPlane?nearestJobSite():null;
  const jobText=job&&job.kind==='counter'&&customerWaiting&&jobSite===job.site?'<kbd>F</kbd> Serve customer (+₹'+job.pay+')':jobSite?(job&&job.site===jobSite?'<kbd>F</kbd> Clock out ('+job.role+')':'<kbd>F</kbd> Work here — '+jobSite.role):'';
  const boardMission=activeMission(),availableMission=nextMission(),boardPrompt=missionBoardNearby()?(boardMission?'<kbd>F</kbd> Clock out of '+boardMission.title:availableMission?'<kbd>F</kbd> Accept '+availableMission.title+' · ₹'+availableMission.reward:'All mission contracts complete'):'';
