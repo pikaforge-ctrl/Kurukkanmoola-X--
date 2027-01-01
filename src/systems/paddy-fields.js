@@ -14,7 +14,7 @@ export function createPaddy({scene, collision, veg, W, time}) {
     const hs = pts.map(p => th(...p)); if (!pts.every(p => open(...p)) || Math.max(...hs) - Math.min(...hs) > 2.2) continue;
     // Test plot bounds against both stair runs and parking, including paths.
     const cx=x+W0/2,cz=z+D0/2,pad=Math.hypot(W0,D0)/2;
-    if(W.parking?.area(cx,cz,pad+2) || pts.some(([u,v])=>W.parking?.clear(u,v)) ||
+    if(W.paved?.(cx,cz,pad+1.5)||W.plantingBlocked?.(cx,cz,pad+1.5)||W.parking?.area(cx,cz,pad+2) || pts.some(([u,v])=>W.parking?.clear(u,v)) ||
        W.railway?.stations.some(({architecture:a})=>{
          const run=Math.max(0,...Array.from(a.access.values(),v=>v.run));
          if(Math.hypot(cx-a.origin.x,cz-a.origin.z)>run+90)return false;

@@ -4,6 +4,25 @@ import {zoneAt} from './town.js';
 
 const pickW = (r, table) => { let t = r() * table.reduce((s, e) => s + e[1], 0); for (const [k, w] of table) { t -= w; if (t <= 0) return k; } return table[0][0]; };
 const TREE_R = {coconut: .3, mango: .6, jackfruit: .5, flameTree: .6, banyan: 1.4, rubber: .22, wildA: .6, wildB: .4, wildC: .5, pine: .35, areca: .15};
+// Horizontal extent at ground level, with a little room for wind and LOD cards.
+const GROUND_RADIUS = {grass:.66,reed:.76,fern:1.45,bush:1.65,shrub:2.35,banana:3.4,bamboo:4.8,rock:1.2,rockBig:1.45};
+export function vegetationRadius(name,scale=1) {
+  return (GROUND_RADIUS[name] ?? Math.max(.7,(TREE_R[name]||.5)*2))*scale+.12;
+}
+export function groundClearance({town, roads, collision, field, W, exclude}) {
+  return (x,z,r=.5) => {
+    if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(r)||r<=0)return false;
+    if(W.isWater(x,z)||exclude?.(x,z,r)||town.onForecourt?.(x,z,r)||town.plantingBlocked?.(x,z,r+.15))return false;
+    // Exact painted/paved surface footprint, not the coarse 4m interpolated road field.
+    if(roads.paved?.(x,z,r+.15)||field.clearance(x,z)<Math.max(.5,r+.15))return false;
+    // Check final position even after random offsets/cluster expansion.
+    return !collision.circleHits(x,z,r,-Infinity,Infinity,['tree']);
+  };
+}
+export function vegetationClearance(ctx) {
+  const clear=groundClearance(ctx);
+  return (name,x,z,scale=1)=>clear(x,z,vegetationRadius(name,scale));
+}
 const TALL = {coconut: 12, mango: 9, jackfruit: 9, flameTree: 9, banyan: 14, rubber: 10, wildA: 14, wildB: 14, wildC: 11, pine: 15, areca: 11};
 
 /** Populates gardens, street trees, urban infill, shorelines, forests (by elevation band), rubber plantations, rocks, island/median planting. */
@@ -17,16 +36,16 @@ export async function populateVegetation(ctx) {
     lastYield = performance.now();
   }
   const {veg, town, roads, roadside, collision, field, W} = ctx;
-  const R = mulberry32(31415), th = W.terrainHeight, stats = {};
+  const R = mulberry32(31415), th = W.terrainHeight, stats = {}, canPlant=vegetationClearance(ctx);
   const bump = k => { stats[k] = (stats[k] || 0) + 1; };
   const slopeAt = (x, z) => { const h = th(x, z); return Math.max(Math.abs(th(x + 6, z) - h), Math.abs(th(x, z + 6) - h)) / 6; };
   const free = (x, z, r, minClear = 1.5) => field.clearance(x, z) > minClear && !collision.circleHits(x, z, r, -Infinity, Infinity, ['wall']);
   const addTree = (name, x, z, {scale = R.range(.85, 1.25), variant = R.int(0, 3), tint = null, collide = true} = {}) => {
-    if(ctx.exclude?.(x,z)||field.clearance(x,z)<2.5)return;
+    if(!canPlant(name,x,z,scale))return;
     const y = th(x, z) - .1; veg.add(name, x, y, z, {rot: R() * TAU, scale, sy: scale * R.range(.92, 1.1), variant, tint}); bump(name);
     if (collide && TREE_R[name] >= .3 && field.clearance(x, z) < 9) collision.add({x, z, w: TREE_R[name] * 2 * scale, d: TREE_R[name] * 2 * scale, baseY: y, height: (TALL[name] || 8) * scale, kind: 'tree'});
   };
-  const small = (name, x, z, {scale = R.range(.8, 1.3), variant = R.int(0, 3)} = {}) => { if(ctx.exclude?.(x,z)||field.clearance(x,z)<Math.max(3,2.3+scale))return; veg.add(name, x, th(x, z) - .05, z, {rot: R() * TAU, scale, sy: scale * R.range(.85, 1.2), variant}); bump(name); };
+  const small = (name, x, z, {scale = R.range(.8, 1.3), variant = R.int(0, 3)} = {}) => { if(!canPlant(name,x,z,scale))return; veg.add(name, x, th(x, z) - .05, z, {rot: R() * TAU, scale, sy: scale * R.range(.85, 1.2), variant}); bump(name); };
   const tint = () => { const t = R.range(.85, 1.1); return [t, t * R.range(.95, 1.05), t * R.range(.9, 1.05)]; };
 
   // Slender rows of areca along the side boundaries, well away from gates.
@@ -94,7 +113,7 @@ export async function populateVegetation(ctx) {
   }
 
   /* ---- D. water edges: reeds, palms, rocks ---- */
-  const rockAt = (x, z, big) => { if(ctx.exclude?.(x,z)||field.clearance(x,z)<2.5)return; veg.add(big ? 'rockBig' : 'rock', x, th(x, z) - .15, z, {rot: R() * TAU, scale: big ? R.range(1.6, 3.2) : R.range(.5, 1.4), sy: R.range(.7, 1.2), variant: R.int(0, 2)}); bump('rock'); };
+  const rockAt = (x,z,big) => { const name=big?'rockBig':'rock',scale=big?R.range(1.6,3.2):R.range(.5,1.4); if(!canPlant(name,x,z,scale))return;veg.add(name,x,th(x,z)-.15,z,{rot:R()*TAU,scale,sy:R.range(.7,1.2),variant:R.int(0,2)});bump('rock'); };
   const bankPlant = (x, z, d) => {
     if (field.clearance(x, z) < 2.5 || collision.circleHits(x, z, 1.5, -Infinity, Infinity, ['wall'])) return;
     if (d < 5) { if (R() < .55) small('reed', x, z, {scale: R.range(.8, 1.5)}); else if (R() < .5) rockAt(x, z, false); }

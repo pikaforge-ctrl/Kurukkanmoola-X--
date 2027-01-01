@@ -33,7 +33,7 @@ export function understory(scene,field,collision,exclude){
    if(gap<(bank?.75:1.48)||exclude(x,z)||collision.circleHits(x,z,.43)||isWater(x,z))continue
    const patch=Math.sin(x*.74+Math.cos(z*.9))+Math.cos(z*.85+x*.37)
    function add(key,s,a=x,b=z){
-    const m=meshes[key];if(m.count>=m.instanceMatrix.count)return
+    const m=meshes[key];if(exclude(a,b,Math.max(.45,s*1.6))||m.count>=m.instanceMatrix.count)return
     const y=floor(a,b),low=key==='Litter'||key==='Scree'
     d.position.set(a,y+(low?.029:-.032),b)
     axis.set(floor(a-.35,b)-floor(a+.35,b),low?.7:2.5,floor(a,b-.35)-floor(a,b+.35)).normalize()

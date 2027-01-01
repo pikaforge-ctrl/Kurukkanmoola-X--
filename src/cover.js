@@ -24,7 +24,7 @@ export function groundCover(scene,field,collision,exclude){
   })
   for(const m of pair)m.count=0
   function put(i,x,y,z,s,h,c){
-   const m=pair[i];if(m.count>=m.instanceMatrix.count)return
+   const m=pair[i],radius=i?Math.max(.2,s*1.5):Math.max(.35,s*.8);if(exclude(x,z,radius)||m.count>=m.instanceMatrix.count)return
    d.position.set(x,y,z);d.rotation.set(0,r()*6.28,0);d.scale.set(s,h,s*(.67+r()*.5));d.updateMatrix()
    m.setMatrixAt(m.count,d.matrix);m.setColorAt(m.count++,color.setHex(c).multiplyScalar(.67+r()*.52))
   }

@@ -44,7 +44,7 @@ export function keralaTown({scene,world,player,spend,toast,view,camera,receive,p
   const {fit,update:refreshStock}=shopDisplays(sheets.stockModels,scene);
   for(const r of shops){
     const {hw,hd,units}=r.info,boxes=[],stock=[],cans=[],lit=[],g=new THREE.Group();scene.add(g);r.mesh=g;
-    for(const f of world.colliders)if(f.ref==='shopHouse'&&Math.hypot(f.cx-r.cx,f.cz-r.cz)<.1){f.cx=f.minX=f.maxX=1e9;}
+    for(const f of [...world.colliders])if(f.ref==='shopHouse'&&Math.hypot(f.cx-r.cx,f.cz-r.cz)<.1)world.collision.remove(f);
     const box=(x,y,z,w,h,d,c,solid,list=boxes)=>{list.push([x,y,z,w,h,d,c]);if(solid){const [wx,wz]=toWorld(r,x,z);world.collision.add({x:wx,z:wz,w,d,rot:r.rot,baseY:r.y,height:3,kind:'wall'});}};
     const flat=(mat,x,y,z,w,h,ry=0,rx=0)=>{const m=new THREE.Mesh(plane,mat),[wx,wz]=toWorld(r,x,z);m.position.set(wx,r.y+y,wz);m.rotation.set(rx,r.rot+ry,0,'YXZ');m.scale.set(w,h,1);m.receiveShadow=true;g.add(m);};
     box(0,.04,0,hw*2,.08,hd*2,'#5d443a');flat(tiles,0,.101,0,hw*2-.2,hd*2-.2,0,-Math.PI/2);
@@ -121,7 +121,7 @@ export function keralaTown({scene,world,player,spend,toast,view,camera,receive,p
       player.position.set(x,r.y+.11,z);return true
     },
     blocked:(x,z,driving)=>driving&&!!at(x,z),
-    floor(p){const r=at(p.x,p.z);return r&&p.y<r.y+3?Math.max(r.y+.1,surfaceHeight(p.x,p.z)):undefined;},
+    floor(p){const r=at(p.x,p.z);return r&&p.y<r.y+3?r.y+.101:undefined;},
     update(onFoot){const p=player.position,now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;refreshStock(p);
       for(const m of kerbs)m.visible=Math.hypot(p.x,p.z)<1100;
       for(const r of shops){

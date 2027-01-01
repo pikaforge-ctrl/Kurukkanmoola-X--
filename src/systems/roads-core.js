@@ -1,3 +1,4 @@
+import {GroundSurfaceIndex, groundQuad, fitGroundTriangle} from './ground-surface.js';
 import {terrainHeight, isWater, waterLevelAt} from '../world-layout.js';
 import {scaleRGB} from '../kit/batcher.js';
 import {mulberry32, clamp} from '../kit/util.js';
@@ -53,35 +54,16 @@ export function buildRoads({B, K, graph, hub, field = null}) {
   // true where a pavement strip at lateral offsets (o0..o1 from the centre line) would lie on another carriageway or the roundabout
   const onOtherRoad = (p, o0, o1) => { if (Math.hypot(p.x - hx, p.z - hz) < hubClear) return true; if (!field) return false;
     for (const o of [o1, (o0 + o1) / 2]) if (field.clearance(p.x + p.nx * o * p.m, p.z + p.nz * o * p.m) < .3) return true; return false; };
-  // Index the same two triangles drawn for each pavement slab, including bends and skipped junctions.
-  const paving = new Map();
-  function addSlab(...q) {
-    const xs=q.map(p=>p[0]), zs=q.map(p=>p[2]);
-    for(let i=Math.floor(Math.min(...xs)/8);i<=Math.floor(Math.max(...xs)/8);i++)
-      for(let j=Math.floor(Math.min(...zs)/8);j<=Math.floor(Math.max(...zs)/8);j++){
-        const key=i*4096+j;
-        if(!paving.has(key)) paving.set(key,[]);
-        paving.get(key).push(q);
-      }
-  }
-  function triangleY(a,b,c,x,z) {
-    const dx=b[0]-a[0], dz=b[2]-a[2], ex=c[0]-a[0], ez=c[2]-a[2];
-    const det=dx*ez-dz*ex;
-    if(Math.abs(det)<1e-8)return -Infinity;
-    const u=((x-a[0])*ez-(z-a[2])*ex)/det, v=(dx*(z-a[2])-dz*(x-a[0]))/det;
-    return u>=-1e-6&&v>=-1e-6&&u+v<=1.000001 ? a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]) : -Infinity;
-  }
-  function pavementHeight(x,z,base) {
-    const slabs=paving.get(Math.floor(x/8)*4096+Math.floor(z/8));
-    if(slabs)for(const [a,b,c,d] of slabs)base=Math.max(base,triangleY(a,b,c,x,z),triangleY(a,c,d,x,z));
-    return base;
-  }
+  // Index exactly the rendered ground triangles, independent of the coarse road field.
+  const pavedSurfaces=new GroundSurfaceIndex();
+  const pavementHeight=(x,z,base=-Infinity)=>pavedSurfaces.height(x,z,base);
+  const paved=(x,z,r=0)=>pavedSurfaces.overlaps(x,z,r);
   const ribbon = (mat, S, o0, o1, up, col, {uvScale = TILE, rect = null, skip = null} = {}) => {
     const wr = mat === 'road' ? W : mat === 'mark' ? Mk : mat === 'atlas' ? A : mat === 'atlasS' ? AS : B.world(mat);
     for (let i = 0; i < S.length - 1; i++) {
       const a = S[i], b = S[i + 1]; if (skip && skip(a, b, i)) continue;
       const q0 = P3(a, o0, up), q1 = P3(a, o1, up), q2 = P3(b, o1, up), q3 = P3(b, o0, up), v0 = a.s / uvScale, v1 = b.s / uvScale, jitter = 1 + (rnd() - .5) * .06;
-      if((mat==='atlasS' && (up===.38||up===.3)) || (up===.2 && (mat==='road'||mat==='atlas')) || (mat==='shoulder'&&up===.14))addSlab(q0,q1,q2,q3);
+      const surface=mat==='road'||mat==='shoulder'||mat==='atlas'||mat==='atlasS';
       if(mat==='road'||mat==='shoulder'||(mat==='atlas'&&up===.2)){
         const verge=mat==='shoulder'&&o0*o1>0
         const profile=(p,t)=>{
@@ -96,11 +78,11 @@ export function buildRoads({B, K, graph, hub, field = null}) {
           const l=j/4,h=(j+1)/4
           const uv=rect||[0,v0,(o1-o0)/uvScale,v1]
           const u=t=>uv[0]+t*(uv[2]-uv[0])
-          wr.use(mat).quad(profile(a,l),profile(a,h),profile(b,h),profile(b,l),[u(l),uv[1],u(h),uv[3]],scaleRGB(col,jitter))
+          groundQuad(wr.use(mat),[profile(a,l),profile(a,h),profile(b,h),profile(b,l)],[u(l),uv[1],u(h),uv[3]],scaleRGB(col,jitter),mat==='shoulder'?.025:up,pavedSurfaces);
         }
         continue
       }
-      wr.use(mat).quad(q0, q1, q2, q3, rect || [0, v0, (o1 - o0) / uvScale, v1], jitter === 1 ? col : scaleRGB(col, jitter));
+      groundQuad(wr.use(mat),[q0,q1,q2,q3],rect || [0,v0,(o1-o0)/uvScale,v1],jitter===1?col:scaleRGB(col,jitter),up,surface?pavedSurfaces:null);
     }
   };
 
@@ -220,7 +202,8 @@ export function buildRoads({B, K, graph, hub, field = null}) {
     for (let k = 0; k < seg; k++) {
       const a0 = k / seg * Math.PI * 2, a1 = (k + 1) / seg * Math.PI * 2, h0 = Math.max(y, terrainHeight(n.x + Math.cos(a0) * r, n.z + Math.sin(a0) * r) + .21), h1 = Math.max(y, terrainHeight(n.x + Math.cos(a1) * r, n.z + Math.sin(a1) * r) + .21);
       const p0 = [n.x, y, n.z], p1 = [n.x + Math.cos(a0) * r, h0, n.z + Math.sin(a0) * r], p2 = [n.x + Math.cos(a1) * r, h1, n.z + Math.sin(a1) * r];
-      if (laneOnly) wr.use(mat).tri(p0, p2, p1, cuv, cuv, cuv, col); else wr.use(mat).tri(p0, p2, p1, [n.x / 5, n.z / 5], [p2[0] / 5, p2[2] / 5], [p1[0] / 5, p1[2] / 5], col);
+      const pts=[p0,p2,p1],uvs=laneOnly?[cuv,cuv,cuv]:pts.map(p=>[p[0]/5,p[2]/5]);
+      for(const tri of fitGroundTriangle(pts,uvs,.21)){const xyz=tri.map(v=>v.slice(0,3));wr.use(mat).tri(...xyz,...tri.map(v=>v.slice(3)),col);pavedSurfaces.add(...xyz);}
     }
     junctions.push({x: n.x, z: n.z, r, deg: info.deg, maxW: info.maxW, node: n.id});
   }
@@ -229,12 +212,12 @@ export function buildRoads({B, K, graph, hub, field = null}) {
   const cx = hub ? hub.x : 0, cz = hub ? hub.z : 0, townY = Math.max(hub ? hub.y : terrainHeight(0, 0), terrainHeight(0, 0)), wuv = [(white[0] + white[2]) / 2, (white[1] + white[3]) / 2];
   for (let k = 0; k < 96; k++) {
     const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), R0 = roundaboutR.inner, R1 = roundaboutR.outer, y = townY + .24;
-    W.use('road').quad([cx + c0 * R0, y, cz + s0 * R0], [cx + c0 * R1, y, cz + s0 * R1], [cx + c1 * R1, y, cz + s1 * R1], [cx + c1 * R0, y, cz + s1 * R0], [k % 4, 0, k % 4 + 1, 1], [.95, .93, .9]);
+    groundQuad(W.use('road'),[[cx+c0*R0,y,cz+s0*R0],[cx+c0*R1,y,cz+s0*R1],[cx+c1*R1,y,cz+s1*R1],[cx+c1*R0,y,cz+s1*R0]],[k%4,0,k%4+1,1],[.95,.93,.9],.24,pavedSurfaces);
     if (k % 2 === 0) { const Rm = (R0 + R1) / 2, y2 = y + .012; Mk.use('mark').quad([cx + c0 * (Rm - .07), y2, cz + s0 * (Rm - .07)], [cx + c0 * (Rm + .07), y2, cz + s0 * (Rm + .07)], [cx + c1 * (Rm + .07), y2, cz + s1 * (Rm + .07)], [cx + c1 * (Rm - .07), y2, cz + s1 * (Rm - .07)], [0, 0, 1, 1], [.93, .92, .86]); }
     const g = A.at(cx + (c0 + c1) / 2 * (R0 - .2), townY + .32, cz + (s0 + s1) / 2 * (R0 - .2), -(a0 + a1) / 2, 'atlas');
     g.box(0, 0, 0, .5, .34, 2 * Math.PI * R0 / 96 + .12, conc, k % 4 < 2 ? [.9, .9, .88] : [.95, .8, .12], 'px nx py');
     const tri = [[cx, townY + .3, cz], [cx + c0 * (R0 - .45), townY + .3, cz + s0 * (R0 - .45)], [cx + c1 * (R0 - .45), townY + .3, cz + s1 * (R0 - .45)]];
     A.use('atlas').tri(tri[0], tri[2], tri[1], wuv, wuv, wuv, [.26, .46, .2]);
   }
-  return {pavementHeight, edgeData, junctions, crossings, bridgeDecks, nodeInfo, padOf};
+  return {paved, pavementHeight, pavedSurfaces, edgeData, junctions, crossings, bridgeDecks, nodeInfo, padOf};
 }

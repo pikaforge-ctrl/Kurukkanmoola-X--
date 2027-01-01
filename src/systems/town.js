@@ -1,3 +1,4 @@
+import {GroundSurfaceIndex, fitGroundTriangle} from './ground-surface.js';
 import {mulberry32} from '../kit/util.js';
 import {rgb, scaleRGB, mixRGB} from '../kit/batcher.js';
 import {pointAt, urbanAt, coreAt} from './roads-core.js';
@@ -73,7 +74,10 @@ export function buildTown(ctx) {
   const faceRoad = (nx, nz) => Math.atan2(-nx, -nz);
 
   /** Build + register a building whose origin sits at (ox,oz). Returns the record or null. */
-  const forecourts=[];
+  // Permanent vegetation reservations survive removal of walk-in shop colliders.
+  const forecourts=[], footprints=new GroundSurfaceIndex(), approaches=new GroundSurfaceIndex();
+  const rect=(ox,oz,rot,hw,z0,z1)=>[[-hw,z0],[hw,z0],[hw,z1],[-hw,z1]].map(([a,b])=>{const [x,z]=here(ox,oz,rot,a,b);return [x,0,z];});
+  const reserve=(index,p)=>{index.add(p[0],p[1],p[2]);index.add(p[0],p[2],p[3]);};
   function blocksCrossing(x,z,r){
     return roads.crossings.some(c=>{
       const dx=x-c.x,dz=z-c.z;
@@ -92,11 +96,21 @@ export function buildTown(ctx) {
     stats.ok[zk] = (stats.ok[zk] || 0) + 1;
     const hs = [[0, 0], [-plan.hw, -plan.hd], [plan.hw, -plan.hd], [-plan.hw, plan.hd], [plan.hw, plan.hd]].map(([a, b]) => th(...here(ox, oz, rot, a, b)));
     const avg = hs.reduce((s, v) => s + v, 0) / hs.length, mn = Math.min(...hs), opts = {...plan.opts, ...o.opts, skirt: Math.min(3.5, avg - mn + .6)};
-    const y = avg + .08, info = bk[type](ox, y, oz, rot, opts);
+    let y=avg+.08;
+    if(type==='shopHouse'||type==='teaShop'){
+      // Keep a level floor above every terrain triangle, not just the sampled corners.
+      const p=rect(ox,oz,rot,plan.hw,-plan.hd,plan.hd).map(([x,,z])=>[x,-1e6,z]);
+      const h=[[0,1,2],[0,2,3]].flatMap(ids=>fitGroundTriangle(ids.map(i=>p[i]),[[0,0],[0,0],[0,0]],0,th)).flat().map(v=>v[1]);
+      y=Math.max(y,...h)+.03;
+      opts.skirt=Math.min(4,y-mn+.6);
+    }
+    const info=bk[type](ox,y,oz,rot,opts);
+    reserve(footprints,rect(ox,oz,rot,plan.hw,plan.zc-plan.hd,plan.zc+plan.hd));
     const footprint=collision.add({x: cx, z: cz, w: plan.hw * 2, d: plan.hd * 2, rot, baseY: y, height: info.h ?? HEIGHT[type] ?? 8, kind: 'building', ref: type});
     if(type==='supermarket'||type==='petrol')forecourts.push({footprint,type,ox,oz,rot,y,info});
     const rec = {type, x: ox, z: oz, cx, cz, rot, hw: plan.hw, hd: plan.hd, zc: plan.zc, y, info}; placed.push(rec);
-    const [dx, dz] = here(ox, oz, rot, info.door.x, info.door.z); rec.door = {x: dx, z: dz}; serviceDrop(rec);
+    const [dx, dz] = here(ox, oz, rot, info.door.x, info.door.z); rec.door = {x: dx, z: dz};
+    reserve(approaches,rect(dx,dz,rot,type==='shopHouse'?plan.hw:1.5,0,3.5));serviceDrop(rec);
     if (type === 'teaShop') teaShops.push({id: teaShops.length, x: dx, z: dz, yaw: rot, bx: ox, bz: oz, name: opts.signName || 'Chaya Kada', y});
     if (['shopHouse', 'hotel', 'supermarket'].includes(type)) standSpots.push({x: dx, z: dz, yaw: rot});
     return rec;
@@ -316,5 +330,6 @@ export function buildTown(ctx) {
     const dx=x-f.cx,dz=z-f.cz;
     return Math.abs(dx*f.c-dz*f.s)<=f.hw+.6 && Math.abs(dx*f.s+dz*f.c)<=f.hd+.6;
   });
-  return {onForecourt, stats, placed, teaShops, gardenSpots, jobSites, parkedSpots, pedSpots, standSpots, hoardings, landmarkRecs, bus, PLAN, place, placeNear, compound, jobCounter, validFootprint};
+  const plantingBlocked=(x,z,r=0)=>footprints.overlaps(x,z,r)||approaches.overlaps(x,z,r);
+  return {onForecourt, plantingBlocked, footprints, stats, placed, teaShops, gardenSpots, jobSites, parkedSpots, pedSpots, standSpots, hoardings, landmarkRecs, bus, PLAN, place, placeNear, compound, jobCounter, validFootprint};
 }

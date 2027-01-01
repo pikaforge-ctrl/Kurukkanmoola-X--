@@ -2,7 +2,7 @@ import * as T from 'three'
 import {terrainHeight as H,forestZone,isWater} from './world-layout.js'
 import {eastFloor} from './east.js'
 const source=await (await fetch(new URL('../assets/lowlands.json',import.meta.url))).json()
-export function lowlands(scene,field,collision,estate,paddy){
+export function lowlands(scene,field,collision,estate,paddy,exclude=()=>false){
  const meshes={},d=new T.Object3D(),color=new T.Color(),up=new T.Vector3(0,1,0),axis=new T.Vector3()
  for(const [key,[v,c,f]] of Object.entries(source)){
   const g=new T.BufferGeometry()
@@ -17,7 +17,7 @@ export function lowlands(scene,field,collision,estate,paddy){
  }
 
  function put(key,x,z,scale,dy=0,yaw=0){
-  const m=meshes[key];if(m.count>=m.instanceMatrix.count)return
+  const m=meshes[key];if(exclude(x,z,Math.max(.35,scale*1.4))||m.count>=m.instanceMatrix.count)return
   d.position.set(x,H(x,z)+dy,z)
   const k=['Paddy','Root','Rush'].includes(key)?3:.6
   axis.set(H(x-.3,z)-H(x+.3,z),k,H(x,z-.3)-H(x,z+.3)).normalize()
