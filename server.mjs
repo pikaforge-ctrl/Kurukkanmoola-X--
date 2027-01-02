@@ -159,7 +159,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    const route=url.pathname.match(/^\/api\/(economy|register|login|logout|session)$/)?.[1]
+    const route=url.pathname.match(/^\/api\/(economy|register|login|logout|session|souls)$/)?.[1]
     if(route && req.method==='POST'){
       if(!(Number(req.headers['content-length'])<=(route==='economy'?65536:2048)))return json(res,413,{})
       try { return await handleAccount(req,res,route,await body(req)||{},bank,json) }
@@ -381,3 +381,4 @@ async function start(){
   console.error('No free port found. Tried:',ports.join(', '));process.exit(1);
 }
 start().catch(e=>{console.error(e);process.exit(1)});
+

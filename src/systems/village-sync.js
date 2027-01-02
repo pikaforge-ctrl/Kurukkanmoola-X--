@@ -5,7 +5,10 @@ export function mergeMemory(a={},b={}){
  const result={...a,...b,...newer,visits:Math.max(a.visits||0,b.visits||0)}
  if(latest.event){result.event=latest.event;result.eventAt=latest.eventAt||0}
  const sim=(a.simAt||0)>(b.simAt||0)?a:b
- for(const k of ['simAt','hunger','fatigue','lonely'])if(sim[k]!=null)result[k]=sim[k]
+ for(const k of ['simAt','hunger','fatigue','lonely','happiness','sadness','anger','fear','hope','bond','opportunity'])if(sim[k]!=null)result[k]=sim[k]
+ const social=(a.socialAt||0)>(b.socialAt||0)?a:b
+ if(social.ties)result.ties=social.ties
+ for(const k of ['prayerDay','answerId','socialAt','topicAt','answerAt'])if(a[k]!=null||b[k]!=null)result[k]=Math.max(a[k]||0,b[k]||0)
  return result
 }
 export function villageSync(identity,secret){
@@ -57,3 +60,4 @@ export function villageSync(identity,secret){
  }
  return {records,save,flush,key}
 }
+

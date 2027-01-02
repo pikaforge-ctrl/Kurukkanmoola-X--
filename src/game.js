@@ -48,7 +48,7 @@ function footMaterial(){
 }
 import {roadChains as gpsChains,waterInfo} from './world-layout.js';
 let navigateRoads;
-import {identity,secret,village} from './account.js?v=dialogue1'
+import {identity,secret,village} from './account.js?v=souls30'
 import {towerAt,towerWall,deck} from './city-towers.js'
 import {cityLife} from './city-life.js';
 import {gallery,atSite} from './new-plan.js';
@@ -1066,7 +1066,11 @@ function enterExit(){
  }
 }
 
-function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.active!==false&&n.mesh.visible&&n.mesh.position.distanceTo(p)<3.5);if(!npc||driving){toast('Walk closer to someone to talk.');return;}$('#npcName').textContent=npc.profile?.label||npc.name;$('#npcWords').textContent=world.npcLife.talk(npc);openDialog('conversation');
+let conversationNpc;
+$('#soulsAdmin').hidden=!identity.soulAdmin;
+$('#soulsAdmin').onclick=()=>window.open('/souls.html','kx-souls','noopener');
+for(const button of document.querySelectorAll('[data-topic]'))button.onclick=()=>{if(conversationNpc?.profile)$('#npcWords').textContent=world.npcLife.talk(conversationNpc,button.dataset.topic)};
+function talk(){const p=activePosition();let npc=world.npcs.find(n=>n.active!==false&&n.mesh.visible&&n.mesh.position.distanceTo(p)<3.5);if(!npc||driving){toast('Walk closer to someone to talk.');return;}conversationNpc=npc;$('#soulTopics').hidden=!npc.profile;$('#npcName').textContent=npc.profile?.label||npc.name;$('#npcState').hidden=!npc.profile;$('#npcState').textContent=npc.profile?npc.profile.age+' years · '+(npc.mood||'calm'):'';$('#npcWords').textContent=world.npcLife.talk(npc);openDialog('conversation');
  const role={priest:'priest',doctor:'doctor',driver:'bus',student:'student',worker:'worker',
    shopkeeper:time>=12&&time<16?'lunch':'store',police:combat.state.wanted?'caught':'resident'}[npc.role];
  const speak=cue=>say(cue,2,npc.visual);

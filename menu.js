@@ -99,7 +99,7 @@ window.loadingStep=async value=>{
   await paint()
 }
 try{
-  const {identity}=await import('./src/account.js?v=dialogue1')
+  const {identity}=await import('./src/account.js?v=souls30')
   name.value=identity.name||localStorage.getItem('kurukkanmoola-x-name')||''
   gender.value=localStorage.getItem('kurukkanmoola-x-gender')||'male'
   play.disabled=false
@@ -114,7 +114,7 @@ try{
     music.play().catch(console.warn)
     try{
       await window.loadingStep(5)
-      const game=await import('./src/game.js?v=29')
+      const game=await import('./src/game.js?v=30')
       await window.loadingStep(92)
       await game.enterWorld()
       trip.hidden=true
