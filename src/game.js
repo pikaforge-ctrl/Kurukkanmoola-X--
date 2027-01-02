@@ -1,5 +1,7 @@
 import {rescue} from './rescue.js';
 import {eastRoad,eastTick,eastFloor} from './east.js';
+import {AutoQuality,FrameHistory,VehicleProbe} from './systems/performance.js';
+import {nearbyLanding} from './systems/recovery.js';
 import {soundscape as ridgeSoundscape} from './ridge-life.js'
 const mountainAudio=ridgeSoundscape()
 import {cinema,shadowCascade} from './cinema.js?v=28'
@@ -66,7 +68,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=28';
+import {createWorld,landmarks,roads,nearestRoad,isWater,riverX,terrainHeight as groundHeight,surfaceHeight as terrainHeight,waterLevelAt,WORLD_BOUNDS,WORLD_WIDTH,WORLD_HEIGHT,PLAYER_SPAWN} from './world.js?v=29';
 const worldBounds=WORLD_BOUNDS;
 import {wardrobe,outfit} from './wardrobe.js';
 import {createPerson,createVehicle,createAircraft} from './entities.js';
@@ -81,14 +83,15 @@ import {wheelContacts,stepChassis,roadGrip,contactSpeed} from './systems/road-dy
 import {RenderBudget} from './systems/render-budget.js';
 import {installRoadWetness} from './systems/road-wetness.js';
 import {tyreMist} from './kmx-render.js';
-const physicsClock=new FixedStepClock(60),actorClock=new FixedStepClock(30),renderBudget=new RenderBudget();
+// Cap hitch recovery at six fixed ticks per frame. Simulation still runs at 60 Hz.
+const physicsClock=new FixedStepClock(60,.1),actorClock=new FixedStepClock(30),renderBudget=new RenderBudget();
 import {paddock,packet,receive,interpolate} from './pf-controls.js'
 import {buildRacer} from './pf-model.js'
 import {lookup as pfSpecs} from './pf-fleet.js'
 import {motorsport} from './kmx.js'
 import {gate as kmxGate,inside as inPark,events as kmxEvents} from './kmx-layout.js'
 import {loadModelManifest,mountModel} from './assets.js';
-import {loadKitAssets} from './kit/assets.js';
+import {loadKitAssets} from './kit/assets.js?v=29';
 import {missions} from './missions.js';
 document.body.classList.add('intro-active');
 const MISSION_SAVE_KEY=identity.prefix+'kurukkanmoola-x-mission-jobs-v1';
@@ -98,7 +101,6 @@ const missionCompleted=new Set(Array.isArray(savedMissionState.completed)?savedM
 const missionProgress=savedMissionState.progress&&typeof savedMissionState.progress==='object'?savedMissionState.progress:{};
 let activeMissionId=missions.some(m=>m.id===savedMissionState.active&&!missionCompleted.has(m.id))?savedMissionState.active:null;
 const $=s=>document.querySelector(s),scene=new THREE.Scene();scene.background=new THREE.Color('#b5c5bc');scene.fog=new THREE.FogExp2('#b5c5bc',.000012);
-await eastRoad(scene).catch(error=>console.warn('Optional east scenery unavailable',error));
 function startGraphics(){
  for(const powerPreference of ['default','low-power','high-performance']){
   const canvas=document.createElement('canvas')
@@ -124,7 +126,7 @@ const ambient=new THREE.HemisphereLight('#dae3e9','#8c8374',.65);scene.add(ambie
 const lightColors={night:new THREE.Color('#9caec6'),warm:new THREE.Color('#ffe2c2'),day:new THREE.Color('#fff6e9'),cloud:new THREE.Color('#eef0ed'),skyNight:new THREE.Color('#14202c'),skyDawn:new THREE.Color('#a5aaa9'),skyDay:new THREE.Color('#b0c5ce'),skyCloud:new THREE.Color('#aeb7ba'),skyRain:new THREE.Color('#899599')};
 const skyColor=new THREE.Color(),dayColor=new THREE.Color();
 const sunDir=new THREE.Vector3(-.5,.43,.4).normalize();sky.material.uniforms.sunPosition.value.copy(sunDir);
-const pmrem=new THREE.PMREMGenerator(renderer);const skyScene=new THREE.Scene();skyScene.add(sky.clone());scene.environment=pmrem.fromScene(skyScene,.04,.1,6000).texture;scene.environmentIntensity=.55;pmrem.dispose();
+
 // One synchronized time source drives lighting, the clock and weather.
 let time=identity.town?.hour??16.33,atmosphere='sun',quality='medium',timeAdvances=true,started=false,paused=true,driving=null,drivingPlane=null,orbit=0,pitch=.26,camDistance=6.5,firstPerson=false,dragging=false,verticalSpeed=0,elapsed=0,walkPhase=0,waypoint=null,visited=new Set(),missionIndex=0,manualWaypoint=false,missionWaypointRef=null,missionStepKey='',missionBoard=null,frameCount=0,frameTime=0,toastUntil=0,manifest={},planeSpeed=0,planeThrottle=0,planePitch=0,planeRoll=0;
 // Kerala job economy: money earned by working a counter job (serve customers
@@ -193,7 +195,15 @@ function updateSoundscape(now){
  environment.fade(mix(time,atmosphere==='rain',forestZone(x,z),Math.hypot(x-FALLS.x,z-FALLS.z),indoors,driving||passenger||drivingPlane,paused));
 }
 function networkBase(){return location.origin;}
-async function net(path,options={}){try{const r=await fetch(networkBase()+path,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});return r.ok?await r.json():null;}catch{return null}}
+async function net(path,options={}){
+ try{
+   const presence=path==='/api/player'||path.startsWith('/api/state?');
+   const timeout=presence?12000:(!started&&path==='/api/economy'?30000:0);
+   const signal=timeout?globalThis.AbortSignal?.timeout?.(timeout):undefined;
+   const r=await fetch(networkBase()+path,{signal,...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});
+   return r.ok?await r.json():null;
+ }catch{return null}
+}
 import {setupVoice} from './voice.js';
 const dial=setupVoice(()=>playerId,(id,value)=>{
  const actor=id==null?characters[character]:remotePlayers.get(id)?.userData.character;
@@ -343,11 +353,24 @@ async function refreshLeaderboard(){const data=await net('/api/leaderboard');con
 async function refreshOnlinePlayers(){const data=await net('/api/players?self='+encodeURIComponent(playerId));const sel=$('#messageTo');if(!sel||!data)return;const current=sel.value;sel.innerHTML='<option value="">Select an online player</option>'+(data.players||[]).map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} · ${escapeHtml(p.gender)}</option>`).join('');if(current)sel.value=current;}
 
 await window.loadingStep?.(18);
-await Promise.all([loadPBR(renderer),initializePeople()]);
+await Promise.all([loadPBR(renderer),initializePeople(),
+ eastRoad(scene).catch(error=>console.warn('Optional east scenery unavailable',error))]);
 await window.loadingStep?.(45);
-const skyHDR=await new RGBELoader().loadAsync('./assets/textures/sky-hdri.hdr');skyHDR.mapping=THREE.EquirectangularReflectionMapping;const hdrPMREM=new THREE.PMREMGenerator(renderer);scene.environment.dispose();scene.environment=hdrPMREM.fromEquirectangular(skyHDR).texture;hdrPMREM.dispose();scene.environmentIntensity=.65;
+// Generate a single environment. Use the procedural sky if the HDR is unavailable.
+const skyHDR=await new RGBELoader().loadAsync('./assets/textures/sky-hdri.hdr').catch(error=>{
+ console.warn('Using procedural sky',error);return null;
+});
+const hdrPMREM=new THREE.PMREMGenerator(renderer);
+if(skyHDR){
+ skyHDR.mapping=THREE.EquirectangularReflectionMapping;
+ scene.environment=hdrPMREM.fromEquirectangular(skyHDR).texture;
+}else{
+ const skyScene=new THREE.Scene();skyScene.add(sky.clone());
+ scene.environment=hdrPMREM.fromScene(skyScene,.04,.1,6000).texture;
+}
+hdrPMREM.dispose();scene.environmentIntensity=.65;
 await window.loadingStep?.(58);
-const kitAssets=await loadKitAssets(renderer);
+const kitAssets=await loadKitAssets(renderer,window.loadingStep);
 const travellerLooks={male:outfit('male'),female:outfit('female')};
 function appearance(){return {traveller:character,outfit:travellerLooks[character]}}
 await window.loadingStep?.(72);
@@ -509,7 +532,12 @@ function bank(action,params={}){
  queue=queue.then(send,send)
  return queue
 }
-setInterval(()=>{if(started)bank('sync')},4000)
+let periodicSyncBusy=false;
+setInterval(async()=>{
+ if(!started||!gameReady||renderStopped||periodicSyncBusy)return;
+ periodicSyncBusy=true;
+ try{await bank('sync')}finally{periodicSyncBusy=false}
+},4000)
 function addMoney(n){return bank('legacy',{amount:n}).then(r=>{if(r.error)toast(r.error);return !r.error})}
 function saveMissionState(){scheduleProgress();try{localStorage.setItem(MISSION_SAVE_KEY,JSON.stringify({completed:[...missionCompleted],progress:missionProgress,active:activeMissionId}));}catch{}}
 function missionProgressFor(mission){let p=missionProgress[mission.id];if(!p||typeof p!=='object')p=missionProgress[mission.id]={landmarks:[],events:{}};if(!Array.isArray(p.landmarks))p.landmarks=[];if(!p.events||typeof p.events!=='object')p.events={};return p;}
@@ -697,15 +725,44 @@ export async function enterWorld(){playerName=$('#playerName').value.trim()||'Pl
  // inside the menu's retry handler instead of starting a failing render loop.
  updateLights(0);updateCamera(0);updateUI(.2);
  await window.loadingStep?.(98);
+ if(renderer.getContext().isContextLost())throw Error('Graphics context lost. Retry startup.');
  renderWorld(0);
  await window.loadingStep?.(100);
+ if(renderer.getContext().isContextLost())throw Error('Graphics context lost. Retry startup.');
+ gameReady=true;
+ queueModels();
  requestAnimationFrame(frame);
 };
 function resetWaterTravel(){
  if(aquatics.boat){aquatics.boat.state.speed=0;aquatics.boat=null;poseRider(characters[character].mesh,false)}
  Object.assign(aquatics.swim,newSwimState());player.rotation.x=0;wasAfloat=false;
 }
+$('#unstick').onclick=()=>{
+ const note=$('#recoveryNote'),v=driving,origin=activePosition();
+ const explain=message=>{note.textContent=message;note.hidden=false};
+ if(passenger||cabin.active||drivingPlane||aquatics.boat||depot?.active()||journey.state.aboard!==null||
+    journey.state.lift||metro.state.active||interiors.active||shop.active||walkin.active||inside||
+    world.hospital?.inside(origin.x,origin.z)||v?.machine||inPark(origin)||kmx.target)
+   return explain('Available outdoors on foot or in an ordinary road vehicle.');
+ if(v&&!stoppedForExit(v.speed))return explain('Stop the vehicle first.');
+ const spot=nearbyLanding(origin,{
+   length:v?.length,width:v?.spec.width,yaw:v?.mesh.rotation.y,
+   height:driveHeight,dry:(x,z)=>!isWater(x,z)&&!inPark({x,z})&&!world.hospital?.inside(x,z),
+   blocked:(x,z,r,y)=>blocked(x,z,r,v,false,y)||!!v&&structureBlocksVehicle(x,z,r)
+ });
+ if(!spot)return explain('No clear ground within 12 m. Try returning to town.');
+ note.hidden=true;
+ resetWaterTravel();stride.set(0,0);currentSpeed=verticalSpeed=0;
+ if(v){
+   v.speed=v.steer=v.passBounce=v.passPitch=0;v.roadChassis=null;v.kmxFlight=null;
+   v.mesh.position.set(spot.x,spot.y+(v.roll?0:.08),spot.z);
+   player.position.copy(v.mesh.position);
+ }else player.position.set(spot.x,spot.y+.18,spot.z);
+ closeDialog('pause');toast('Moved to clear ground nearby.');
+};
+$('#pause').addEventListener('close',()=>{$('#recoveryNote').hidden=true});
 $('#reset').onclick=()=>{
+ stride.set(0,0);currentSpeed=0;
  resetWaterTravel();
  teaTransition++;
  $('#fade').classList.remove('on');
@@ -734,7 +791,8 @@ if(dispatch)world.parked.push(dispatch.v);
 world.parked.forEach(v=>{const b=document.createElement('button');b.textContent=v.spec.name;b.onclick=()=>{waypoint={name:v.spec.name,get x(){return v.mesh.position.x;},get z(){return v.mesh.position.z;}};manualWaypoint=true;closeDialog('garage');toast('Find '+v.spec.name+' at the blue map marker.');};$('#vehicleList').appendChild(b);});
 function driveHeight(x,z){return Math.max(eastFloor(x,z),ridgeLife?.floor(x,z)??-Infinity,world.pavementHeight(x,z,terrainHeight(x,z)),world.parking.bridgeHeight(x,z));}
 // Cache only local dynamic obstacles during a movement tick; other calls keep the full list.
-let localVehicleProbe=null;
+const probe=new VehicleProbe();
+let localVehicleProbe=null,inMotionTick=false;
 function collisionVehicles(){return [...depot?.fleet||[],...world.parked,...world.traffic,...world.parking.fleet,combat?.patrol];}
 function blocked(x,z,r=.32,ignoreVehicle=null,swimmer=false,atY=activePosition().y){
 
@@ -752,6 +810,10 @@ function blocked(x,z,r=.32,ignoreVehicle=null,swimmer=false,atY=activePosition()
  if(!swimmer&&isWater(x,z)){const nearby=nearestRoad(x,z);if(nearby.distance>nearby.road.width/2-r&&!Number.isFinite(world.parking.bridgeHeight(x,z)))return true;}
  const height=ignoreVehicle?Math.max(1.75,ignoreVehicle.spec.height||0,ignoreVehicle.length>5?3.25:2):1.75;
  if(world.hospital?.hits(x,z,atY,r)||world.collision.circleHits(x,z,r,atY-.4,atY+height))return true;
+ if(inMotionTick&&!localVehicleProbe){
+   localVehicleProbe=probe.collect(x,z,depot?.fleet,world.parked,world.traffic,world.parking.fleet);
+   if(combat?.patrol)localVehicleProbe.vehicles.push(combat.patrol);
+ }
  const candidates=localVehicleProbe&&Math.abs(x-localVehicleProbe.x)<45&&Math.abs(z-localVehicleProbe.z)<45?localVehicleProbe.vehicles:collisionVehicles();
  for(const v of candidates)if(v!==ignoreVehicle&&vehicleCircleHits(v,x,z,r,atY,height))return true;
  return false;
@@ -1059,12 +1121,24 @@ const updatePad=touch?installTouch(renderer.domElement,(dx,dy)=>{
  if(!paused){orbit-=dx*.007;pitch=clamp(pitch+dy*.005,-.12,.85)}
 },syncPause):null
 if(!touch)renderer.domElement.addEventListener('pointerdown',e=>{if(paused)return;viewport.focus({preventScroll:true});dragging=true;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||paused)return;if(cabin.active){cabin.look(e.movementX,e.movementY);return}orbit-=e.movementX*.004;pitch=clamp(pitch+e.movementY*.003,-.12,.85);});renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();camDistance=clamp(camDistance+e.deltaY*.008,3,24);},{passive:false});renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+function sizePostProcessing(){
+ // Low draws directly to the canvas. Shrink any old depth/bloom targets.
+ const low=quality==='low',pixelRatio=low?1:renderer.getPixelRatio();
+ if(composerRatio!==pixelRatio){composer.setPixelRatio(pixelRatio);composerRatio=pixelRatio;}
+ composer.setSize(low?4:innerWidth,low?4:innerHeight);
+}
 function setQuality(preset){const label=['raw','ultra','high','medium','low'].includes(preset)?preset:'low';const q=renderTier(label);quality=q;renderBudget.reset();renderer.toneMapping=label==='ultra'?THREE.ACESFilmicToneMapping:THREE.NeutralToneMapping;renderer.setPixelRatio(label==='ultra'||label==='raw'?Math.min(ratio(q),1.25):ratio(q));renderer.shadowMap.enabled=q!=='low';const shadowSize=q==='high'?2048:q==='medium'?1536:512;
  const reach=q==='high'?72:54;
  Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:1,far:280});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00016;sun.shadow.normalBias=.035;
- sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;composer.setPixelRatio(renderer.getPixelRatio());bloom.enabled=label==='ultra'||label==='high';bloom.strength=label==='ultra'?.10:.025;$('#vignette').style.display=label==='ultra'?'':'none';$('#quality').value=label;}
-$('#quality').onchange=e=>{compactStart=false;autoQuality=false;setQuality(e.target.value)};
+ sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;sizePostProcessing();bloom.enabled=label==='ultra'||label==='high';bloom.strength=label==='ultra'?.10:.025;$('#vignette').style.display=label==='ultra'?'':'none';$('#quality').value=label;}
+$('#quality').onchange=e=>{
+ $('#autoGraphics').checked=false;compactStart=false;autoQuality=false;setQuality(e.target.value);
+};
+$('#autoGraphics').onchange=e=>{
+ autoQuality=e.target.checked;adaptation.reset();
+ if(autoQuality){compactStart=true;setQuality('low')}
+};
 function setWeather(w){
  const storm=w==='nightRain';if(storm)w='rain';
  if(started&&w!==atmosphere&&(w==='rain'||w==='night'))say(w);
@@ -1103,7 +1177,7 @@ function updateLights(dt){
  dayColor.copy(lightColors.skyDawn).lerp(lightColors.skyDay,profile.highSun)
    .lerp(atmosphere==='rain'?lightColors.skyRain:lightColors.skyCloud,profile.cover);
  skyColor.copy(lightColors.skyNight).lerp(dayColor,profile.daylight);
- scene.background=profile.clearSky&&!raw?skyHDR:skyColor;
+ scene.background=profile.clearSky&&!raw&&skyHDR?skyHDR:skyColor;
  scene.backgroundIntensity=profile.clearSky&&!raw?profile.backgroundIntensity:1;
  scene.fog.color.copy(skyColor);scene.fog.density=profile.fogDensity;
  sun.intensity=profile.sun;
@@ -1309,16 +1383,18 @@ function updateTraffic(dt){
  for(const v of world.parked){const p=v.mesh.position;if(v!==driving&&near(p))obstacles.push({x:p.x,z:p.z,r:v.length*.5});}
  const day=Math.max(0,Math.sin((time-6)/12*Math.PI));
  if(combat.patrol?.mesh.visible)obstacles.push({...combat.patrol.mesh.position,r:2.4});
- for(const v of world.parked)showPassengers(v)
- for(const v of world.traffic)if(v.ai.active)showPassengers(v)
+ // Distant proxy meshes have no visible seats. Keep their AI and routes live.
+ for(const v of world.parked)if(v===driving||v.cabinOpen||v.mesh.visible&&v.visual?.visible)showPassengers(v)
  world.trafficSys.update(dt,ap,obstacles,{pass:ridgeLife,quality,time:elapsed,rain:atmosphere==='rain',night:day<.05});
- for(const v of world.traffic)if(v.ai.active&&v.mesh.visible)detailDriver(v,v.mesh.position.distanceTo(ap));
+ for(const v of world.traffic)if(v.ai.active&&v.mesh.visible&&(v.visual?.visible||v.cabinOpen)){
+   showPassengers(v);detailDriver(v,v.mesh.position.distanceTo(ap));
+ }
  world.npcLife.update(dt,ap,elapsed,{hour:time,rain:atmosphere==="rain",driving,toast,village,prefix:identity.prefix});
  combat.update(dt,canFight());
  updateDialogue(dt);
  shop.visits(timeAdvances&&!paused?dt:0);
  if(shop.active)shop.tick(timeAdvances&&!paused?dt:0,elapsed);else interiors.update(dt,elapsed,player.position);
- for(const n of world.npcs)externalNpcs.get(n)?.update(dt,n.speed>.1?'walk':'idle');
+ for(const [n,model] of externalNpcs)if(n.mesh.visible)model?.update(dt,n.speed>.1?'walk':'idle');
 
 }
 let lastHealth=100, wasWanted=false, lastStrike=null, searchAge=0, nextWarning=0;
@@ -1635,16 +1711,28 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  hudText('#jobRole',shop.role||(job?job.role:activeMission()?'Mission Contract':'Unemployed'));hudText('#jobMoney','₹'+money);
  if(performance.now()>toastUntil)$('#toast').hidden=true;
 }
-function resize(){if(touch){renderer.setPixelRatio(ratio(quality));composer.setPixelRatio(renderer.getPixelRatio())}camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);}window.addEventListener('resize',resize);
-// Start without bloom or shadow passes while the first scene uploads.
-let compactStart=true;
-let autoQuality=!touch && renderer.getContext().getContextAttributes()?.powerPreference!=='low-power';
+let composerRatio=renderer.getPixelRatio(),resizePending=false;
+function resize(){
+ resizePending=false;
+ const cap=ratio(quality);
+ renderer.setPixelRatio(['raw','ultra'].includes($('#quality').value)?Math.min(cap,1.25):cap);
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);sizePostProcessing();
+}
+window.addEventListener('resize',()=>{
+ if(!resizePending){resizePending=true;requestAnimationFrame(resize)}
+});
+let compactStart=true,autoQuality=true,gameReady=false,renderStopped=false;
+const adaptation=new AutoQuality(!touch&&renderer.getContext().getContextAttributes()?.powerPreference!=='low-power');
+const historyStats=new FrameHistory();
 $('#quality').value='low';setQuality('low');setWeather('sun');
+function queueModels(){
 // Load authored GLBs only when supplied in the manifest; failures leave playable fallbacks.
 loadModelManifest().then(async m=>{manifest=m;for(const key of ['male','female'])try{externalCharacters[key]=await mountModel(m.characters?.[key],characters[key].mesh,characters[key].visual,1.93);}catch(e){console.warn('Character fallback retained:',e);toast('A custom character could not load; the built-in model is active.');}
  for(const v of world.parked)if(m.vehicles?.[v.kind])try{const model=await mountModel(m.vehicles[v.kind],v.mesh,v.visual,Math.max(1.6,v.kind.includes('bus')?3:1.6));externalVehicles.set(v,model);}catch(e){console.warn('Vehicle fallback retained:',v.kind,e);}
  for(const n of world.npcs)if(m.npcs?.[n.role])try{externalNpcs.set(n,await mountModel(m.npcs[n.role],n.mesh,n.visual,1.93));}catch(e){console.warn('NPC fallback retained:',e);}
 }).catch(e=>console.warn(e));
+}
 // Start the clock from the first animation timestamp, after world construction.
 let lastAtlasDraw=-Infinity,previous=null;
 // Fixed 60 Hz input/vehicle/water simulation and separate 30 Hz world actors.
@@ -1653,10 +1741,9 @@ function physicsTick(dt){
  aquatics.water.update(elapsed,atmosphere,dt);
  const held=k=>keys.has(k);
  aquatics.updateBoats({forward:held('KeyW')||held('ArrowUp'),backward:held('KeyS')||held('ArrowDown'),left:held('KeyA')||held('ArrowLeft'),right:held('KeyD')||held('ArrowRight')},dt,player.position);
- const p=activePosition(),x=p.x,z=p.z;
- localVehicleProbe={x,z,vehicles:collisionVehicles().filter(v=>v?.mesh&&Math.abs(v.mesh.position.x-x)<64&&Math.abs(v.mesh.position.z-z)<64)};
+ inMotionTick=true;
  try{if(!passenger&&!cabin.riding)updatePlayer(dt);}
- finally{localVehicleProbe=null;}
+ finally{localVehicleProbe=null;inMotionTick=false;}
  if(!drivingPlane)updatePlane(dt);
 }
 function actorTick(dt){localLife.tick(dt);updateTraffic(dt);updateJob(dt);}
@@ -1680,7 +1767,14 @@ function renderWorld(dt){renderer.info.reset();eastTick(paused?0:dt,player.posit
  try{if(quality==='low')renderer.render(scene,camera);else composer.render(dt)}
  finally{if(shell)shell.visible=visible;lens.finish()}
 }
-function frame(now){requestAnimationFrame(frame);dispatch?.tick(elapsed,driving,paused);if(window.__captureFreeze){previous=now;physicsClock.reset();actorClock.reset();if(!window.__manualRender)renderer.render(scene,camera);return;}if(document.hidden||$('#pfGarage').open){syncDriveAudio();previous=now;physicsClock.reset();actorClock.reset();return}
+function frame(now){
+ if(renderStopped)return;
+ try{drawFrame(now)}catch(error){
+   console.error(error);stopRendering('The game hit a rendering error. Reload to restart.');return;
+ }
+ if(!renderStopped)requestAnimationFrame(frame);
+}
+function drawFrame(now){dispatch?.tick(elapsed,driving,paused);if(window.__captureFreeze){previous=now;physicsClock.reset();actorClock.reset();if(!window.__manualRender)renderer.render(scene,camera);return;}if(document.hidden||$('#pfGarage').open){syncDriveAudio();previous=now;physicsClock.reset();actorClock.reset();return}
  if(paused && started && ($('#pause').open || $('#fullMap').open)){
   // Keep the last scene on screen. The atlas still needs pan/zoom updates.
   physicsClock.reset();actorClock.reset();
@@ -1704,32 +1798,48 @@ function frame(now){requestAnimationFrame(frame);dispatch?.tick(elapsed,driving,
  if(cabin.active&&(passenger||(!cabin.riding&&cabin.vehicle!==driving)))cabin.reset();
  cabin.sync(paused?0:dt);updateLights(simDt);updateCamera(dt);updateBirds(elapsed,camera.position);updateUI(dt);renderWorld(paused?0:dt);
  syncDriveAudio();
+ if(paused||document.hidden||rawDt===0){frameCount=frameTime=0;renderBudget.reset();return;}
+ historyStats.add(rawDt);
  frameCount++;frameTime+=rawDt;if(frameTime>1){
   const fps=frameCount/frameTime;
-  if(autoQuality&&!paused&&!document.hidden){
-    autoQuality=false;
-    if(fps>=35){compactStart=false;setQuality('medium')}
-  }
-  if(started&&!paused&&!document.hidden){
-   const label=$('#quality').value,cap=label==='ultra'||label==='raw'?Math.min(ratio(quality),1.25):ratio(quality),old=renderer.getPixelRatio();
+  const label=$('#quality').value,cap=label==='ultra'||label==='raw'?Math.min(ratio(quality),1.25):ratio(quality),old=renderer.getPixelRatio();
+  const tier=autoQuality?adaptation.sample(fps,quality,old>=cap-.01):quality;
+  if(tier!==quality){compactStart=tier==='low';setQuality(tier)}
+  else{
    const next=renderBudget.scale(fps,old,cap,label);
-   if(Math.abs(next-old)>.01){renderer.setPixelRatio(next);composer.setPixelRatio(next);}
-  }else renderBudget.reset();
-  const info=renderer.info.render;
-  $('#telemetry').title='V28 · '+info.calls+' draw calls · '+Math.round(info.triangles||0).toLocaleString()+' triangles · '+renderer.getPixelRatio().toFixed(2)+'× scale · 60 Hz physics';
-  $('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+$('#quality').value.toUpperCase();frameCount=0;frameTime=0;}
+   if(Math.abs(next-old)>.01){renderer.setPixelRatio(next);sizePostProcessing();}
+  }
+  const info=renderer.info.render,mem=renderer.info.memory,{p95ms,stalls}=historyStats.report();
+  $('#telemetry').title='V29 · '+p95ms+' ms p95 · '+stalls+' frames ≥100 ms · '+info.calls+' draws · '+
+    Math.round(info.triangles||0).toLocaleString()+' triangles · '+mem.geometries+' geometries · '+mem.textures+' textures · '+
+    renderer.getPixelRatio().toFixed(2)+'× scale · 60 Hz physics · '+Math.round(physicsClock.dropped*1000)+' ms skipped';
+  $('#telemetry').textContent=Math.round(frameCount/frameTime)+' FPS · '+(autoQuality?'AUTO ':'')+$('#quality').value.toUpperCase();frameCount=0;frameTime=0;}
 }
 
 let pfNetworkBusy=false
-setInterval(async()=>{if(!started||!driving?.machine||pfNetworkBusy||document.hidden||$('#pfGarage').open)return
- pfNetworkBusy=true
+// Both cadences share a lock. Slow snapshots can't pile up or arrive out of order.
+async function pollPresence(racing){
+ if(!gameReady||renderStopped||!!driving?.machine!==racing||pfNetworkBusy||document.hidden||$('#pfGarage').open)return;
+ pfNetworkBusy=true;
  try{await syncOnline()}finally{pfNetworkBusy=false}
-},180)
-setInterval(()=>{if(started){if(!driving?.machine)syncOnline();}},1000);
+}
+setInterval(()=>pollPresence(true),180);
+setInterval(()=>pollPresence(false),1000);
 setInterval(()=>{if($('#leaderboard').open)refreshLeaderboard();},3000);
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;toast('Graphics context lost. Reload the page to restart.');});
+function stopRendering(reason){
+ if(renderStopped)return;
+ renderStopped=true;paused=true;keys.clear();syncDriveAudio();setEnvironmentAudioEnabled(false);
+ $('#graphicsReason').textContent=reason;
+ $('#graphicsError').showModal();
+}
+$('#graphicsError').addEventListener('cancel',event=>event.preventDefault());
+$('#reloadGraphics').onclick=()=>location.reload();
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+ event.preventDefault();
+ if(gameReady)stopRendering('The graphics device disconnected. Reload to rebuild the scene.');
+});
 // Opt-in inspection hook used by the included smoke test, absent in normal play.
-if(new URLSearchParams(location.search).has('debug'))window.__PERUNNA__={aquatics,pf,renderFrame(dt=.016){renderWorld(dt)},combat,captureMetro(mode){window.__captureFreeze=true;
+if(new URLSearchParams(location.search).has('debug'))window.__PERUNNA__={frameStats:()=>({...historyStats.report(),dropped:physicsClock.dropped,quality,autoQuality}),aquatics,pf,renderFrame(dt=.016){renderWorld(dt)},combat,captureMetro(mode){window.__captureFreeze=true;
  if(mode==='parking'){
   const l=world.parking.lots[0],time=l.bays[0].arrival+10;
   camera.position.copy(l.pos(0,-8.6,8.4));camera.lookAt(l.pos(0,2.5,.7));

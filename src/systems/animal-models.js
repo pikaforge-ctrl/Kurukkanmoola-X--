@@ -4,11 +4,19 @@ let shared;
 export function animalRenderer(scene,ground){
  let library;
  const rigs=new Map();
- const ready=typeof window==='undefined'?Promise.resolve():(shared??=new GLTFLoader().loadAsync(new URL('../../assets/models/fauna.glb',import.meta.url).href))
- .then(g=>library=g.scene).catch(e=>console.error('Animal model load failed',e));
+ // Wait for the first visible animal or an explicit prefetch. Existing simple
+ // models keep working while the shared detailed rig library downloads.
+ let ready;
+ function load(){
+  if(ready)return ready;
+  if(typeof window==='undefined')return ready=Promise.resolve();
+  shared??=new GLTFLoader().loadAsync(new URL('../../assets/models/fauna.glb',import.meta.url).href);
+  ready=shared.then(g=>library=g.scene).catch(e=>console.error('Animal model load failed',e));
+  return ready;
+ }
  function begin(){for(const r of rigs.values())r.root.visible=false}
  function draw(a,t,key=a){
-  if(!library)return false;
+  if(!library){load();return false;}
   const k=a.kind||'elephant';
   let r=rigs.get(key);
   if(!r){
@@ -99,7 +107,7 @@ export function animalRenderer(scene,ground){
   }
   return true;
  }
- return {ready,begin,draw,rigs};
+ return {get ready(){return load()},begin,draw,rigs};
 }
 
 

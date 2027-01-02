@@ -1,6 +1,6 @@
 {
   "name": "kurukkanmoola-x",
-  "version": "28.0.0",
+  "version": "29.0.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check src/systems/forest.js && node --check src/systems/combat.js && node --check src/systems/wildlife.js && node --check src/systems/terminal.js && node --check src/game.js && node --check src/world.js && node --check src/entities.js && node --check src/materials.js && node --check src/people-detail.js && node --check src/world-layout.js && node --check src/landscape.js && node --check src/kit/assets.js && node --check src/systems/night-lights.js && node --check src/systems/lamp-fixtures.js && node --check src/systems/building-lights.js && node --check server.mjs && node --check src/systems/fixed-step.js && node --check src/systems/road-dynamics.js && node --check src/systems/render-budget.js && node --check src/systems/road-wetness.js && node --check src/systems/collision.js && node --check src/systems/boat-physics.js && node --check src/systems/aquatics.js && node --check src/cinema.js",
+    "check": "node --check src/systems/forest.js && node --check src/systems/combat.js && node --check src/systems/wildlife.js && node --check src/systems/terminal.js && node --check src/game.js && node --check src/world.js && node --check src/entities.js && node --check src/materials.js && node --check src/people-detail.js && node --check src/world-layout.js && node --check src/landscape.js && node --check src/kit/assets.js && node --check src/systems/night-lights.js && node --check src/systems/lamp-fixtures.js && node --check src/systems/building-lights.js && node --check server.mjs && node --check src/systems/fixed-step.js && node --check src/systems/road-dynamics.js && node --check src/systems/render-budget.js && node --check src/systems/road-wetness.js && node --check src/systems/collision.js && node --check src/systems/boat-physics.js && node --check src/systems/aquatics.js && node --check src/cinema.js && node --check menu.js && node --check src/east.js && node --check src/systems/loading.js && node --check src/systems/performance.js && node --check src/systems/recovery.js && node --check src/systems/animal-models.js && node --check src/systems/water.js && node --check src/systems/waterfall.js",
     "test": "node --import ./tests/support/three-loader.mjs --test tests/*.test.mjs"
   },
   "dependencies": {

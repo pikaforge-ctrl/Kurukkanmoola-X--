@@ -1,7 +1,8 @@
+import {buildNow,buildInSlices} from './loading.js';
 import * as THREE from 'three';
 import {FALLS} from '../world-layout.js';
 import {waveHeightScale, waterType} from './water-manager.js';
-import {turbulenceTexture, PlanarReflection, createKurinjiFalls} from './waterfall.js';
+import {turbulenceTexture, PlanarReflection, createKurinjiFalls} from './waterfall.js?v=29';
 import {mulberry32, clamp, TAU} from '../kit/util.js';
 
 /* Water material: MeshStandardMaterial patched with a two-phase flow-map normal animation (no visible looping), depth-based
@@ -145,13 +146,15 @@ export class WaterSystem {
     // An invisible mesh drawn first: it renders the mirrored view once per frame, before any water is shaded.
     const probe = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3)), new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false}));
     probe.frustumCulled = false; probe.renderOrder = -1000;
-    probe.onBeforeRender = (renderer, sc, camera) => this.reflection.render(renderer, sc, camera, [...(this.paddy?.wetMeshes||[]),...this.tiles, ...this.streamMeshes, ...(this.falls ? [this.falls.basin] : [])]);   // water only: the falls must appear in the mirror
+    probe.onBeforeRender = (renderer, sc, camera) => this.reflection.quality!=='low' && camera!==this.reflection.camera && this.reflection.render(renderer, sc, camera, [...(this.paddy?.wetMeshes||[]),...this.tiles, ...this.streamMeshes, ...(this.falls ? [this.falls.basin] : [])]);   // water only: the falls must appear in the mirror
     scene.add(probe);
     this.tiles = []; this.streamMeshes = []; this.cascades = []; this.stats = {water: 0, streams: 0, streamLength: 0};
   }
 
   /** Lakes, backwaters, rivers and the town canal: a 10 m raster that may overlap the bank by one cell (terrain hides the overlap). */
-  buildBodies() {
+  buildBodies() { return buildNow(this.bodyTiles()); }
+  buildBodiesAsync() { return buildInSlices(this.bodyTiles()); }
+  *bodyTiles() {
     const {W} = this, STEP = 10, TILE = 400, riverNames = new Set(W.watercourses.map(w => w.name));
     const flowAt = (x, z) => {
       let best = Infinity, fx = 0, fz = 0;
@@ -163,6 +166,7 @@ export class WaterSystem {
     };
     const tiles = new Map(), cascades = this.cascades;
     for (let tz = -4150; tz < 4150; tz += TILE) for (let tx = -6000; tx < 6000; tx += TILE) {
+      yield;
       let any = false; for (let z = tz; z <= tz + TILE && !any; z += 40) for (let x = tx; x <= tx + TILE; x += 40) if (W.waterInfo(x, z).distance < 24) { any = true; break; }
       if (any) tiles.set(tx + ':' + tz, [tx, tz]);
     }
@@ -182,7 +186,9 @@ export class WaterSystem {
         }
         v = pos.length / 3; pos.push(x, level, z); depth.push(d); wave.push(nearFalls || level !== wi.level ? 0 : waveHeightScale(waterType(wi.name), d)); flow.push(onRiver ? fx : .06 * Math.cos(z * .003), onRiver ? fz : .04 * Math.sin(x * .004)); vid.set(k, v); return v;
       };
-      for (let j = 0; j < nx - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      for (let j = 0; j < nx - 1; j++) {
+       if(j%8===0)yield;
+       for (let i = 0; i < nx - 1; i++) {
         const dd = Math.min(dist(i, j), dist(i + 1, j), dist(i, j + 1), dist(i + 1, j + 1)); if (dd > 9) continue;
         const cx0 = tx + i * STEP, cz0 = tz + j * STEP;
         if (Math.abs(cx0 + 5 - FALLS.x) < 90 && cz0 + 5 < -2968 && cz0 + 5 > -3012) continue;   // cliff face
@@ -191,10 +197,13 @@ export class WaterSystem {
         if (depth[a] <= 0 && depth[b] <= 0 && depth[c] <= 0 && depth[d] <= 0 && dd > 3) continue;
         idx.push(a, d, b, b, d, c);
       }
+      }
       if (!idx.length) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1)); g.setAttribute('aWave', new THREE.Float32BufferAttribute(wave, 1));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, k) => k % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); g.computeBoundingSphere();
+      const normals=new Float32Array(pos.length);
+      for(let i=1;i<normals.length;i+=3)normals[i]=1;
+      g.setAttribute('normal', new THREE.BufferAttribute(normals,3)); g.setIndex(idx); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.material); m.renderOrder = 2; m.userData.center = {x: tx + TILE / 2, z: tz + TILE / 2}; this.root.add(m); this.tiles.push(m); this.stats.water += idx.length / 3;
     }
     return this.stats;

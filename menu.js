@@ -63,12 +63,18 @@ form.onsubmit=e=>{
   editor.close()
   el('createLook').textContent='Edit character'
 }
+let stallTimer
+const retry=el('retryLoad')
+retry.onclick=()=>location.reload()
 function fail(error){
+  clearTimeout(stallTimer)
   console.error(error)
   music.pause()
   trip.hidden=true
+  el('start').hidden=false
+  document.body.classList.add('intro-active')
   el('loadError').hidden=false
-  el('loadError').textContent=error.message
+  el('loadError').textContent=el('loadStage').textContent+' — '+(error?.message||'Loading failed')
   play.disabled=false
   play.textContent='Retry startup'
   play.onclick=()=>location.reload()
@@ -81,6 +87,13 @@ const paint=()=>new Promise(resolve=>{
  requestAnimationFrame(()=>{clearTimeout(timer);setTimeout(resolve,0)})
 })
 window.loadingStep=async value=>{
+  clearTimeout(stallTimer)
+  retry.hidden=true
+  if(value<100)stallTimer=setTimeout(()=>{retry.hidden=false},35000)
+  const stage=value<18?'Starting':value<45?'Models & textures':value<58?'Sky':value<72?'Building textures':
+    value<77?'Streets & shops':value<82?'Districts & plants':value<84?'Rivers':value<88?'People & roads':
+    value<89?'Terrain':value<92?'Finishing town':value<96?'Saved progress':value<100?'First view':'Ready'
+  el('loadStage').textContent=stage
   el('meter').value=value
   el('percent').textContent=value+'%'
   await paint()
@@ -101,7 +114,7 @@ try{
     music.play().catch(console.warn)
     try{
       await window.loadingStep(5)
-      const game=await import('./src/game.js?v=28')
+      const game=await import('./src/game.js?v=29')
       await window.loadingStep(92)
       await game.enterWorld()
       trip.hidden=true

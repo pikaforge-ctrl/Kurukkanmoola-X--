@@ -1,3 +1,4 @@
+import {buildNow,buildInSlices} from './systems/loading.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials as M} from './materials.js';
@@ -7,11 +8,9 @@ const dummy=new THREE.Object3D(),color=new THREE.Color();
 const smoothstep=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
 const cDry=new THREE.Color('#b9b274'),cLush=new THREE.Color('#4c7a3a'),cMud=new THREE.Color('#8d8a6a'),cBed=new THREE.Color('#6d7552'),cLaterite=new THREE.Color('#b0845a'),cRock=new THREE.Color('#8a8579');
 // Ground colour per vertex: forest floor, farmland, hill meadow, wet mud on river banks, river-bed, laterite soil patches in town and bare rock on steep slopes.
-function terrainTint(x,z,y,slope,n,out,wear){
-  const forest=forestZone(x,z);
+function terrainTint(x,z,y,slope,n,out,wear,forest,wi){
   out.set(forest?'#6a8a4c':y>440?'#b1b398':z<-1400&&x>-3000&&x<0?'#aec47c':'#98b373');
   if(!forest&&y<440){const pt=Math.sin(x*.021+Math.sin(z*.017)*2)*Math.sin(z*.019+Math.sin(x*.013)*2);out.lerp(pt>0?cDry:cLush,Math.abs(pt)*(pt>0?.3:.22));}   // dry and lush patches so open ground is not one flat carpet
-  const wi=waterInfo(x,z);
   if(wi.distance<0)out.copy(cBed);else if(wi.distance<16)out.lerp(cMud,smoothstep(16,0,wi.distance)*.7);
   if(!forest){const town=Math.max(0,1-Math.hypot(x/1150,z/880));if(town>0)out.lerp(cLaterite,town*(.08+.3*n*n));}
   if(slope>.5)out.lerp(cRock,smoothstep(.5,.95,slope)*.85);
@@ -32,12 +31,13 @@ function mountainArea(x,z){
 }
 function instanced(geo,material,points,parent){const mesh=new THREE.InstancedMesh(geo,material,points.length);points.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.rotation.set(0,p[3]||0,0);dummy.scale.set(p[4]||1,p[5]||p[4]||1,p[6]||p[4]||1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p[7]){color.set(p[7]);mesh.setColorAt(i,color);}});mesh.computeBoundingSphere();mesh.receiveShadow=true;parent.add(mesh);return mesh;}
 // Bake seamless patch boundaries and sand streaks once. Mipmaps filter distant detail.
-function groundPattern(){
+function* groundPattern(){
  const size=256, data=new Uint8Array(size*size*4), random=rng(853);
  for(let channel=0;channel<2;channel++){
   const field=new Float32Array(size*size);
   let total=0;
   for(let cells=4,weight=1;cells<=size;cells*=2,weight*=.68){
+   yield;
    const grid=Float32Array.from({length:cells*cells},random);
    total+=weight;
    for(let y=0;y<size;y++){
@@ -61,8 +61,8 @@ function groundPattern(){
  tex.needsUpdate=true;
  return tex;
 }
-function villageGround(){
- const material=M.grass.clone(),pattern=groundPattern();
+function villageGround(pattern){
+ const material=M.grass.clone();
  material.vertexColors=true;
  material.color.set('#c4e1b1');
  material.normalScale.setScalar(.55);
@@ -87,24 +87,31 @@ function villageGround(){
  };
  return material;
 }
-export function buildLandscape(scene,colliders){
+export function buildLandscape(scene,colliders){return buildNow(landscapeTiles(scene,colliders));}
+export function buildLandscapeAsync(scene,colliders){return buildInSlices(landscapeTiles(scene,colliders));}
+function* landscapeTiles(scene,colliders){
  const time={value:0},terrainMeshes=[],waterMeshes=[],forestMeshes=[],stats={terrainTriangles:0,farTrees:0,nearTrees:0,grassClumps:0,teaBushes:0};
- const groundMaterial=villageGround();
+ const groundMaterial=villageGround(yield* groundPattern());
+ yield;
  // World-space UVs keep the photographed grass at metre scale, not 70 m tiles.
  for(const t of [groundMaterial.map,groundMaterial.normalMap,groundMaterial.roughnessMap])if(t){t.repeat.set(1,1);t.needsUpdate=true;}
  for(let iz=0;iz<NZ;iz+=20)for(let ix=0;ix<NX;ix+=20){const sx=Math.min(20,NX-ix),sz=Math.min(20,NZ-iz),pos=[],uv=[],colors=[],wear=[],indices=[];
   const w=sx*2,h=sz*2,normals=[],zones=[]
-  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
+  for(let j=0;j<=h;j++){
+   if(j%8===0)yield;
+   for(let i=0;i<=w;i++){
    const x=-6000+(ix+i/2)*25,z=-4150+(iz+j/2)*25,y=terrainHeight(x,z)
    const dx=terrainHeight(x+12,z)-terrainHeight(x-12,z),dz=terrainHeight(x,z+12)-terrainHeight(x,z-12)
    const slope=Math.hypot(dx,dz)/24,n=.5+.5*Math.sin(x*.021+Math.cos(z*.033))*Math.cos(z*.018)
    const bump=((i+j)%2||i%2)?.055*Math.sin(x*.33+z*.23):0
    pos.push(x,y+bump,z);uv.push(x/5,z/5)
    const len=Math.hypot(dx,24,dz);normals.push(-dx/len,24/len,-dz/len)
-   zones.push(forestZone(x,z)?1:0,Math.min(100,waterInfo(x,z).distance),slope);terrainTint(x,z,y,slope,n,color,wear);color.multiplyScalar(.78+.31*n);colors.push(color.r,color.g,color.b)
+   const forest=forestZone(x,z),wi=waterInfo(x,z);
+   zones.push(forest?1:0,Math.min(100,wi.distance),slope);terrainTint(x,z,y,slope,n,color,wear,forest,wi);color.multiplyScalar(.78+.31*n);colors.push(color.r,color.g,color.b)
+  }
   }
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=j*(w+1)+i,b=a+1,c=a+w+1,d=c+1;indices.push(a,c,b,b,c,d)}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute("zones",new THREE.Float32BufferAttribute(zones,3));g.setIndex(indices);g.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));const m=new THREE.Mesh(g,groundMaterial);m.receiveShadow=true;m.userData.terrain=true;scene.add(m);terrainMeshes.push(m);stats.terrainTriangles+=indices.length/3;
+  const g=new THREE.BufferGeometry();g.setAttribute('groundWear',new THREE.Float32BufferAttribute(wear,2));g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute("zones",new THREE.Float32BufferAttribute(zones,3));g.setIndex(indices);g.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));const m=new THREE.Mesh(g,groundMaterial);m.receiveShadow=true;m.userData.terrain=true;scene.add(m);terrainMeshes.push(m);stats.terrainTriangles+=indices.length/3;
  }
  const occupied=(x,z,r=1)=>colliders.some(c=>x>c.minX-r&&x<c.maxX+r&&z>c.minZ-r&&z<c.maxZ+r);
  // A spatial index prevents dense instanced foliage from intersecting buildings.
@@ -113,7 +120,7 @@ export function buildLandscape(scene,colliders){
 
  // Tea rows follow the actual hillside at each bush, not a stack of flat boxes.
  const teaGeometry=new THREE.IcosahedronGeometry(1,0),teaPoints=[];const teaRandom=rng(90210);
- for(let patch=0;patch<36;patch++){const cx=-4700+patch%6*270,cz=660+Math.floor(patch/6)*195;for(let row=0;row<18;row++)for(let col=0;col<48;col++){const x=cx+col*2.6,z=cz+row*5+Math.sin(col*.08+patch)*8;if(!clear(x,z,5))continue;teaPoints.push([x,terrainHeight(x,z)+.65,z,teaRandom()*6.28,1.65,.85,1.65,patch%2?'#49642e':'#5d7736']);}}
+ for(let patch=0;patch<36;patch++){yield;const cx=-4700+patch%6*270,cz=660+Math.floor(patch/6)*195;for(let row=0;row<18;row++)for(let col=0;col<48;col++){const x=cx+col*2.6,z=cz+row*5+Math.sin(col*.08+patch)*8;if(!clear(x,z,5))continue;teaPoints.push([x,terrainHeight(x,z)+.65,z,teaRandom()*6.28,1.65,.85,1.65,patch%2?'#49642e':'#5d7736']);}}
  // Keep one draw per visible plantation cell rather than submitting the entire district.
  const teaCells=new Map(),teaMaterial=new THREE.MeshStandardMaterial({color:'white',roughness:.98})
  for(const pt of teaPoints){
@@ -121,7 +128,7 @@ export function buildLandscape(scene,colliders){
   if(!teaCells.has(key))teaCells.set(key,[])
   teaCells.get(key).push(pt)
  }
- for(const points of teaCells.values())instanced(teaGeometry,teaMaterial,points,scene).castShadow=false
+ for(const points of teaCells.values()){yield;instanced(teaGeometry,teaMaterial,points,scene).castShadow=false}
  stats.teaBushes=teaPoints.length;
 
 

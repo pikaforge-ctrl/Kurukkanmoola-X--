@@ -30,10 +30,16 @@ export class PlanarReflection {
     this.camera = new THREE.PerspectiveCamera(); this.matrix = new THREE.Matrix4(); this.quality = 'medium';
     this.uniforms = {uReflect: {value: this.target.texture}, uReflectMatrix: {value: this.matrix}, uPlaneY: {value: 0}, uReflectOn: {value: 0}};
   }
-  setQuality(quality) { this.quality = quality; }
+  setQuality(quality) {
+    if(quality==='low'){
+      this.uniforms.uReflectOn.value=0;
+      if(this.quality!=='low')this.target.setSize(4,4);
+    }
+    this.quality=quality;
+  }
   /** Mirror about the flat water body (lake, backwater, reservoir, plunge pool) nearest the camera. */
   render(renderer, scene, camera, hide) {
-    if (!camera.isPerspectiveCamera || camera === this.camera) return;
+    if (this.quality==='low' || !camera.isPerspectiveCamera || camera === this.camera) return;
     const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
     let best = 700, y = null;
     for (const l of lakes) { const d = (Math.hypot((eye.x - l.cx) / l.rx, (eye.z - l.cz) / l.rz) - 1) * Math.min(l.rx, l.rz); if (d < best && eye.y > l.level + .3) { best = d; y = l.level; } }
@@ -41,9 +47,9 @@ export class PlanarReflection {
     if(local.distance<Math.min(best,55)&&eye.y>local.level+.12)y=local.level
     const fieldY=this.fieldLevel?.(eye.x,eye.z)
     if(fieldY!=null&&eye.y>fieldY+.08&&local.distance>0){best=0;y=fieldY}
-    if (y === null || (this.quality==='low' && (Math.min(best,local.distance)>48 || eye.y-y>45))) { this.uniforms.uReflectOn.value = 0; return; }
+    if (y === null) { this.uniforms.uReflectOn.value = 0; return; }
     this.uniforms.uPlaneY.value = y;
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), scale = this.quality === 'high' ? .6 : this.quality==='low' ? .32 : .45;
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), scale = this.quality === 'high' ? .6 : .45;
     const w = Math.max(4, Math.round(size.x * scale)), h = Math.max(4, Math.round(size.y * scale));
     if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
     const dir = new THREE.Vector3(0, 0, -1).transformDirection(camera.matrixWorld), up = new THREE.Vector3(0, 1, 0).transformDirection(camera.matrixWorld);
@@ -56,8 +62,11 @@ export class PlanarReflection {
     c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w;
     const old = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate, shown = hide.map(o => o.visible);
     hide.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; this.uniforms.uReflectOn.value = 0;
-    renderer.setRenderTarget(this.target); renderer.state.buffers.depth.setMask(true); renderer.clear(); renderer.render(scene, v);
-    renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = shadows; hide.forEach((o, i) => { o.visible = shown[i]; });
+    try {
+      renderer.setRenderTarget(this.target); renderer.state.buffers.depth.setMask(true); renderer.clear(); renderer.render(scene, v);
+    } finally {
+      renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = shadows; hide.forEach((o, i) => { o.visible = shown[i]; });
+    }
     this.uniforms.uReflectOn.value = 1;
   }
 }

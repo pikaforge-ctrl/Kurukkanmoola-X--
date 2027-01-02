@@ -1,3 +1,4 @@
+import {loadSegments} from './systems/loading.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const soils={}
 function surface(o,id){
@@ -41,18 +42,11 @@ export function eastTick(dt,p){
 }
 // Load in bounded batches so startup works with small per-request limits.
 async function geometry(name,count,size){
- const parts=[]
- for(let i=0;i<count;i+=3){
-  const group=await Promise.all(Array.from({length:Math.min(3,count-i)},async(_,j)=>{
-   const r=await fetch(new URL('../assets/'+name+'.part'+(i+j),import.meta.url))
-   if(!r.ok)throw Error('Unable to load '+name+' segment '+(i+j))
-   return r.arrayBuffer()
-  }))
-  parts.push(...group)
- }
- const data=await new Blob(parts).arrayBuffer()
- if(data.byteLength!==size)throw Error('Incomplete geometry: '+name)
- return data
+ return loadSegments(count,size,async i=>{
+  const r=await fetch(new URL('../assets/'+name+'.part'+i,import.meta.url),{signal:globalThis.AbortSignal?.timeout?.(30000)})
+  if(!r.ok)throw Error('Unable to load '+name+' segment '+i)
+  return r.arrayBuffer()
+ })
 }
 export async function eastRoad(scene){
  hillside=(await new GLTFLoader().parseAsync(await geometry('bank.glb',8,22344148),'')).scene

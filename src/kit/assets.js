@@ -6,10 +6,16 @@ import {buildVegetationAtlas, buildWaterTextures, buildPaintWear} from './tex-na
 import {makeLampMaterial, lampNight} from '../systems/night-lights.js';
 
 /** Builds every procedural atlas once and the shared materials that the batchers/instancers use. */
-export async function loadKitAssets(renderer) {
+export async function loadKitAssets(renderer,progress) {
   await loadFonts();
-  const facade = buildFacadeAtlas(renderer), roof = buildRoofTiles(renderer), signs = buildSignAtlas(renderer), roadSigns = buildRoadSignAtlas(renderer), posters = buildPosterAtlas(renderer),
-    veg = buildVegetationAtlas(renderer), water = buildWaterTextures(renderer), wear = buildPaintWear();
+  const facade = buildFacadeAtlas(renderer), roof = buildRoofTiles(renderer);
+  await progress?.(61);
+  const signs = buildSignAtlas(renderer), roadSigns = buildRoadSignAtlas(renderer);
+  await progress?.(64);
+  const posters = buildPosterAtlas(renderer), veg = buildVegetationAtlas(renderer);
+  await progress?.(67);
+  const water = buildWaterTextures(renderer), wear = buildPaintWear();
+  await progress?.(70);
   await prepare(facade,veg,roof);
   const glow = new THREE.Color(1, .82, .55);
   const materials = {

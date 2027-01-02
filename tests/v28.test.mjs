@@ -118,7 +118,7 @@ test('V28 integrations use the clock, chassis, hull contacts and wetness in live
   assert.match(game,/contactSpeed\(state\.speed/);
   assert.match(read('src/systems/aquatics.js'),/stepBoat\(b\.state[^\n]+hulls\)/);
   assert.match(read('src/world.js'),/staticCull\.shouldUpdate/);
-  assert.match(read('menu.js'),/game\.js\?v=28/);
+  assert.match(read('menu.js'),/game\.js\?v=29/);
 });
 
 test('wetness hook composes with the repository Three.js r180 standard shader',async()=>{

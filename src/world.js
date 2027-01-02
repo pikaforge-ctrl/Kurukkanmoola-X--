@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {materials as M,mat,mesh,box,cylinder,sphere,beam,sign,roof,random,range} from './materials.js';
 import {createVehicle,createPerson,createBoat,vehicleTypes} from './entities.js';
-import {buildLandscape} from './landscape.js';
+import {buildLandscapeAsync} from './landscape.js?v=29';
 import {alignLandmarks,WORLD_WIDTH,WORLD_HEIGHT,WORLD_BOUNDS,PLAYER_SPAWN,landmarks,roads,roadChains,townKeepClear,nearestRoad,isWater,terrainHeight,surfaceHeight,waterLevelAt,inFallsArena,waterInfo,islands,watercourses,lakes,forestZone} from './world-layout.js';
 import {mulberry32} from './kit/util.js';
 import {Batcher} from './kit/batcher.js';
@@ -36,7 +36,7 @@ import {groundQuad, GroundSurfaceIndex} from './systems/ground-surface.js';
 import {createTea} from './systems/tea-estate.js';
 import {createPaddy} from './systems/paddy-fields.js';
 import {createRubberEstate,inEstate} from './systems/rubber-estate.js';
-import {WaterSystem} from './systems/water.js';
+import {WaterSystem} from './systems/water.js?v=29';
 import {Atmosphere} from './systems/atmosphere.js';
 import {LightRegistry,LightField,patchLampChunks} from './systems/night-lights.js';
 import {installBuildingLights} from './systems/building-lights.js';
@@ -284,7 +284,7 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
   const infrastructureClear=groundClearance({...placement,W:{...W,isWater:()=>false},exclude:infrastructure});
   const vegStats=await populateVegetation({...placement,progress,veg,roadside});lap('vegPlace');
   await progress?.(82);
-  const waterSys=new WaterSystem(scene,assets,W);waterSys.paddy=paddy;waterSys.reflection.fieldLevel=(x,z)=>paddy.contains(x,z)?terrainHeight(x,z)+.07:null;waterSys.buildBodies();lap('water');
+  const waterSys=new WaterSystem(scene,assets,W);waterSys.paddy=paddy;waterSys.reflection.fieldLevel=(x,z)=>paddy.contains(x,z)?terrainHeight(x,z)+.07:null;await waterSys.buildBodiesAsync();lap('water');
   await progress?.(83);
   const waterPlant=vegetationClearance({...placement,exclude:(x,z,r)=>inYard(x,z,r)||town.plantingBlocked(x,z,r)||!!parking.area(x,z,r+2)||inEstate(x,z)||paddy.contains(x,z)||tea.contains(x,z)});
   const waterVeg={add:(name,x,y,z,opts)=>{if(waterPlant(name,x,z,opts?.scale??1))veg.add(name,x,y,z,opts);}};
@@ -333,7 +333,7 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
 
   const cover=groundCover(scene,field,collision,(x,z,r)=>!clear(x,z,r));
   const low=lowlands(scene,field,collision,estate,paddy,(x,z,r)=>!infrastructureClear(x,z,r));const ghats=understory(scene,field,collision,(x,z,r)=>!clear(x,z,r));
- const landscape=buildLandscape(scene,colliders);lap('landscape');
+ const landscape=await buildLandscapeAsync(scene,colliders);lap('landscape');
   await progress?.(89);
 
   /* ---- flush the batched kit geometry into meshes with their materials ---- */
@@ -364,13 +364,15 @@ export async function createWorld(scene,{assets,renderer,progress}={}){
   mc.fillStyle='#4ce9ed';
   for(const s of railway.stations)if(s.entrance){const [x,y]=mapPoint(s.entrance.x,s.entrance.z);mc.fillRect(x-2,y-2,4,4);}
   const CULL={atlas:1900,atlasS:520,roof:1900,sign:900,poster:240,billboard:1200,roadSign:450,lamp:700,road:2600,roadPad:1300,shoulder:2000,mark:380};
-  let lastT=0;const staticCull=new StaticCullTracker();
+  let lastT=0;const staticCull=new StaticCullTracker(),vegetationCull=new StaticCullTracker();
   function setNight(v){const k=Math.min(1,v/.35),e=k*k*(3-2*k);am.atlas.emissiveIntensity=e*1.25;am.sign.emissiveIntensity=e*.9;am.billboard.emissiveIntensity=e*.55;}   // lit windows, signs and hoardings glow up as dusk deepens
   function update(t,p,q,metroTime=Date.now()/1000,mobileStreet=false,hour=16.33){
     hospital?.tick(t,p,hour);localDetails?.(p,q);
     // Reduce the far city detail progressively at street level, preserving aerial views.
     const cityWeight=q==='high'?0:Math.max(0,Math.min(1,(550-Math.abs(p.x-2800))/280,(1740-Math.abs(p.z-850))/440,(160-p.y)/40))
-    cover(p);ghats(p);low(p);parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;veg.update(p.x,p.z,q,mobileStreet?.55:1-cityWeight*.29);
+    cover(p);ghats(p);low(p);parking.update(metroTime,p);railway.update(metroTime,p);atmosphere.quality=q;const fdt=Math.min(.1,Math.max(0,t-lastT));lastT=t;fauna.update(fdt,t,p);landscape.update(t,p,q);waterSys.update(t,p,q);veg.time.value=t;
+    // Wind animates every frame. Static plant detail changes with distance only.
+    if(vegetationCull.shouldUpdate(p,t,q+':'+mobileStreet))veg.update(p.x,p.z,q,mobileStreet?.55:1-cityWeight*.29);
     const k=(q==='high'?1.25:q==='low'?.45:.72)*(1-cityWeight*.36),sd=q==='high'?170:q==='low'?0:95;   // shadow-casting distance: the shadow pass re-draws everything inside it
     if(staticCull.shouldUpdate(p,t,q+':'+mobileStreet)){
      for(const m of kitMeshes){const c=m.userData.center,d=Math.hypot(c.x-p.x,c.z-p.z);m.visible=d<(mobileStreet?410:CULL[m.userData.key]*k+260);m.castShadow=m.userData.canCast&&d<sd;}
