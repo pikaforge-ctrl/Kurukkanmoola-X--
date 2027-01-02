@@ -1,3 +1,4 @@
+import {soulLedger} from './souls.mjs'
 import {startVillage} from './src/systems/village-clock.js'
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
@@ -34,10 +35,12 @@ export async function accounts(path){
       if(!/^(home|walker|crosser|waiter|sitter|stander|landmark)[0-9]{1,3}$/.test(id)||!m||typeof m!=='object'||Array.isArray(m))return invalid()
       const next={}
       for(const [field,value] of Object.entries(m)){
-        if(field==='event'&&['near','attack','crash'].includes(value)||
+        if(field==='ties'&&value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length<=4&&Object.entries(value).every(([id,score])=>/^(home|walker|crosser|waiter|sitter|stander|landmark)[0-9]{1,3}$/.test(id)&&Number.isInteger(score)&&score>=0&&score<=100))next[field]=value
+        else if(field==='event'&&['near','attack','crash'].includes(value)||
+           field==='opportunity'&&['','food','rest','company','courage','hope'].includes(value)||
            field==='rumour'&&['the close call','the fight','the crash'].includes(value)||
-           ['visits','updated','eventAt','met','simAt'].includes(field)&&Number.isSafeInteger(value)&&value>=0&&value<=Date.now()+60000||
-           ['hunger','fatigue','lonely','trust'].includes(field)&&Number.isInteger(value)&&value>=0&&value<=100)next[field]=value
+           ['visits','updated','eventAt','met','simAt','prayerDay','answerId','socialAt','topicAt','answerAt'].includes(field)&&Number.isSafeInteger(value)&&value>=0&&value<=Date.now()+60000||
+           ['hunger','fatigue','lonely','trust','happiness','sadness','anger','fear','hope','bond'].includes(field)&&Number.isInteger(value)&&value>=0&&value<=100)next[field]=value
         else return invalid()
       }
       records[id]=next
@@ -51,6 +54,7 @@ export async function accounts(path){
     return json(res,200,{revision:result.revision,saved:true})
   }
   const town=await startVillage(sql)
+  const souls=await soulLedger(sql)
   const attempts=new Map()
   let busy=0
   return async function handle(req,res,route,q,bank,json){
@@ -67,8 +71,13 @@ export async function accounts(path){
       return json(res,200,{ok:true})
     }
     const user=token && await sql('SELECT name,account FROM kx_sessions JOIN kx_users USING(name) WHERE id=? AND expires>?',hash(token),now)
-    if(route==='session')return json(res,200,{name:user?.name||null,town:town.current()})
+    if(route==='session')return json(res,200,{name:user?.name||null,town:town.current(),soulAdmin:souls.admin(user)})
     const guest=typeof q.secret==='string' && /^[a-f0-9]{64}$/.test(q.secret) && hash(q.secret)
+    if(route==='souls'){
+      if(user?q.username!==user.name:q.username||!guest||await sql('SELECT 1 FROM kx_users WHERE account=?',guest))return reply(401,'Reload to switch accounts.')
+      const [code,data]=await souls.handle(user?.account||guest,user,q,town.current().day)
+      return json(res,code,data)
+    }
     if(route==='economy'){
       // Never take an account ID from the JSON payload. Bind each tab to its original identity.
       if(user){
@@ -108,3 +117,4 @@ export async function accounts(path){
     }finally{busy--}
   }
 }
+

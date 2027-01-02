@@ -1,3 +1,4 @@
+import {soulIdentity,developEmotion,wishFor,prayerTarget,applyAnswer,completeOpportunity,converse,meetSoul} from './living-souls.js'
 import {arrive} from '../lines.js'
 import {boardNPC} from '../seats.js'
 import {decide,remember} from './resident-brain.js'
@@ -6,12 +7,21 @@ const pos=p=>p.mesh.position
 const pick=(a,i)=>a?.[i%a.length]
 const names=['Biju Saji Shibu Manoj Nandu Rafi Anil Jomon Vishnu Faisal Aju Rajan','Anu Rani Deepa Fathima Mini Asha Rema Latha Meera Jisha Nisha Arya']
 const houses='Meleparambil Kallara Puthenveettil Thottathil Cheriyil Kurup Palliyil Kunnath Chakkalakkal Vadakkethil Panackal Kizhakkethil'.split(' ')
-export function community({people,busStops,trafficVehicles,collision,surfaceHeight,town}){
+export function community({people,busStops,trafficVehicles,collision,surfaceHeight,town,field}){
  let now=0,ctx={},player,key,records={},nextScan=0,nextLine=0
  let nextThink=0,nextSave=0
  const save=()=>{if(ctx.village)return ctx.village.save();try{localStorage.setItem(key,JSON.stringify(records))}catch{}}
  const line=(p,s)=>{if(now>=nextLine&&distance(pos(p),player)<22){ctx.toast?.(p.profile.name+' · '+s);nextLine=now+4}}
  const shelters=busStops.map(s=>({...s,x:s.x+2*Math.sin(s.rot),z:s.z+2*Math.cos(s.rot)}))
+ // Use clear entrance approaches, never the building collider itself.
+ const worship={temple:[],church:[],mosque:[]}
+ for(const r of town.placed??[]){
+  if(!worship[r.type]||!r.door)continue
+  for(const offset of [2,3,4,5,6,8,10]){
+   const x=r.door.x+Math.sin(r.rot)*offset,z=r.door.z+Math.cos(r.rot)*offset
+   if(!collision.circleHits(x,z,.55)){worship[r.type].push({x,z,place:r.type});break}
+  }
+ }
  const homes=(town.placed??[]).filter(r=>['villa','traditionalHouse','hut'].includes(r.type))
  const workplaces=(town.placed??[]).filter(r=>['shopHouse','workshop','hotel','supermarket'].includes(r.type))
  for(const [i,p] of people.entries()){
@@ -23,12 +33,19 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
   if(seeking)p.words='I am looking for a job. Are any shops hiring?'
   p.profile={housing:residence?.type,employment:seeking?'unemployed':/student/i.test(job)?'student':'employed',index:i,id:p.archetype+i,name,label:name+' · '+job,job,family,temper:pick(['bold','shy','helpful','curious','friendly'],i),
    home:residence?.door||pick(town.gardenSpots,family)||pos(p).clone(),work:seeking?null:pick(workplaces,i)?.door||pick(town.standSpots,i),tea:pick(town.teaShops,i)}
+  Object.assign(p.profile,soulIdentity(p.profile.id))
   p.origin=pos(p).clone();p.mood='calm'
  }
+ const byId=new Map(people.map(p=>[p.profile.id,p]))
  const memory=p=>records[p.profile.id]??={}
- function talk(p){
+ function talk(p,topic){
   if(!p.profile)return p.words
-  const m=memory(p),i=m.visits=(m.visits||0)+1
+  const m=memory(p)
+  if(topic){
+   if(Date.now()-(m.topicAt||0)<3000)return 'ഒരു നിമിഷം. — Give me a moment.'
+   const answer=converse(m,topic);m.updated=m.topicAt=Date.now();if(topic==='encourage')completeOpportunity(m,'chat');save();p.visual?.speak?.(3);return answer
+  }
+  const i=m.visits=Math.min(1000000,(m.visits||0)+1)
   m.updated=m.met=Date.now()
   m.trust=Math.min(100,(m.trust??55)+2);m.lonely=0
   save()
@@ -135,12 +152,18 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
     if(daily&&world.tick!==p.worldTick){
      p.worldTick=world.tick;p.daily=daily
      // Immediate local reactions take priority over the background simulation.
-     if(!p.task&&!p.reaction){
+     if(!p.task&&!p.reaction&&at-(m.answerAt||0)>600000){
       for(const k of ['hunger','fatigue','lonely'])m[k]=daily[k]
       m.simAt=at
      }
     }
+    const friendships=Object.entries(m.ties||{}).sort((a,b)=>b[1]-a[1])
+    if(friendships[0]?.[1]>=60)p.friend=byId.get(friendships[0][0])||p.friend
+    const rival=friendships.at(-1)
+    if(rival?.[1]<=30)p.rival=byId.get(rival[0])||p.rival
     decide(p,m,h,at,people,town.teaShops)
+    if(applyAnswer(m,ctx.village?.outcomes?.get(p.profile.id)))save()
+    if(!p.task&&!p.reaction)p.mood=developEmotion(m,p)
     if(daily&&!p.task&&!p.reaction&&h>=6&&h<21){
      if(daily.goal==='eat'&&p.profile.tea){p.goal='eat';p.destination=p.profile.tea}
      if(daily.goal==='rest')p.goal='rest'
@@ -149,6 +172,25 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
       if(other?.mesh.visible&&other.active!==false){p.goal='visit';p.destination=pos(other)}
      }
     }
+   }
+   const opportunity=memory(p).opportunity
+   if(!p.task&&!p.reaction&&h>=6&&h<21&&opportunity){
+    if(opportunity==='food'&&p.profile.tea){p.goal='eat';p.destination=p.profile.tea}
+    else if(opportunity==='rest'){p.goal='rest';p.destination=p.profile.home}
+    else if(['company','courage','hope'].includes(opportunity)){
+     const other=[p.friend,p.familyMember].find(q=>q&&q!==p&&q.mesh.visible&&q.active!==false&&distance(pos(p),pos(q))<50)
+     if(other){p.goal='visit';p.destination=pos(other)}
+    }
+   }
+   const day=ctx.village?.town?.day
+   const mSoul=memory(p)
+   const canPray=day&&['walker','home','stander','landmark'].includes(p.archetype)&&!p.stop&&!p.aboard&&!p.asleep&&p.state!=='sit'&&!p.reaction
+   const shrine=canPray?prayerTarget(p,worship,h,day,mSoul):null
+   if(shrine&&!p.task&&p.active!==false&&p.mesh.visible){
+    const range=distance(pos(p),shrine)
+    // Walkers follow the road graph until they are close enough for the final approach.
+    if(p.archetype==='walker'){p.destination=shrine;p.goal='pray';p.activity='പ്രാർത്ഥിക്കാൻ പോകുന്നു. I am going to pray.'}
+    if(range<26&&distance(pos(p),player)<75&&(p.chat||0)<=now){act(p,'worship',shrine,Math.max(20,range/1.2+14),'calm');p.prayerDay=day;p.nextChoice=now+35}
    }
    if(p.active===false||p.reaction)continue
    const d=distance(pos(p),player)
@@ -195,7 +237,9 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
    if(now<(p.socialUntil||0)||now<(q.socialUntil||0))continue
    const rival=q===p.rival&&p.profile.family!==q.profile.family
    for(const [a,b] of [[p,q],[q,p]]){
-    a.socialUntil=now+25;memory(a).lonely=Math.max(0,(memory(a).lonely??50)-25)
+    a.socialUntil=now+25;const m=memory(a);m.lonely=Math.max(0,(m.lonely??50)-25)
+    m.bond=meetSoul(m,b.profile.id,rival);m.socialAt=m.updated=Date.now()
+    m.happiness=Math.max(0,Math.min(100,(m.happiness??50)+(rival?-5:5)))
     a.visual?.speak?.(1.92,null,a===p?0:2)
     act(a,'chat',pos(b),4,rival?'anger':'happy')
    }
@@ -216,6 +260,7 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
   for(const angle of [0,.75,-.75,1.35,-1.35]){
    const x=m.x+step*(dx*Math.cos(angle)-dz*Math.sin(angle))/d,z=m.z+step*(dz*Math.cos(angle)+dx*Math.sin(angle))/d
    if(collision.circleHits(x,z,.29))continue
+   if(p.task?.type==='worship'&&field?.clearance(x,z)<0&&trafficVehicles.some(v=>v.ai?.active&&v.ai.speed>.8&&distance(pos(v),{x,z})<20))continue
    const y=surfaceHeight(x,z)
    if(Math.abs(y-m.y)>.65)continue
    m.set(x,y,z);p.phase+=dt*speed*.48;p.animate(speed,p.phase);return true
@@ -258,11 +303,25 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
    if(!t)continue
    p.busy=true
    if(t.type==='visit'&&distance(pos(p),t.target)<2.3){p.visual?.speak?.(4);t.type='chat';t.end=now+5;memory(p).lonely=0}
-   const speed=({visit:1.45,meal:1.5,avoid:2,dodge:5,flee:3.8,shelter:3,board:1.4,gather:1.5,return:1.5})[t.type]||0
-   if(!move(p,t.target,speed,dt,t.type==='gather'?4:t.type==='meal'?1.6:.1)){
+   if(t.type==='worship'&&distance(pos(p),t.target)<1.6){
+    t.arrived??=now;t.end=Math.max(t.end,t.arrived+10)
+    if(now-t.arrived>=5){
+     const m=memory(p)
+     if(m.prayerDay!==p.prayerDay&&ctx.village?.soulPray?.({npc:p.profile.id,name:p.profile.name,place:t.target.place,wish:wishFor(m),day:p.prayerDay})){
+      m.prayerDay=p.prayerDay;m.hope=Math.min(100,(m.hope??55)+8);m.updated=Date.now();save()
+     }
+    }
+   }
+   if(t.type==='meal'&&distance(pos(p),t.target)<2.5||t.type==='chat'||t.type==='rest'){
+    t.started??=now
+    if(now-t.started>=2&&completeOpportunity(memory(p),t.type))save()
+   }
+   const speed=({worship:1.4,visit:1.45,meal:1.5,avoid:2,dodge:5,flee:3.8,shelter:3,board:1.4,gather:1.5,return:1.5})[t.type]||0
+   if(!move(p,t.target,speed,dt,t.type==='gather'?4:t.type==='meal'||t.type==='worship'?1.25:.1)){
     if(p.state!=='sit')p.animate(0,p.phase)
     else p.elbows[0].rotation.x=.24
     if(t.type==='meal'&&distance(pos(p),t.target)<2.5){p.arms[0].rotation.x=.45;p.elbows[0].rotation.x=2+.32*Math.sin(now*3)}
+    else if(t.type==='worship'&&t.arrived!=null){p.arms[0].rotation.x=p.arms[1].rotation.x=.45;p.elbows[0].rotation.x=p.elbows[1].rotation.x=1.4}
     else if(t.type==='call'){p.arms[0].rotation.x=.32;p.elbows[0].rotation.x=2.7}
     else if(t.type==='chat'||t.type==='dodge'){p.arms[0].rotation.x=.55+.19*Math.sin(now*4+p.phase);p.elbows[0].rotation.x=1.1}
    }
@@ -270,3 +329,4 @@ export function community({people,busStops,trafficVehicles,collision,surfaceHeig
  }
  return {update,incident,talk,safe,reset}
 }
+

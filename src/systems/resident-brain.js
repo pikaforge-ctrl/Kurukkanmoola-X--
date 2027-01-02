@@ -1,7 +1,7 @@
 const clamp=v=>Math.max(0,Math.min(100,Math.round(v)))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function remember(m,event,at=Date.now()){
- m.event=event;m.eventAt=m.updated=at
+ m.fear=clamp((m.fear??0)+(event==='attack'?65:40));m.anger=clamp((m.anger??0)+(event==='attack'?60:15));m.event=event;m.eventAt=m.updated=at
  m.trust=clamp((m.trust??55)-(event==='attack'?45:event==='near'?30:15))
 }
 export function decide(p,m,h,at,people,teaShops){
@@ -72,3 +72,4 @@ export function pavementRoute(edges,hub){
   return answer
  }
 }
+

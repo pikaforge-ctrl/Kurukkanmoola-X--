@@ -1,9 +1,9 @@
 import {villageSync} from './systems/village-sync.js'
 const el=id=>document.getElementById(id)
 async function api(route,data={}){
-  const r=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  const r=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),...(route==='souls'?{signal:AbortSignal.timeout(10000)}:{})})
   const result=await r.json()
-  if(!r.ok)throw Error(result.error||'Please retry.')
+  if(!r.ok)throw Object.assign(Error(result.error||'Please retry.'),{status:r.status})
   return result
 }
 export const identity=await api('session')
@@ -36,7 +36,7 @@ export function setupAccount(secret,sync){
     location.reload()
   }
   el('signout').onclick=async()=>{
-    try{await village.flush();await api('logout');reload()}catch{el('who').textContent='Sign out failed. Please retry.'}
+    try{await village.flush();await flushPrayers();await api('logout');reload()}catch{el('who').textContent='Sign out failed. Please retry.'}
   }
   form.onsubmit=async e=>{
     e.preventDefault()
@@ -46,14 +46,15 @@ export function setupAccount(secret,sync){
     try{
       if(register){
         if(password!==input.repeat.value)throw Error('Passwords do not match.')
-        await village.flush()
+        await village.flush();await flushPrayers()
         if((await sync()).error)throw Error('Could not load guest save. Retry or sign in.')
       }
       const result=await api(register?'register':'login',{name,password,secret:register?secret:undefined})
       if((await api('session')).name!==result.name)throw Error('Enable cookies and sign in again.')
       if(register && localStorage.getItem('kx-account-secret')===secret){
         localStorage.setItem('kx:'+result.name+':kx-village-v1',JSON.stringify(village.records))
-        for(const key of ['kx-village-v1','kx-account-secret','kurukkanmoola-x-mission-jobs-v1','perunna-v2-progress','kurukkanmoola-x-money'])localStorage.removeItem(key)
+        localStorage.setItem('kx:'+result.name+':kx-prayer-queue-v1',JSON.stringify(prayerQueue))
+        for(const key of ['kx-village-v1','kx-prayer-queue-v1','kx-account-secret','kurukkanmoola-x-mission-jobs-v1','perunna-v2-progress','kurukkanmoola-x-money'])localStorage.removeItem(key)
       }
       reload()
     }catch(err){el('accountError').textContent=err.message}
@@ -67,6 +68,31 @@ if(secret)localStorage.setItem(accountKey,secret)
 
 export const village=villageSync(identity,secret)
 village.town=identity.town
+// Account-scoped, offline-tolerant prayer queue. Only the server may resolve wishes.
+const prayerKey=identity.prefix+'kx-prayer-queue-v1'
+let prayerQueue=[]
+try{const raw=JSON.parse(localStorage.getItem(prayerKey)||'[]');if(Array.isArray(raw))prayerQueue=raw.slice(0,256)}catch{}
+let prayerBusy=false
+function cachePrayers(){try{localStorage.setItem(prayerKey,JSON.stringify(prayerQueue))}catch{}}
+export async function flushPrayers(){
+ if(prayerBusy)return
+ prayerBusy=true
+ try{
+  for(let i=0;i<8&&prayerQueue.length;i++){
+   try{await api('souls',{action:'pray',username:identity.name,secret,...prayerQueue[0]})}catch(e){if(e.status!==400)throw e}
+   prayerQueue.shift();cachePrayers()
+  }
+  const result=await api('souls',{action:'outcomes',username:identity.name,secret})
+  village.outcomes=new Map(result.outcomes.map(a=>[a.npc,a]))
+ }catch{}finally{prayerBusy=false}
+}
+village.soulPray=prayer=>{
+ if(prayerQueue.length>=256)return false
+ prayerQueue.push(prayer);cachePrayers();void flushPrayers();return true
+}
+void flushPrayers()
+setInterval(()=>{if(!document.hidden)void flushPrayers()},30000)
+
 setInterval(async()=>{
  if(document.hidden)return
  try{
@@ -84,3 +110,4 @@ setupAccount(secret,async()=>{
  return api('economy',{action:'sync',secret,initial:Number(localStorage.getItem('kurukkanmoola-x-money'))||0,
   progress:{completed:saved.completed||[],missions:saved.progress||{},active:saved.active||null,visited}})
 })
+
