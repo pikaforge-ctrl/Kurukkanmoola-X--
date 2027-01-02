@@ -1029,11 +1029,15 @@ function enterExit(){
  if(depot?.active())return;
  if(aquatics.boat){const out=aquatics.disembark();if(!out){toast('Move the boat to a clear landing');return;}verticalSpeed=0;stride.set(0,0);player.position.set(out.x,out.y,out.z);player.rotation.x=0;poseRider(characters[character].mesh,false);toast(out.land?'Stepped ashore':'Jumped into the water · Space up · X dive');return;}
  if(!shop.active&&!walkin.active&&!passenger&&!metro.state.active&&!driving&&!drivingPlane&&!interiors.active&&journey.state.aboard===null&&!journey.state.lift){const b=aquatics.boardable(player.position);if(b){aquatics.board(b);stride.set(0,0);camDistance=14;orbit=b.state.yaw;toast('Boat · W/S throttle · A/D steer · E to leave');return;}}
+ if(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active&&walkin.teaCounter()){
+   if(time<5||time>=22)toast("Chaya kada closed · Open 5 AM to 10 PM");else openTeaMenu();
+   return;
+ }
  if(!driving&&!drivingPlane&&!metro.state.active&&!interiors.active&&!shop.active&&walkin.enter()){verticalSpeed=0;return}
  if(!driving&&!drivingPlane&&!metro.state.active&&(!interiors.active||shop.active)&&shop.use())return;
  if(!driving&&!drivingPlane&&!interiors.active&&metroInteract())return;
  if(interiors.active){const q=player.position;if(interiors.nearCounter(q)){openTeaMenu();return;}if(interiors.nearDoor(q)){exitTeaShop();return;}toast('Walk to the counter to order tea, or to the door to leave.');return;}
- {const ts=teaShopNearby();if(ts){if(time<5||time>=22){toast("Chaya kada closed · Open 5 AM to 10 PM");return;}enterTeaShop(ts);return;}}
+
  if(drivingPlane){
    if(!canExitPlane()){toast('Land the plane and slow down before exiting.');return;}
    const a=startupPlane.rotation.y,ox=3.2,x=startupPlane.position.x+Math.cos(a)*ox,z=startupPlane.position.z-Math.sin(a)*ox;
@@ -1697,7 +1701,7 @@ function updateUI(dt){uiTimer+=dt;if(uiTimer<.1)return;uiTimer=0;
  const nearPlane=driving||drivingPlane?null:nearestPlane(),near=driving||drivingPlane?null:nearestVehicle(),npc=!driving&&!drivingPlane&&world.npcs.find(n=>n.mesh.visible&&n.active!==false&&n.mesh.position.distanceTo(player.position)<3.5),jobSite=!driving&&!drivingPlane?nearestJobSite():null;
  const jobText=job&&job.kind==='counter'&&customerWaiting&&jobSite===job.site?'<kbd>F</kbd> Serve customer (+₹'+job.pay+')':jobSite?(job&&job.site===jobSite?'<kbd>F</kbd> Clock out ('+job.role+')':'<kbd>F</kbd> Work here — '+jobSite.role):'';
  const boardMission=activeMission(),availableMission=nextMission(),boardPrompt=missionBoardNearby()?(boardMission?'<kbd>F</kbd> Clock out of '+boardMission.title:availableMission?'<kbd>F</kbd> Accept '+availableMission.title+' · ₹'+availableMission.reward:'All mission contracts complete'):'';
- const teaPrompt=interiors.active?(interiors.nearCounter(player.position)?'<kbd>E</kbd> Buy Tea — ₹10 · see the menu':interiors.nearDoor(player.position)?'<kbd>E</kbd> Exit the shop':''):(teaShopNearby()?(time<5||time>=22?'Closed · Opens at 5 AM':'<kbd>E</kbd> Enter chaya kada'):'');
+ const teaPrompt=interiors.active?(interiors.nearCounter(player.position)?'<kbd>E</kbd> Buy Tea — ₹10 · see the menu':interiors.nearDoor(player.position)?'<kbd>E</kbd> Exit the shop':''):(walkin.teaCounter()?(time<5||time>=22?'Closed · Opens at 5 AM':'<kbd>E</kbd> Tea and snacks'):teaShopNearby()?'Walk in · Order at the counter':'');
  const rc=!driving&&!drivingPlane&&!interiors.active?journey.context(player.position):null;
  const railPrompt=rc?({lift:'<kbd>E</kbd> Call lift',ticket:'<kbd>E</kbd> Buy metro ticket',board:'<kbd>E</kbd> Board metro',alight:'<kbd>E</kbd> Exit metro',sit:'<kbd>E</kbd> Sit down',stand:'<kbd>E</kbd> Stand up · To '+(world.railway.stations[journey.state.ticket?.to]?.name||''),aboard:'To '+(world.railway.stations[journey.state.ticket?.to]?.name||'')+' · Walk to a bench to sit',needTicket:'Check ticket and platform'})[rc.type]||'':'';
  const lot=driving&&world.parking.area(p.x,p.z);

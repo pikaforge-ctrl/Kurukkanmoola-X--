@@ -37,6 +37,7 @@ export function createBuildings(K) {
     SHOP_AT.set(x + ',' + z, units[units.length >> 1].kind);
     const unitAt = i => units.find(u => i >= u.i && i < u.i + u.n), style = R.pick(['A', 'B', 'C']);
     K.facade(w, fp, 'front', {floors, tile: (f, i, n) => {
+      if (f === 0 && !K.town && ['tea','restaurant'].includes(unitAt(i).kind)) { R(); return null; }
       if (f === 0) return !K.town ? SHOPS[unitAt(i).kind].tile : unitAt(i).kind === 'closed' ? SHOPS.closed.tile : null;
       if (f === 1 && floors >= 2 && style === 'C' && i === Math.floor(n / 2)) return K.win('winD');
       return K.win(style === 'A' ? (i % 2 ? 'winB' : 'winA') : style === 'B' ? 'winB' : (i % 2 ? 'winC' : 'winA'));
@@ -171,12 +172,12 @@ export function createBuildings(K) {
     const bays = o.bays ?? R.int(5, 7), floors = o.floors ?? R.int(4, 5), W = bays * BAY, D = o.depth ?? 13, fp = {hw: W / 2, hd: D / 2};
     const w = K.newWriter(x, y, z, rot), wall = rgb(o.wall ?? R.pick(['#f1e6cf', '#ece9e2', '#e9d8b0'])), top = floors * FH;
     K.skirt(w, fp, .9);
-    K.facade(w, fp, 'front', {floors, tile: (f, i, n) => (f === 0 ? (i === Math.floor(n / 2) ? 'arcade' : 'glassFood') : (f === floors - 1 || (i % 2) ? K.win('winE') : 'glassDark')), col: f => (f === 0 ? [1, 1, 1] : wall)});
+    K.facade(w, fp, 'front', {floors, tile: (f, i, n) => (f === 0 ? (R(), null) : (f === floors - 1 || (i % 2) ? K.win('winE') : 'glassDark')), col: f => (f === 0 ? [1, 1, 1] : wall)});
     for (const s of ['right', 'left']) K.facade(w, fp, s, {floors, tile: (f, i) => (f === 0 ? 'wallDirt' : K.win('winA')), col: () => wall, bayW: 3.6});
     K.facade(w, fp, 'back', {floors, tile: (f) => (f === 0 ? 'wallDirt' : K.win('winB')), col: () => wall});
     for (let f = 1; f <= floors; f++) K.band(w, fp, f * FH - .14, .28, .1, 'cornice', lighten(wall, .5));
     K.flatRoof(w, fp, top, {col: wall}); K.tank(w, -W / 4, top + .18, -D / 4); K.tank(w, W / 4, top + .18, -D / 4);
-    K.awning(w, -W / 2 + .3, W / 2 - .3, 2.6, fp.hd, 1.5, R.pick(AWN), .5);
+    R.pick(AWN); // preserve seeded town placement after replacing the canopy
     K.sign(w, o.sign ?? R.pick(['hotel', 'restaurant', 'grill']), 0, 3.35, fp.hd + .08, Math.min(W - 1, 9), 1.8);
     const sid = R.pick(['hotel', 'restaurant']); w.box(-3, top + 1.5, fp.hd - 1, .15, 2.6, .15, K.r('metal'), [.4, .4, .42], 'px nx pz nz'); w.box(3, top + 1.5, fp.hd - 1, .15, 2.6, .15, K.r('metal'), [.4, .4, .42], 'px nx pz nz');
     K.sign(w, sid, 0, top + 2.6, fp.hd - .9, 6.6, 1.65);
@@ -204,17 +205,13 @@ export function createBuildings(K) {
   /* ---------------------------------------------------------------- tea shop (enterable) */
   B.teaShop = (x, y, z, rot, o = {}) => {
     const W = 6.4, D = 5.6, fh = 3.1, fp = {hw: W / 2, hd: D / 2}, w = K.newWriter(x, y, z, rot), wall = rgb(o.wall ?? R.pick(['#e9d9a8', '#cfe3d4', '#efd9c4', '#d6e0ee'])), tint = K.roofTint();
-    K.skirt(w, fp, .8); K.boxT(w, 0, .12, 0, W + .2, .24, D + .2, 'stone', [.7, .7, .68], 'px nx pz nz py'); const py = .24;
-    K.facade(w, fp, 'front', {y0: py, floors: 1, fh, tile: () => 'shopTea', col: () => lighten(wall, .55)});
-    for (const s of ['right', 'left']) K.facade(w, fp, s, {y0: py, floors: 1, fh, tile: (f, i) => (i === 0 ? K.win('winA') : 'wallDirt'), col: () => wall, bayW: 2.9});
-    K.facade(w, fp, 'back', {y0: py, floors: 1, fh, tile: (f, i) => (i === 1 ? 'blankAC' : 'wallDirt'), col: () => wall});
-    K.gable(w, fp.hw, fp.hd, py + fh, 1.7, .6, tint, {gableTile: 'wall', gableCol: wall, ovEnd: .55});
-    const zv = fp.hd + 1.7; K.shed(w, -W / 2 - .3, W / 2 + .3, fp.hd - .05, zv + .35, py + fh + .15, py + fh - .55, tint);
-    for (const sx of [-1, 1]) K.column(w, sx * (W / 2 - .3), py, zv - .1, fh - .62, .22);
-    w.box(0, py + .25, fp.hd + .7, 2.6, .08, .55, K.r('woodLight'), [1, 1, 1], 'py px nx pz'); for (const sx of [-1, 1]) w.box(sx * 1.1, py + .12, fp.hd + .7, .08, .24, .5, K.r('woodDark'), [1, 1, 1], 'px nx pz');
-    K.sign(w, o.sign ?? R.pick(['tea1', 'tea2', 'tea3']), 0, py + fh - .2, zv + .4, 3.8, .95);
-    w.cyl(-W / 2 + .9, py + fh, -D / 2 + .7, .22, .18, 2.2, 8, K.r('brick'), [1, 1, 1]);
-    return {hw: fp.hw + .6, hd: zv + .5, h: py + fh + 2.4, door: {x: 0, z: zv + .6}, kind: 'teashop'};
+    K.skirt(w,fp,o.skirt??.8);
+    // Keep the same random draws as the two former front bays.
+    R(); R();
+    for (const side of ['right','left']) K.facade(w,fp,side,{floors:1,fh,tile:(f,i)=>i===0?K.win('winA'):'wallDirt',col:()=>wall,bayW:2.9});
+    K.facade(w,fp,'back',{floors:1,fh,tile:(f,i)=>i===1?'blankAC':'wallDirt',col:()=>wall});
+    K.sign(w,o.sign??R.pick(['tea1','tea2','tea3']),0,2.93,4.58,4.18,.66);
+    return {hw:3.8,hd:5,h:4.84,door:{x:0,z:5.1},kind:'teashop'};
   };
 
   /* ---------------------------------------------------------------- petrol station */

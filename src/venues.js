@@ -84,7 +84,7 @@ export function venues({travel,saveId,world,scene,box,sign,person,p,hour,bank,go
  const nearest=()=>{
   let best=3.9,out
   for(const v of around(p)){
-   if(Math.abs(p.x-v.x)>best)continue
+   if(['restaurant','tea'].includes(v.kind)||Math.abs(p.x-v.x)>best)continue
    const d=Math.hypot(p.x-v.x,p.z-v.z)
    if(d<best){best=d;out=v}
   }

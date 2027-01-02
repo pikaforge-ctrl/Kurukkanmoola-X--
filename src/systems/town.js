@@ -97,7 +97,7 @@ export function buildTown(ctx) {
     const hs = [[0, 0], [-plan.hw, -plan.hd], [plan.hw, -plan.hd], [-plan.hw, plan.hd], [plan.hw, plan.hd]].map(([a, b]) => th(...here(ox, oz, rot, a, b)));
     const avg = hs.reduce((s, v) => s + v, 0) / hs.length, mn = Math.min(...hs), opts = {...plan.opts, ...o.opts, skirt: Math.min(3.5, avg - mn + .6)};
     let y=avg+.08;
-    if(type==='shopHouse'||type==='teaShop'){
+    if(type==='shopHouse'||type==='teaShop'||type==='hotel'){
       // Keep a level floor above every terrain triangle, not just the sampled corners.
       const p=rect(ox,oz,rot,plan.hw,-plan.hd,plan.hd).map(([x,,z])=>[x,-1e6,z]);
       const h=[[0,1,2],[0,2,3]].flatMap(ids=>fitGroundTriangle(ids.map(i=>p[i]),[[0,0],[0,0],[0,0]],0,th)).flat().map(v=>v[1]);

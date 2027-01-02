@@ -29,7 +29,7 @@ export function shopDisplays(models,scene){
    near.forEach((m,j)=>b.mesh.setMatrixAt(j,m));b.mesh.instanceMatrix.needsUpdate=true
   }
  }
- return {update,fit({u,r,kind,x0,x1,hd,flat,box,cans,stock,lit}){
+ return {update,fit({u,r,kind,x0,x1,hd,flat,box,cans,stock,lit,dining}){
  const i=names.indexOf(kind),accent=colors[i],metal='#a5afb2',wood='#563622',ivory='#ede4ce',gold='#dba342'
  const mid=(x0+x1)/2,w=x1-x0,rear=-hd+.55
  const item=(x,y,z,a,b,c,t)=>box(x,y,z,a,b,c,t,false,stock)
@@ -39,7 +39,11 @@ export function shopDisplays(models,scene){
   add(u,r,'Rack'+id,x,y,z,a/2,b/2,b<1?.47:.88,angle)
  }
  const top=(id,x,y,z,a,b)=>add(u,r,'Tray'+id,x,y,z,a,Math.min(1,a*1.4),b,0)
- const food=i===5||i===11, cold=i===3||i===4
+ if(dining){
+   top(i,dining.cx,1.134,dining.cz,1.39,.69)
+   return
+ }
+ const cold=i===3||i===4
  const trim=i===12?gold:cold||i===8||i===7?metal:wood
  const count=Math.max(1,Math.round((w-.4)/2.15)),span=(w-.4)/count
  box(mid,1.4,rear-.19,w-.32,2.58,.37,accent,true)
@@ -60,9 +64,9 @@ export function shopDisplays(models,scene){
    const id=i===6&&s===1?15:i===12&&s===1?13:i===5?11:i===1&&j%2?0:i===0&&j%2?1:i
    const rail=x-s*.18
    box(rail,1.42,z-run/n*.5,.14,1.94,.063,trim)
-   if(food || cold || (i===2&&s===1)){
-    box(rail,1.42,z,.09,1.88,run/n-.058,food?'#b78c59':'#aec7c8')
-    if(j===0)panel(food?11:id,x-s*.234,1.65,z,1.12,.86,-s*Math.PI/2)
+   if(cold || (i===2&&s===1)){
+    box(rail,1.42,z,.09,1.88,run/n-.058,'#aec7c8')
+    if(j===0)panel(id,x-s*.234,1.65,z,1.12,.86,-s*Math.PI/2)
     if(cold)for(let k=0;k<4;k++)box(x-s*.24,.72+k*.43,z,.04,.012,run/n,metal)
     continue
    }
@@ -72,13 +76,13 @@ export function shopDisplays(models,scene){
   }
  }
  box(mid,2.8,.2,Math.min(2.3,w*.6),.055,.16,i===12?'#ffe48b':'#fffdf7',false,lit)
- const a=Math.min(w-1.94,food?1.38:2.45),x=x0+.45+a/2,z=food?-hd+1.57:hd-2.25
+ const a=Math.min(w-1.94,2.45),x=x0+.45+a/2,z=hd-2.25
  const cos=Math.cos(r.rot),sin=Math.sin(r.rot);u.counter={cos,sin,y:r.y,hw:a/2,x:r.x+x*cos+z*sin,z:r.z-x*sin+z*cos}
  box(x,.584,z,a,.96,.72,accent,true)
  box(x,1.09,z,a+.06,.075,.81,trim)
  box(x,.22,z+.37,a,.065,.04,trim)
  if([2,10,11,12,0,1,8].includes(i))panel(i===12?13:i,x,.65,z+.37,a-.09,.74)
- if(w>4.7 && !food && i!==1){
+ if(w>4.7 && i!==1){
    const q=x1-.99
    box(q,.49,.14,.88,.78,2.32,accent,true)
    for(let k=0;k<3;k++){
@@ -87,25 +91,7 @@ export function shopDisplays(models,scene){
     box(q,.926,v-.36,.88,.088,.035,trim)
    }
  }
- if(food){
-  const tx=x0+.94,tz=1.12
-  box(tx,.87,tz,.88,.09,1.65,wood,true)
-  for(const side of [-1,1]){
-   box(tx,.49,tz+side*.61,.63,.74,.085,wood)
-   box(tx,.32,tz+side*1.09,.78,.44,.32,accent,true)
-   if(i===5)top(14,tx,.922,tz+side*.4,.62,.57)
-   else top(11,tx,.922,tz+side*.4,.52,.48)
-  }
-  top(i,x,1.132,z,a,.69)
-  if(w>5){
-   const q=x1-1.06
-   box(q,.84,.3,1.05,.12,2.12,wood,true);box(q,.44,.3,.32,.68,1.45,wood)
-   for(const side of [-1,1]){
-    box(q,.45,.3+side*1.32,.86,.72,.4,accent,true)
-    top(14,q,.91,.3+side*.54,.69,.58)
-   }
-  }
- }else if(cold||i===10||i===12){
+ if(cold||i===10||i===12){
   const id=i===12?13:i
   for(let j=0,n=Math.ceil(a/1.25);j<n;j++)top(id,x-a/2+a*(j+.5)/n,1.132,z,a/n-.04,.69)
   for(const s of [-1,1])box(x+s*(a/2-.04),1.24,z,.06,.24,.77,trim)
