@@ -173,7 +173,7 @@ export async function populateVegetation(ctx) {
   /* ---- H. roundabout island, median planting, temple compounds ---- */
   for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; small('bush', Math.cos(a) * 28.5, Math.sin(a) * 28.5, {variant: 1 + i % 3, scale: 1.1}); }
   for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + .1; small('bush', Math.cos(a) * 21, Math.sin(a) * 21, {variant: (i + 1) % 4, scale: 1.35}); }
-  addTree('flameTree', 9, 5, {scale: 1.0, collide: false}); addTree('coconut', -9, 6, {scale: .9, collide: false}); addTree('coconut', 4, -11, {scale: .85, collide: false}); addTree('coconut', -3, -6, {scale: 1.0, collide: false});
+  addTree('flameTree', 14, 8, {scale: 1.0, collide: false}); addTree('coconut', -14, 9, {scale: .9, collide: false}); addTree('coconut', 8, -15, {scale: .85, collide: false}); addTree('coconut', -11, -14, {scale: 1.0, collide: false});
   for (const m of roadside.medians) if (R() < .9) small('bush', m.x + R.range(-.2, .2), m.z + R.range(-.2, .2), {variant: R.int(1, 3), scale: R.range(.85, 1.25)});
   for (const rec of town.placed.filter(p => p.type === 'temple')) {
     const P = (lx, lz) => [rec.x + lx * Math.cos(rec.rot) + lz * Math.sin(rec.rot), rec.z - lx * Math.sin(rec.rot) + lz * Math.cos(rec.rot)];
