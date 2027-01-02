@@ -1,3 +1,4 @@
+import {installJunction} from './systems/junction.js';
 import {rescue} from './rescue.js';
 import {eastRoad,eastTick,eastFloor} from './east.js';
 import {AutoQuality,FrameHistory,VehicleProbe} from './systems/performance.js';
@@ -617,6 +618,7 @@ function routePose(route,index,t,offset){
 }
 function setupTrafficRoutes(){}
 setupTrafficRoutes();
+const tickJunction=installJunction(scene,world.collision,Math.max(groundHeight(0,0)+.3,terrainHeight(0,0)));
 const SPAWN=PLAYER_SPAWN;const player=new THREE.Group();player.position.set(SPAWN.x,terrainHeight(SPAWN.x,SPAWN.z)+0.25,SPAWN.z);scene.add(player);for(const person of Object.values(characters)){player.add(person.mesh);person.mesh.visible=false;}let character='male';characters.male.mesh.visible=true;
 const stride=new THREE.Vector2();
 const externalCharacters={},externalVehicles=new Map(),externalNpcs=new Map();
@@ -1764,6 +1766,7 @@ function renderWorld(dt){renderer.info.reset();eastTick(paused?0:dt,player.posit
  const shell=cabin.vehicle?.cabin?null:cabin.vehicle?.mesh,visible=shell?.visible
  if(shell)shell.visible=false
  scene.userData.water.material.userData.uniforms.uStorm.value=aquatics.water.storm;water.update(dt,elapsed,{focus:player.position,quality,day:time<6||time>=19?.2:1,weather:atmosphere,depthTexture:composer.readBuffer.depthTexture});realism.pass.enabled=!water.under;muffle(water.under);
+ tickJunction(time,elapsed,camera.position);
  try{if(quality==='low')renderer.render(scene,camera);else composer.render(dt)}
  finally{if(shell)shell.visible=visible;lens.finish()}
 }
