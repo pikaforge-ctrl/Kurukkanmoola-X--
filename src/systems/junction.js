@@ -1,7 +1,8 @@
 import {GLTFLoader} from '../../vendor/examples/jsm/loaders/GLTFLoader.js';
 export function installJunction(scene,collision,y){
- let root,spray,hands=[],lit=[];
+ let sign,root,spray,hands=[],lit=[];
  function update(hour,seconds,camera){
+  if(sign)sign.visible=Math.hypot(camera.x-8.1,camera.z-13.9)<420;
   if(!root)return;
   root.visible=Math.hypot(camera.x,camera.z)<850;
   if(!root.visible)return;
@@ -11,7 +12,7 @@ export function installJunction(scene,collision,y){
   spray.scale.y=1+.09*Math.sin(seconds*2);
   spray.position.y=.67*(1-spray.scale.y);
  }
- update.ready=new GLTFLoader().loadAsync(new URL('./junction.glb',import.meta.url).href).then(({scene:model})=>{
+ const towerReady=new GLTFLoader().loadAsync(new URL('./junction.glb',import.meta.url).href).then(({scene:model})=>{
   spray=model.getObjectByName('Spray');
   for(let i=0;i<4;i++)for(const [name,period] of [['Hour',12],['Minute',1]])hands.push([model.getObjectByName(name+i),i,period]);
   if(!spray||hands.some(([o])=>!o))throw Error('Missing junction animation mesh');
@@ -30,5 +31,24 @@ export function installJunction(scene,collision,y){
   }
   collision.add({x:0,z:0,w:5.2,d:5.2,baseY:y,height:16.42,kind:'tower'});
  }).catch(e=>console.error('Clock tower load failed',e));
+ const signReady=new GLTFLoader().loadAsync(new URL('./love.glb',import.meta.url).href).then(({scene:model})=>{
+  const x=8.1,z=13.9,rot=.22;
+  model.position.set(x,y,z);
+  model.rotation.y=rot;
+  model.traverse(o=>{
+   if(!o.isMesh)return;
+   o.castShadow=o.receiveShadow=true;
+   const m=o.material;
+   if(m.name==='Ruby'||m.name==='Midnight enamel'){
+    m.emissive.copy(m.color);
+    lit.push([m,m.name==='Ruby'?1.25:3]);
+   }
+  });
+  sign=model;
+  scene.add(sign);
+  collision.add({x,z,rot,w:13.36,d:1.8,baseY:y-.3,height:2.2,kind:'townSign'});
+  collision.add({x,z,rot,w:2.5,d:.3,baseY:y+1.9,height:1.65,kind:'townSign'});
+ }).catch(e=>console.error('Roundabout sign load failed',e));
+ update.ready=Promise.all([towerReady,signReady]);
  return update;
 }
